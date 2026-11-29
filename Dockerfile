@@ -108,13 +108,13 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Maven." &&\
-    /bin/bash /temp/install_maven.sh &&\
+    /bin/bash /tmp/install_maven.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LEAN." &&\
-    /bin/bash /temp/install_lean.sh &&\
+    /bin/bash /tmp/install_lean.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with Lean." &&\
     cd "/tmp/" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing all Python elements." &&\
-    /bin/bash /temp/install_python.sh &&\
+    /bin/bash /tmp/install_python.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Ensuring that .workbuddy exists." &&\
     mkdir -p "/home/user/.workbuddy" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging everything." &&\
