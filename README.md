@@ -97,7 +97,7 @@ This script will also create two named docker volumes&nbsp;(`workbuddy-config` a
 
 ## 3.2. Run it by Hand from the Shell
 Alternatively, you can run the image by hand.
-**Unlike using the script, this may not offer persistent storage of workspace/configuration data.**
+**Unlike using the [script](#31-run-it-via-provided-script), this may not offer persistent storage of workspace/configuration data.**
 This will also download the image if it is not downloaded yet.
 
 Notice that in order to run the image properly, you need to first set `xhost +local:docker` on your system.
