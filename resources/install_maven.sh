@@ -1,0 +1,16 @@
+#!/bin/bash -
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now setting up Maven."
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating Maven settings directory if it does not exist."
+mkdir -p "home/user/.m2"
+mkdir -p "home/user/.m2/repository"
+mkdir -p "/home/user/.cache/maven-decoder-mcp/repository"
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp dir, just in case."
+cd /tmp/
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Maven."
+mvn help:system
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done setting up Maven."

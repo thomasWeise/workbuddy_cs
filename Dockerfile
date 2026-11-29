@@ -1,4 +1,4 @@
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.11.27
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.11.29
 
 USER root
 
@@ -96,79 +96,25 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
 USER user
 ENV LEAN_VERSION="v4.37.0-rc1"
 
-# We will use https://mirror.sjtu.edu.cn/elan/?mirror_intel_list.
-RUN --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
+RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
+    --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
+    --mount=type=bind,source=resources/install_lean.sh,target=/tmp/install_lean.sh \
+    --mount=type=bind,source=resources/install_maven.sh,target=/tmp/install_maven.sh \
+    --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
+    --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
+    --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
-    --mount=type=bind,source=resources/clangd_mcp_fix.sh,target=/tmp/clangd_mcp_fix.sh \
-    --mount=type=bind,source=resources/lean_mcp_fix.sh,target=/tmp/lean_mcp_fix.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning second build step as 'user'." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating Maven settings directory if it does not exist." &&\
-    mkdir -p "home/user/.m2" &&\
-    mkdir -p "home/user/.m2/repository" &&\
-    mkdir -p "/home/user/.cache/maven-decoder-mcp/repository" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp directory." &&\
-    mvn help:system &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp directory." &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Maven." &&\
+    /bin/bash /temp/install_maven.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LEAN." &&\
+    /bin/bash /temp/install_lean.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with Lean." &&\
     cd "/tmp/" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now downloading Glean4 from SJTU mirror." &&\
-    curl -L "https://s3.jcloud.sjtu.edu.cn/899a892efef34b1b944a19981040f55b-oss01/elan/glean/releases/download/v0.1.19/glean_Linux_x86_64.tar.gz" -o /tmp/glean.tar.gz &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now unpacking glean." &&\
-    tar -xf glean.tar.gz &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now updating glean." &&\
-    ./glean -update &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing elan." &&\
-    ./glean -install elan -version v4.2.4 &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Updating 'PATH'." &&\
-    export PATH="${HOME}/.elan/bin:${PATH}" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): PATH is now '$PATH'." &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now updating elan." &&\
-    elan self update &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing elan toolchain." &&\
-    elan toolchain install "${LEAN_VERSION}" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now setting default tool chain." &&\
-    elan default "${LEAN_VERSION}" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing versions." &&\
-    lean --version &&\
-    lake --version &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering user's home directory." &&\
-    cd "/home/user" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading mathlib4 from a domestic git mirror." &&\
-    git clone "${GITHUB_PROXY}https://github.com/leanprover-community/mathlib4" &&\
-    cd mathlib4 &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Loading cached mathlib4." &&\
-    lake exe cache get &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Building mathlib4." &&\
-    lake build &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with lean/elan/lake, now doing python; first going to /tmp/." &&\
-    cd "/tmp/" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating virtual environment directory." &&\
-    export venvDir="/home/user/venv" &&\
-    mkdir -p "$venvDir" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up virtual environment." &&\
-    python3 -m venv --upgrade-deps --symlinks "$venvDir" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Activating virtual environment." &&\
-    . "$venvDir/bin/activate" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing pip Packages." &&\
-    python3 -m pip install --no-input --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements.txt &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP Packages: Resolving Github Proxy." &&\
-    envsubst < /tmp/mcp.txt > /tmp/mcp_resolved.txt &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing MCP Packages." &&\
-    python3 -m pip install --no-input --default-timeout=300 --timeout=300 --retries=100 -r /tmp/mcp_resolved.txt &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the clangd-mcp-fix." &&\
-    /bin/sh /tmp/clangd_mcp_fix.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the lean-mcp-fix." &&\
-    /bin/sh /tmp/lean_mcp_fix.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now handling MCP-LaTeX-Server directly. First entering site-packages." &&\
-    cd /home/user/venv/lib/python3.14/site-packages &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning the server." &&\
-    git clone "${GITHUB_PROXY}https://github.com/RobertoDure/mcp-latex-server.git" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it directly." &&\
-    mv mcp-latex-server latex_server &&\
-    pip install -e ./latex_server &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deactivating virtual environment." &&\
-    deactivate &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing all Python elements." &&\
+    /bin/bash /temp/install_python.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Ensuring that .workbuddy exists." &&\
     mkdir -p "/home/user/.workbuddy" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging everything." &&\
@@ -188,7 +134,7 @@ COPY --chown=user resources/maven_settings.xml "/home/user/.m2/settings.xml"
 # switching user to root
 USER root
 
-RUN --mount=type=bind,source=resources/gimp_fix.sh,target=/tmp/gimp_fix.sh \
+RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running GIMP fix." &&\
-    /bin/bash /tmp/gimp_fix.sh &&\
+    /bin/bash /tmp/fix_gimp.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): All is done, we built the image workbuddy_cs."
