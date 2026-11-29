@@ -100,6 +100,7 @@ ENV LEAN_VERSION="v4.37.0-rc1"
 RUN --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
     --mount=type=bind,source=resources/clangd_mcp_fix.sh,target=/tmp/clangd_mcp_fix.sh \
+    --mount=type=bind,source=resources/lean_mcp_fix.sh,target=/tmp/lean_mcp_fix.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning second build step as 'user'." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
@@ -134,7 +135,6 @@ RUN --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requi
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering user's home directory." &&\
     cd "/home/user" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading mathlib4 from a domestic git mirror." &&\
-    #git clone "https://gitcode.com/GitHub_Trending/ma/mathlib4" &&\
     git clone "${GITHUB_PROXY}https://github.com/leanprover-community/mathlib4" &&\
     cd mathlib4 &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Loading cached mathlib4." &&\
@@ -158,6 +158,8 @@ RUN --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requi
     python3 -m pip install --no-input --default-timeout=300 --timeout=300 --retries=100 -r /tmp/mcp_resolved.txt &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the clangd-mcp-fix." &&\
     /bin/sh /tmp/clangd_mcp_fix.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the lean-mcp-fix." &&\
+    /bin/sh /tmp/lean_mcp_fix.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now handling MCP-LaTeX-Server directly. First entering site-packages." &&\
     cd /home/user/venv/lib/python3.14/site-packages &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning the server." &&\

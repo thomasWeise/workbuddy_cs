@@ -197,7 +197,7 @@ We will ask it put all the proof, description, maths, artifacts, and plots into 
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_01.png" style="width:80%;border:2px solid black;border-radius:8px" alt="We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container. Then we give it the task to do the proof. For this, we advise it to use Lean, which is pre-installed in the image." />
-<figcaption>We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container. Then we give it the task to do the proof. For this, we advise it to use [Lean](https://lean-lang.org), which is pre-installed in the image.</figcaption>
+<figcaption>We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container. Then we give it the task to do the proof. For this, we advise it to use <a href='https://lean-lang.org'>Lean</a>, which is pre-installed in the image.</figcaption>
 </figure>
 
 <figure>
@@ -301,6 +301,9 @@ During the course of the example, WorkBuddy created the following files:
 
 If you read [summary.pdf](https://thomasweise.github.io/workbuddy_cs/images/summary.pdf), you will find that the proof that it created does make sense.
 All the files are of surprisingly high quality.
+
+During creating these files, no additional tools needed to be installed.
+WorkBuddy found all the necessities on its system.
 
 
 ## 5. License
