@@ -93,8 +93,16 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
     mkdir -p /usr/share/info &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Finished first build step under 'root'."
 
+
+# configure Rust, cargo, etc. to use domestic mirrors
+COPY resources/cargo_config.toml /usr/local/cargo/config.toml
+ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
+ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
+
+
 USER user
 ENV LEAN_VERSION="v4.37.0-rc1"
+
 
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
@@ -121,10 +129,12 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     rm -rf "/tmp/*" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): The second build step is now complete."
 
+
 # Updating path
 ENV PATH="/home/user/.elan/bin:/home/user/mathlib4:/home/user/.local/bin:/home/user/venv/bin:${PATH}"
 # Permanently activating virtual environment with all installed python packages
 ENV VIRTUAL_ENV="/home/user/venv"
+
 
 # Setting up the MCP files.
 COPY --chown=user resources/mcp.json "/home/user/.workbuddy/mcp.json"
