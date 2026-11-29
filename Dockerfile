@@ -190,5 +190,5 @@ USER root
 
 RUN --mount=type=bind,source=resources/gimp_fix.sh,target=/tmp/gimp_fix.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running GIMP fix." &&\
-    /bin/sh /tmp/gimp_fix.sh &&\
+    /bin/bash /tmp/gimp_fix.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): All is done, we built the image workbuddy_cs."
