@@ -8,6 +8,7 @@ It is intended as a pipeline for using AI for computer science research.
 For example, we can use [Lean](https://lean-lang.org) for mathematical proofs,
 [TeX Live](https://tug.org/texlive) for writing papers in LaTeX, and
 [Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with many scientific packages pre-installed for experiments.
+More is explained in this [block post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
 
 The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain).
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
@@ -17,7 +18,7 @@ WorkBuddy normally runs in a Chrome Sandbox.
 However, here we put it *additionally* into a Docker container.
 So it runs in a sandbox inside a container.
 This has the two advantages that we are *(a)*&nbsp;less likely to make errors that could mess up with our local data or systems configuration and *(b)*&nbsp;can have consistent installations of several tools directly contained in the image.
-(We did have to weaken the inner sandbox in some places to make it work, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain), though, so this weakens point *(a)* a bit&hellip;)
+(We did have to weaken the inner sandbox a little bit to make it work in a graphical environment though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain).)
 
 **Notice:** I am totally new to using AI tools.
 Therefore, this is really a very very experimental setup.
@@ -84,13 +85,14 @@ This script will take three optional parameters:
   This folder will be created if it does not exist.
   You can point this to some folder with data in it that you want to share.
   The default setting just uses a temporary folder, where nothing important should be in.
+  But you may also choose to mount a folder of a permanent nature.
   This directory should have reading and writing permissions for the container.
   The easiest way to do this is to `chmod 777 directory`.
   The files created by WorkBuddy will have read permissions for you only, so you can tell it to give all files read/write permissions for everyone.
 - The version of the image to run, by default `"latest"`
 - The mode of the image to use.
   By default, this uses the image [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs) from the GitHub package repository.
-  If you set this to `"local"`, then you can also run a Docker image that you built locally using, e.g., the scripts [`workbuddy_cs_build.sh`](https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_build.sh) and our [`Dockerfile.sh`](https://thomasweise.github.io/workbuddy_cs/Dockerfile).
+  If you set this to `"local"`, then you can also run a Docker image that you built locally using, e.g., the scripts [`workbuddy_cs_build.sh`](https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_build.sh) and our [`Dockerfile`](https://thomasweise.github.io/workbuddy_cs/Dockerfile).
 
 This script will also create two named docker volumes&nbsp;(`workbuddy_cs_config` and `workbuddy_cs_workspace`) where the persistent configuration and session data of WorkBuddy will be stored.
 This should allow us in theory to migrate to new versions of the image without data loss. 
@@ -124,6 +126,7 @@ docker run -it --rm \
 These data are stored a writable layer of the container.
 If you move to another version of our images, that data will be lost.
 The scripts should be able to save the data.
+
 
 ## 4. Usage
 After you have started the container as described above, a WorkBuddy window will pop up.
