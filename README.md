@@ -9,6 +9,7 @@ For example, we can use [Lean](https://lean-lang.org) for mathematical proofs,
 [TeX Live](https://tug.org/texlive) for writing papers in LaTeX, and
 [Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with many scientific packages pre-installed for experiments.
 More is explained in this [block post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
+**This project is not affiliated with or supported by Tencent or WorkBuddy.**
 
 The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain).
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
@@ -333,6 +334,8 @@ You should have received a copy of the GNU General Public License along with the
 If not, see <https://www.gnu.org/licenses/>.
 
 **If you feel that this repository or image infringes any of your property rights, please contact me.**
+
+**This project is not affiliated with or supported by Tencent or WorkBuddy.**
 
 
 ## 6. Contact
