@@ -2,6 +2,12 @@
 # Idempotent fix for lean-mcp: give Lean a smaller thread stack (-s 512).
 # Safe to run repeatedly; missing file / already patched / no matching text = no-op.
 
+# Turn on strict error handling, so that the script fails as soon as something goes wrong.
+set -o pipefail  # trace ERR through pipes
+set -o errtrace  # trace ERR through 'time command' and other functions
+set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
+set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the lean MCP server fixer script."
 
 TARGET="/home/user/venv/lib/python3.14/site-packages/lean_mcp/server.py"

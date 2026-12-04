@@ -3,12 +3,12 @@
 # A WorkBuddy Docker image for Computer Science work.
 
 ## 1. Introduction
-This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent with many packages for computer science works installed.
+This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent with many packages for computer science work installed.
 It is intended as a pipeline for using AI for computer science research.
 For example, we can use [Lean](https://lean-lang.org) for mathematical proofs,
 [TeX Live](https://tug.org/texlive) for writing papers in LaTeX, and
 [Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with many scientific packages pre-installed for experiments.
-More is explained in this [block post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
+More is explained in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
 **This project is not affiliated with or supported by Tencent or WorkBuddy. Unofficial Docker image; not endorsed or supported by Tencent or WorkBuddy.**
 
 The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain).
@@ -27,21 +27,17 @@ I cannot guarantee that it will work.
 
 
 ## 2. Tools Provided by this Image
-This image here uses Chinese domestic mirrors where possible, so that you can both build and run it in China.
-
-
-
-
-
-## 2. Tools Provided by this Image
-
-This image builds on [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain) and adds a large, reproducible toolchain for computer-science research. Where possible, the build uses Chinese domestic mirrors so that both building and running the image work well in China.
+This image builds on [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain) and adds a large, reproducible toolchain for computer-science research.
+Where possible, the build uses Chinese domestic mirrors so that both building and running the image work well in China.
 The tools are grouped below by the task they support.
 Python packages are installed in the virtual environment `/home/user/venv`.
 Command-line tools are available on `PATH`.
 
 
 ### 2.1. Formal Methods, Proofs, and Verification
+One of the main use cases of our image is to design algorithms, to verify algorithm properties, to develop proofs and theorems and to then actually proof and validate them rigorously.
+Therefore, we offer several tools for this purpose.
+
 
 #### 2.1.1. Lean and Mathlib
 [Lean](https://lean-lang.org) is a proof assistant based on dependent type theory.
@@ -52,11 +48,15 @@ This is the right tool when a mathematical claim must be verified down to the ke
 #### 2.1.2. Probabilistic Model Checking.
 [PRISM](https://prismmodelchecker.org) and [Storm](https://www.stormchecker.org) analyze discrete-time Markov chains, Markov decision processes, continuous-time Markov chains, and related quantitative models.
 They are useful for studying randomized algorithms, protocols, reliability, expected absorption times, and reward/cost properties.
-The Python binding [stormpy](https://stormchecker.org/documentation/stormpy.html) is also installed, which makes it convenient to construct models, solve them, and inspect results from Python.
+The Python binding [stormpy](https://stormchecker.github.io/stormpy) is also installed, which makes it convenient to construct models, solve them, and inspect results from Python.
 See the [PRISM manual](https://prismmodelchecker.org/manual) and the [Storm documentation](https://stormchecker.org/documentation) for detailed introductions.
 
 
 #### 2.1.3. SMT Solving
+SMT solvers are automated reasoning engines that decide whether a logical formula is satisfiable, where the formula's symbols carry real meaning from a background theory (integers, reals, arrays, bit-vectors, strings, etc.).
+SMT stands for *Satisfiability Modulo Theories*.
+*Satisfiability* searchs for assignments of values that makes a whole Boolean formula true.
+In *modulo theories*, the symbols are interpreted by fixed rules `+` is arithmetic addition, `<` is ordering, arrays obey read/write axiom, and so on.
 The [Z3](https://github.com/Z3Prover/z3) command-line solver and Python package `z3-solver`, together with [cvc5](https://cvc5.github.io), support satisfiability and validity questions over Boolean logic, arithmetic, bit vectors, arrays, quantifiers, and other theories.
 They are well suited for bounded encodings of lemmas, constraint systems, counterexample search, and small-instance theorem checking.
 The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input language for many solvers.
@@ -71,6 +71,7 @@ Together, these tools support exact algebra, real-root analysis, polynomial ineq
 
 
 ### 2.2. Programming Languages and Software Engineering
+Our image offers several of the most important programming languages for algorithm design, data science, and software engineering.
 
 
 #### 2.2.1. Python
@@ -123,7 +124,7 @@ For converting images and scanned PDFs into searchable text, the image provides 
 ### 2.5. Figure Mining and Natural-Language Analysis
 [OpenCV](https://opencv.org) with contrib modules is installed both as C++ headers and as a Python package.
 It is useful for reading figures, detecting axes and curves, segmenting plotted lines, and converting pixels back into data.
-The Python NLP stack contains [spaCy](https://spacy.io), [NLTK](https://www.nltk.org), [Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), [sense2vec](https://github.com/explosion/sense2vec), and [coreferee](https://coreferee.readthedocs.io).
+The Python NLP stack contains [spaCy](https://spacy.io), [NLTK](https://www.nltk.org), [Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), [sense2vec](https://github.com/explosion/sense2vec), and [coreferee](https://github.com/richardpaulhudson/coreferee).
 These support tokenization, parsing, named entities, word senses, coreference, and ambiguity mining in technical text. English models and datasets for spaCy, NLTK, and Stanza are pre-downloaded.
 
 
@@ -145,7 +146,7 @@ Several tools are exposed to WorkBuddy through the [Model Context Protocol](http
 This should enable you to do lots of things out of the box.
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.
-If they disappear, just click "Experts &cdot; Skills &cdot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
+If they disappear, just click "Experts &middot; Skills &middot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
 
 
 ## 3. Run the Image
@@ -207,7 +208,7 @@ docker run -it --rm \
 ```
 
 **Notice:** This simple execution command does not take care of storing WorkBuddy's session/history/configuration data in additional volumes.
-These data are stored a writable layer of the container.
+These data are stored the writable layer of the container.
 If you move to another version of our images, that data will be lost.
 The scripts should be able to save the data.
 
@@ -256,7 +257,7 @@ For this, you should ideally have a [WeChat](https://www.wechat.com/en) account.
 
 
 ### 4.2. Using WorkBuddy
-Now you can now use WorkBuddy.
+Now you can use WorkBuddy.
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_plain/images/workbuddy_example_1.png" style="width:80%;border:2px solid black;border-radius:8px" alt="Here I instruct WorkBuddy to create a simple Python file, run it, store its output in the mounted folder, and set all permissions to the generated files so that I can edit them."/>
@@ -312,7 +313,7 @@ We will ask it put all the proof, description, maths, artifacts, and plots into 
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_05.png" style="width:80%;border:2px solid black;border-radius:8px" alt="This is the content of the Lean file." />
-<figcaption>This is the content of the Lean file The Lean proof is in file <a href="https://thomasweise.github.io/workbuddy_cs/images/proof.lean">proof.lean</a>..</figcaption>
+<figcaption>This is the content of the Lean proof in file <a href="https://thomasweise.github.io/workbuddy_cs/images/proof.lean">proof.lean</a>..</figcaption>
 </figure>
 
 <figure>
@@ -367,22 +368,22 @@ We will ask it put all the proof, description, maths, artifacts, and plots into 
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_16.png" style="width:80%;border:2px solid black;border-radius:8px" alt="A part of page 2 of the generated document." />
-<figcaption>A part of page 2 of the <a href="https://thomasweise.github.io/workbuddy_cs/summary.pdf">generated document</a>.</figcaption>
+<figcaption>A part of page 2 of the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.pdf">generated document</a>.</figcaption>
 </figure>
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_17.png" style="width:80%;border:2px solid black;border-radius:8px" alt="A part of pages 2 and 3 of the generated document." />
-<figcaption>A part of page 2 and 3 of the <a href="https://thomasweise.github.io/workbuddy_cs/summary.pdf">generated document</a>.</figcaption>
+<figcaption>A part of pages 2 and 3 of the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.pdf">generated document</a>.</figcaption>
 </figure>
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_18.png" style="width:80%;border:2px solid black;border-radius:8px" alt="A part of page 3 of the generated document." />
-<figcaption>A part of page 3 of the <a href="https://thomasweise.github.io/workbuddy_cs/summary.pdf">generated document</a>.</figcaption>
+<figcaption>A part of page 3 of the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.pdf">generated document</a>.</figcaption>
 </figure>
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_19.png" style="width:80%;border:2px solid black;border-radius:8px" alt="The last page of the generated document." />
-<figcaption>The last page of the <a href="https://thomasweise.github.io/workbuddy_cs/summary.pdf">generated document</a>.</figcaption>
+<figcaption>The last page of the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.pdf">generated document</a>.</figcaption>
 </figure>
 
 During the course of the example, WorkBuddy created the following files:

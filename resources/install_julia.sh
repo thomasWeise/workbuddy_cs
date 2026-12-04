@@ -1,5 +1,11 @@
 #!/bin/bash -
 
+# Turn on strict error handling, so that the script fails as soon as something goes wrong.
+set -o pipefail  # trace ERR through pipes
+set -o errtrace  # trace ERR through 'time command' and other functions
+set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
+set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing a local Julia toolchain."
 if [ "$(id -un)" != "user" ]; then
   echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: install_julia.sh must run as user 'user'." >&2
@@ -14,7 +20,7 @@ export PATH="${HOME}/.juliaup/bin:${PATH}"
 
 # juliaup is the official Julia installer and version manager. With
 # --add-to-path=no it does not edit shell startup files; the image ENV handles PATH.
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading an executing the Julia setup."
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading and executing the Julia setup."
 curl -fsSL https://install.julialang.org \
   | sh -s -- --yes --add-to-path=no
 

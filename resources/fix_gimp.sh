@@ -3,6 +3,12 @@
 # Run as root: the plug-in files below are owned by root.
 # The symlink step is harmless as user, but the shebang update needs root.
 
+# Turn on strict error handling, so that the script fails as soon as something goes wrong.
+set -o pipefail  # trace ERR through pipes
+set -o errtrace  # trace ERR through 'time command' and other functions
+set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
+set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the GIMP fixer script."
 
 VENV_SITE="/home/user/venv/lib/python3.14/site-packages"
@@ -62,8 +68,8 @@ for dir in "${DIRS[@]}"; do
     fi
 
     # sed does the only content change.
-    sed -i "1s|^$OLD\$|$NEW|" "$file"
-    rc=$?
+    rc=0
+    sed -i "1s|^$OLD\$|$NEW|" "$file" || rc=$?
 
     # Always restore the original permissions.
     if [ "$changed_mode" -eq 1 ]; then
