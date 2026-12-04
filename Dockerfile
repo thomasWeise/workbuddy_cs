@@ -36,6 +36,7 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         git \
         glpk-utils \
         gnuplot \
+        highs \
         imagemagick \
         inkscape \
         latex-cjk-all \
@@ -48,6 +49,7 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         libginac-dev \
         libglpk-dev \
         libgmp-dev \
+        libhighs-dev \
         libmpc-dev \
         libmpfi-dev \
         libmpfr-dev \

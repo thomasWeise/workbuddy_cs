@@ -108,6 +108,7 @@ moptipyapps
 # SMT solvers
 z3-solver
 cvc5
+highspy
 
 # high-performance DTMC/MDP/CTMC/MDP
 stormpy
