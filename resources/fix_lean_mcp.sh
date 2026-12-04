@@ -10,7 +10,9 @@ set -o errexit   # set -e : exit the script if any statement returns a non-true 
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the lean MCP server fixer script."
 
-TARGET="/home/user/venv/lib/python3.14/site-packages/lean_mcp/server.py"
+VENV_SITE="$(/home/user/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
+TARGET="$VENV_SITE/lean_mcp/server.py"
 OLD='"lean", temp_path'
 NEW='"lean", "-s", "512", temp_path'
 

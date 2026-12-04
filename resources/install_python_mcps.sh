@@ -21,7 +21,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the lean-mcp-fix."
 /bin/bash /tmp/fix_lean_mcp.sh
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now handling MCP-LaTeX-Server directly. First entering site-packages."
-cd /home/user/venv/lib/python3.14/site-packages
+VENV_SITE="$(/home/user/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
+cd "$VENV_SITE"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning the server."
 git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/RobertoDure/mcp-latex-server.git"

@@ -11,7 +11,8 @@ set -o errexit   # set -e : exit the script if any statement returns a non-true 
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the GIMP fixer script."
 
-VENV_SITE="/home/user/venv/lib/python3.14/site-packages"
+VENV_SITE="$(/home/user/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
 SYS_SITE="/usr/lib/python3/dist-packages"
 
 ensure_link() {
