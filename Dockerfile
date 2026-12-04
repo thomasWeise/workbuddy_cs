@@ -131,7 +131,7 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 
 USER user
-ENV LEAN_VERSION="v4.37.0-rc1"
+ENV LEAN_VERSION="v4.37.0-rc2"
 ENV JULIA_VERSION="1.13.4"
 
 
