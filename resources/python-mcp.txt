@@ -1,9 +1,9 @@
 # Python MCP servers
-git+${GITHUB_PROXY}https://github.com/ibuildrun/clangd-mcp.git#egg=clangd-mcp
+git+${GITHUB_PROXY:-}https://github.com/ibuildrun/clangd-mcp.git#egg=clangd-mcp
 jvm-mcp-server
 lean-mcp
 maven-decoder-mcp
 mcp-server-git
-opencv-mcp-server >= 0.1.2
-sagemath-mcp[passagemath] >= 0.12.0
-z3smt-mcp >= 0.1.0
+opencv-mcp-server
+sagemath-mcp[passagemath]
+z3smt-mcp

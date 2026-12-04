@@ -26,46 +26,121 @@ Therefore, this is really a very very experimental setup.
 I cannot guarantee that it will work.
 
 
-## 2. Additional Tools Provided by this Image
+## 2. Tools Provided by this Image
 This image here uses Chinese domestic mirrors where possible, so that you can both build and run it in China.
-The image comes with many tools:
-
-- [Lean](https://lean-lang.org) with a cached [mathlib4](https://github.com/leanprover-community/mathlib4),
-- the [GNU Compiler Collection](https://gcc.gnu.org) and [clang](https://clang.llvm.org), to enable `C` and `C++` programming, together with the linters [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html), [clang-tidy](https://clang.llvm.org/extra/clang-tidy), [cppcheck](https://cppcheck.sourceforge.io), [cpplint](https://github.com/cpplint/cpplint), and [uncrustify](https://github.com/uncrustify/uncrustify),
-- the [Rust Programming Language](https://rust-lang.org),
-- [Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with a virtual environment `/home/user/venv` hosting many pre-installed packages, such as
-  - packages for numeric computation: [numpy](https://pypi.org/project/numpy), [numba](https://pypi.org/project/numba), [mpmath](https://pypi.org/project/mpmath), [intel-cmplr-lib-rt](https://pypi.org/project/intel-cmplr-lib-rt),
-  - packages for visualization: [matplotlib](https://pypi.org/project/matplotlib), [seaborn](https://pypi.org/project/seaborn),
-  - SMT solvers [z3-solver](https://pypi.org/project/z3-solver), [cvc5](https://pypi.org/project/cvc5),
-  - packages for machine learning, statistics, testing, symbolic computation, optimization algorithms: [scipy](https://pypi.org/project/scipy), [scikit-learn](https://pypi.org/project/scikit-learn), [scikit-image](https://pypi.org/project/scikit-image), [xgboost](https://pypi.org/project/xgboost), [cmaes](https://pypi.org/project/cmaes),
-  - packages for symbolic algebra: [sympy](https://pypi.org/project/sympy), [python-flint](https://pypi.org/project/python-flint), [sagemath-mcp](https://pypi.org/project/sagemath-mcp)
-  - packages for AI, neural networks: [tensorflow-cpu](https://pypi.org/project/tensorflow-cpu),
-  - packages for data loading: [defusedxml](https://pypi.org/project/defusedxml), [pandas](https://pypi.org/project/pandas), [openpyxl](https://pypi.org/project/openpyxl), [odfpy](https://pypi.org/project/odfpy), [polars](https://pypi.org/project/polars),
-  - high-performance DTMC/MDP/CTMC/MDP: [stormpy](https://pypi.org/project/stormpy),
-  - NLP tools: [opencv-contrib-python](https://pypi.org/project/opencv-contrib-python), [spacy](https://pypi.org/project/spacy), [nltk](https://pypi.org/project/nltk), [stanza](https://pypi.org/project/stanza), [transformers](https://pypi.org/project/transformers), [sentencepiece](https://pypi.org/project/sentencepiece), [sense2vec](https://pypi.org/project/sense2vec), [coreferee](https://pypi.org/project/coreferee),
-  - packages for network access: [urllib3](https://pypi.org/project/urllib3), [certifi](https://pypi.org/project/certifi),
-  - packages for software development, such as linters, type checkers: [autoflake](https://pypi.org/project/autoflake), [bandit](https://pypi.org/project/bandit), [dlint](https://pypi.org/project/dlint), [dodgy](https://pypi.org/project/dodgy), [flake8](https://pypi.org/project/flake8), [flake8-2020](https://pypi.org/project/flake8-2020), [flake8-absolute-import](https://pypi.org/project/flake8-absolute-import), [flake8-bugbear](https://pypi.org/project/flake8-bugbear), [flake8-builtins](https://pypi.org/project/flake8-builtins), [flake8-commas](https://pypi.org/project/flake8-commas), [flake8-comprehensions](https://pypi.org/project/flake8-comprehensions), [flake8-docstrings](https://pypi.org/project/flake8-docstrings), [flake8-eradicate](https://pypi.org/project/flake8-eradicate), [flake8-length](https://pypi.org/project/flake8-length), [flake8-mutable](https://pypi.org/project/flake8-mutable), [flake8-pyi](https://pypi.org/project/flake8-pyi), [flake8-pytest-style](https://pypi.org/project/flake8-pytest-style), [flake8-use-fstring](https://pypi.org/project/flake8-use-fstring), [mypy](https://pypi.org/project/mypy), [pycodestyle](https://pypi.org/project/pycodestyle), [pydocstyle](https://pypi.org/project/pydocstyle), [pyflakes](https://pypi.org/project/pyflakes), [pylint](https://pypi.org/project/pylint), [pyrefly](https://pypi.org/project/pyrefly), [pyroma](https://pypi.org/project/pyroma), [ruff](https://pypi.org/project/ruff), [tryceratops](https://pypi.org/project/tryceratops), [vulture](https://pypi.org/project/vulture),
-  - documentation generation: [sphinx](https://pypi.org/project/sphinx), [sphinx-autodoc-typehints](https://pypi.org/project/sphinx-autodoc-typehints), [pygments](https://pypi.org/project/pygments), [myst-parser](https://pypi.org/project/myst-parser), [markdown](https://pypi.org/project/markdown), [minify_html](https://pypi.org/project/minify_html),
-  - testing: [coverage](https://pypi.org/project/coverage), [pytest](https://pypi.org/project/pytest), [pytest-timeout](https://pypi.org/project/pytest-timeout),
-  - package, setup, and deployment tools: [setuptools](https://pypi.org/project/setuptools), [testresources](https://pypi.org/project/testresources), [twine](https://pypi.org/project/twine), [virtualenv](https://pypi.org/project/virtualenv), [wheel](https://pypi.org/project/wheel), [psutil](https://pypi.org/project/psutil), and
-  - our own packages: [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), [moptipyapps](https://pypi.org/project/moptipyapps).
-- Java [OpenJDK](https://openjdk.org) and [Maven](https://maven.apache.org) for Java development,
-- a full [TeX Live](https://tug.org/texlive) installation,
-- a full [LibreOffice](https://www.libreoffice.org) installation,
-- an [Inkscape](https://inkscape.org) installation for vector graphics editing, and
-- [GIMP](https://www.gimp.org) and [ImageMagick](https://imagemagick.org) for pixel image processing,
-- [tesseract-ocr](https://tesseractocr.org) and [ocrmypdf](https://github.com/ocrmypdf/OCRmyPDF) for performing image-to-text actions,
-- [git](https://git-scm.com), [curl](https://curl.se), and [wget](https://www.gnu.org/software/wget) for downloading data. 
 
 
-Additionally, we have pre-configured several Python-based [MCP servers](https://model-context-protocol.github.io):
 
-- [lean-mcp](https://pypi.org/project/lean-mcp) for working with Lean4 + Mathlib,
-- [latex-server](https://github.com/RobertoDure/mcp-latex-server) for TeX&nbsp;Live interaction,
-- [clangd-mcp](https://github.com/ibuildrun/clangd-mcp) for C/C++ coding,
-- [jvm-mcp-server](https://pypi.org/project/jvm-mcp-server) for analyzing Java projects,
-- [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) for Maven interaction, and
-- [mcp-server-git](https://pypi.org/project/mcp-server-git) for interactions with git.
+
+
+## 2. Tools Provided by this Image
+
+This image builds on [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain) and adds a large, reproducible toolchain for computer-science research. Where possible, the build uses Chinese domestic mirrors so that both building and running the image work well in China.
+The tools are grouped below by the task they support.
+Python packages are installed in the virtual environment `/home/user/venv`.
+Command-line tools are available on `PATH`.
+
+
+### 2.1. Formal Methods, Proofs, and Verification
+
+#### 2.1.1. Lean and Mathlib
+[Lean](https://lean-lang.org) is a proof assistant based on dependent type theory.
+The image contains a cached and built copy of [mathlib4](https://github.com/leanprover-community/mathlib4) in `/home/user/mathlib4`, so WorkBuddy can write, check, and revise machine-checked proofs without first downloading or rebuilding the library.
+This is the right tool when a mathematical claim must be verified down to the kernel rather than merely checked numerically.
+
+
+#### 2.1.2. Probabilistic Model Checking.
+[PRISM](https://prismmodelchecker.org) and [Storm](https://www.stormchecker.org) analyze discrete-time Markov chains, Markov decision processes, continuous-time Markov chains, and related quantitative models.
+They are useful for studying randomized algorithms, protocols, reliability, expected absorption times, and reward/cost properties.
+The Python binding [stormpy](https://stormchecker.org/documentation/stormpy.html) is also installed, which makes it convenient to construct models, solve them, and inspect results from Python.
+See the [PRISM manual](https://prismmodelchecker.org/manual) and the [Storm documentation](https://stormchecker.org/documentation) for detailed introductions.
+
+
+#### 2.1.3. SMT Solving
+The [Z3](https://github.com/Z3Prover/z3) command-line solver and Python package `z3-solver`, together with [cvc5](https://cvc5.github.io), support satisfiability and validity questions over Boolean logic, arithmetic, bit vectors, arrays, quantifiers, and other theories.
+They are well suited for bounded encodings of lemmas, constraint systems, counterexample search, and small-instance theorem checking.
+The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input language for many solvers.
+
+
+#### 2.1.4. Computer Algebra, Quantifier Elimination, and Rigorous Bounds
+[SymPy](https://www.sympy.org) handles symbolic expressions, simplification, differentiation, integration, equation solving, and polynomial manipulation.
+[python-flint](https://github.com/flintlib/python-flint) exposes fast exact arithmetic and ball arithmetic from [FLINT/Arb](https://arblib.org).
+The system libraries [Arb](https://arblib.org) and [MPFI](https://gitlab.inria.fr/mpfi/mpfi) provide rigorous interval and ball arithmetic for verified numerical bounds.
+[SageMath](https://www.sagemath.org) is available through the pip-based [passagemath](https://passagemath.org) distribution, and [QEPCAD B](https://github.com/chriswestbrown/qepcad) provides quantifier elimination by partial cylindrical algebraic decomposition.
+Together, these tools support exact algebra, real-root analysis, polynomial inequalities, and numerically verified estimates.
+
+
+### 2.2. Programming Languages and Software Engineering
+
+
+#### 2.2.1. Python
+Python 3.14 is installed, with a local virtual environment in `/home/user/venv`. 
+Python development is supported by linters and type checkers such as [Ruff](https://docs.astral.sh/ruff), [mypy](https://mypy.readthedocs.io), [pylint](https://pylint.readthedocs.io), [bandit](https://bandit.readthedocs.io), and the [flake8](https://flake8.pycqa.org) ecosystem, together with [pytest](https://docs.pytest.org), [coverage](https://coverage.readthedocs.io), [Sphinx](https://www.sphinx-doc.org), [setuptools](https://setuptools.pypa.io), [twine](https://twine.readthedocs.io), [virtualenv](https://virtualenv.pypa.io), and [wheel](https://wheel.readthedocs.io).
+
+
+#### 2.2.2. C and C++
+The image includes the [GNU Compiler Collection](https://gcc.gnu.org) and [Clang](https://clang.llvm.org) for `C` and `C++`, plus [CMake](https://cmake.org) for portable builds.
+Code style and defect detection are supported by [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html), [clang-tidy](https://clang.llvm.org/extra/clang-tidy), [cppcheck](https://cppcheck.sourceforge.io), [cpplint](https://github.com/cpplint/cpplint), and [uncrustify](https://github.com/uncrustify/uncrustify).
+
+
+#### 2.2.3. Rust
+The [Rust](https://www.rust-lang.org) toolchain, including Cargo, is installed as well.
+
+
+#### 2.2.4. Java
+For Java work, the image provides [OpenJDK](https://openjdk.org) and [Apache Maven](https://maven.apache.org).
+A Maven settings file pointing to a domestic mirror is pre-installed.
+
+
+#### 2.2.5. Julia
+[Julia](https://julialang.org) is installed locally for `user` through [juliaup](https://github.com/JuliaLang/juliaup) under `/home/user/.juliaup`, with its package depot in `/home/user/.julia`.
+The environment includes [IntervalArithmetic.jl](https://github.com/JuliaIntervals/IntervalArithmetic.jl), [Nemo.jl](https://github.com/Nemocas/Nemo.jl), [JuMP.jl](https://jump.dev/JuMP.jl/dev), [Revise.jl](https://github.com/timholy/Revise.jl), and [TestEnv.jl](https://github.com/JuliaTesting/TestEnv.jl).
+Julia is useful for high-performance numerical experiments, interval arithmetic, exact arithmetic, and optimization models.
+
+
+#### 2.2.6. Version Control and Web Loading
+[Git](https://git-scm.com), [curl](https://curl.se), and [wget](https://www.gnu.org/software/wget) support version control and downloading data or source archives.
+
+
+### 2.3. Python for Data, Numerical Work, and Machine Learning
+The `/home/user/venv` environment contains a broad scientific Python stack.
+[NumPy](https://numpy.org), [Numba](https://numba.pydata.org), [mpmath](https://mpmath.org), and [SciPy](https://scipy.org) support numerical computation, JIT acceleration, arbitrary-precision floating point, optimization, and scientific algorithms.
+[scikit-learn](https://scikit-learn.org), [XGBoost](https://xgboost.readthedocs.io), [cmaes](https://pypi.org/project/cmaes), and [TensorFlow CPU](https://www.tensorflow.org) cover machine learning, statistics, and optimization experiments.
+
+For plots and tabular data, the image includes [matplotlib](https://matplotlib.org), [seaborn](https://seaborn.pydata.org), [pandas](https://pandas.pydata.org), [openpyxl](https://openpyxl.readthedocs.io), [odfpy](https://pypi.org/project/odfpy), and [polars](https://pola.rs).
+Network access is supported by [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io).
+
+The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization and reproducible experiments.
+
+
+### 2.4. Documents, Graphics, and Text Recognition
+A full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, allows WorkBuddy to write and compile LaTeX documents such as reports, papers, and proof write-ups.
+[LibreOffice](https://www.libreoffice.org) core is available for office-document formats.
+[Inkscape](https://inkscape.org) handles vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) handle pixel images.
+For converting images and scanned PDFs into searchable text, the image provides [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
+
+
+### 2.5. Figure Mining and Natural-Language Analysis
+[OpenCV](https://opencv.org) with contrib modules is installed both as C++ headers and as a Python package.
+It is useful for reading figures, detecting axes and curves, segmenting plotted lines, and converting pixels back into data.
+The Python NLP stack contains [spaCy](https://spacy.io), [NLTK](https://www.nltk.org), [Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), [sense2vec](https://github.com/explosion/sense2vec), and [coreferee](https://coreferee.readthedocs.io).
+These support tokenization, parsing, named entities, word senses, coreference, and ambiguity mining in technical text. English models and datasets for spaCy, NLTK, and Stanza are pre-downloaded.
+
+
+### 2.6. Pre-Configured MCP Servers
+Several tools are exposed to WorkBuddy through the [Model Context Protocol](https://modelcontextprotocol.io), so the agent can call them directly instead of only generating shell commands:
+
+| Area | Server | Purpose |
+|---|---|---|
+| Proofs | [lean-mcp](https://pypi.org/project/lean-mcp) | Work with Lean 4 and mathlib. |
+| LaTeX | [latex-server](https://github.com/RobertoDure/mcp-latex-server) | Inspect and compile TeX Live documents. |
+| C/C++ | [clangd-mcp](https://github.com/ibuildrun/clangd-mcp) | Navigate and analyze C/C++ code with clangd. |
+| Java/Maven | [jvm-mcp-server](https://pypi.org/project/jvm-mcp-server), [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Java projects and Maven build files. |
+| Git | [mcp-server-git](https://pypi.org/project/mcp-server-git) | Read and manipulate git repositories. |
+| SMT | [z3smt-mcp](https://github.com/NewJerseyStyle/z3smt-mcp) | Solve SMT-LIB and Z3 constraint problems. |
+| Computer algebra | [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp), [sympy-mcp](https://github.com/sdiehl/sympy-mcp) | Symbolic computation and mathematical verification. |
+| Julia | [julia-mcp](https://github.com/aplavin/julia-mcp) | Persistent Julia sessions for code evaluation, restarts, and session inspection. |
+| Images | [opencv-mcp-server](https://github.com/GongRzhe/opencv-mcp-server) | Image processing and computer-vision operations. |
 
 This should enable you to do lots of things out of the box.
 

@@ -3,7 +3,7 @@
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing PRISM."
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cloning PRISM from GitHub."
-git clone --depth 1 "${GITHUB_PROXY}https://github.com/prismmodelchecker/prism.git" /opt/prism
+git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/prismmodelchecker/prism.git" /opt/prism
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering working directory."
 cd /opt/prism/prism

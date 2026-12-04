@@ -125,4 +125,4 @@ sense2vec
 coreferee
 
 # baseline requirement for MCP servers
-mcp >= 2.3.0
+mcp

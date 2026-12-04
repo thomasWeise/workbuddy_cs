@@ -2,6 +2,11 @@
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Python and Python packages."
 
+# Be explicit about the home directory; Docker's USER instruction does not
+# necessarily change the HOME environment variable inherited from the base image.
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We explicitly set HOME."
+export HOME="/home/user"
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating virtual environment directory '/home/user/venv'."
 mkdir -p "/home/user/venv"
 

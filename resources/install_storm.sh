@@ -3,7 +3,7 @@
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Storm."
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cloning Storm from GitHub."
-git clone -b stable --depth 1 "${GITHUB_PROXY}https://github.com/moves-rwth/storm.git" /opt/storm
+git clone -b stable --depth 1 "${GITHUB_PROXY:-}https://github.com/moves-rwth/storm.git" /opt/storm
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Create necessary directory."
 mkdir -p /opt/storm/build

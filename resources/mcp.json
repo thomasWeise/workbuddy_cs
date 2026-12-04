@@ -1,5 +1,16 @@
 {
   "mcpServers": {
+    "julia": {
+      "command": "/home/user/venv/bin/python",
+      "args": [
+        "/home/user/mcp_fastmcp_compat_launcher.py",
+        "/home/user/.local/share/julia-mcp/server.py"
+      ],
+      "env": {
+        "HOME": "/home/user",
+        "PATH": "/home/user/.juliaup/bin:/home/user/.julia/bin:/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      }
+    },
     "z3smt": {
       "command": "/home/user/venv/bin/z3smt-mcp",
       "args": [],

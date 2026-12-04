@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.4
 FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.04
 
 USER root
@@ -54,7 +55,7 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         libxcb-dri3-0 \
         libxerces-c-dev \
         libz3-dev \
-        linux-headers-7.3.0-11-generic \
+        linux-headers-generic \
         maven \
         musl-dev \
         ocrmypdf \
@@ -125,10 +126,12 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 USER user
 ENV LEAN_VERSION="v4.37.0-rc1"
+ENV JULIA_VERSION="1.13.4"
 
 
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
+    --mount=type=bind,source=resources/install_julia.sh,target=/tmp/install_julia.sh \
     --mount=type=bind,source=resources/install_lean.sh,target=/tmp/install_lean.sh \
     --mount=type=bind,source=resources/install_maven.sh,target=/tmp/install_maven.sh \
     --mount=type=bind,source=resources/install_nlp.sh,target=/tmp/install_nlp.sh \
@@ -144,6 +147,9 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LEAN." &&\
     /bin/bash /tmp/install_lean.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with Lean." &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Julia." &&\
+    /bin/bash /tmp/install_julia.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with Julia." &&\
     cd "/tmp/" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing all Python elements." &&\
     /bin/bash /tmp/install_python.sh &&\
@@ -156,7 +162,7 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
 
 
 # Updating path
-ENV PATH="/home/user/.elan/bin:/home/user/mathlib4:/home/user/.local/bin:/home/user/venv/bin:${PATH}"
+ENV PATH="/home/user/.elan/bin:/home/user/mathlib4:/home/user/.juliaup/bin:/home/user/.julia/bin:/home/user/.local/bin:/home/user/venv/bin:${PATH}"
 # Permanently activating virtual environment with all installed python packages
 ENV VIRTUAL_ENV="/home/user/venv"
 

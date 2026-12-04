@@ -2,6 +2,11 @@
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Lean."
 
+# Be explicit about the home directory; Docker's USER instruction does not
+# necessarily change the HOME environment variable inherited from the base image.
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We explicitly set HOME."
+export HOME="/home/user"
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp directory."
 cd /tmp/
 
@@ -38,7 +43,7 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering user's home directory."
 cd "/home/user"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading mathlib4 from a (potentially domestic) git mirror."
-git clone --depth 1 "${GITHUB_PROXY}https://github.com/leanprover-community/mathlib4"
+git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/leanprover-community/mathlib4"
 cd mathlib4
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Loading cached mathlib4."
