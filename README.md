@@ -124,7 +124,7 @@ For converting images and scanned PDFs into searchable text, the image provides 
 ### 2.5. Figure Mining and Natural-Language Analysis
 [OpenCV](https://opencv.org) with contrib modules is installed both as C++ headers and as a Python package.
 It is useful for reading figures, detecting axes and curves, segmenting plotted lines, and converting pixels back into data.
-The Python NLP stack contains [spaCy](https://spacy.io), [NLTK](https://www.nltk.org), [Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), [sense2vec](https://github.com/explosion/sense2vec), and [coreferee](https://github.com/richardpaulhudson/coreferee).
+The Python NLP stack contains [spaCy](https://spacy.io), [NLTK](https://www.nltk.org), [Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), [sense2vec](https://github.com/explosion/sense2vec).
 These support tokenization, parsing, named entities, word senses, coreference, and ambiguity mining in technical text. English models and datasets for spaCy, NLTK, and Stanza are pre-downloaded.
 
 
