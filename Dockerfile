@@ -14,6 +14,8 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
     apt-get update &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LaTeX and the requirements of Lean4." &&\
 	apt-get install -y --fix-missing \
+        autoconf \
+        automake \
         biber \
         build-essential \
         cargo \
@@ -32,6 +34,7 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         ghostscript \
         gimp \
         git \
+        glpk-utils \
         gnuplot \
         imagemagick \
         inkscape \
@@ -51,6 +54,7 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         libopencv-dev \
         libreoffice-core-nogui \
         libssl-dev \
+        libtool \
         libuv1-dev \
         libxcb-dri3-0 \
         libxerces-c-dev \
