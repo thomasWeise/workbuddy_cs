@@ -144,6 +144,7 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
     --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
+    --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning second build step as 'user'." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\

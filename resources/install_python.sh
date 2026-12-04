@@ -31,6 +31,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing NLP packages."
 /bin/bash /tmp/install_nlp.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Force-installing the right sphinx-autodoc-typehints package."
+python3 -m pip install --no-input --no-cache-dir --force-reinstall --no-deps --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements_force.txt
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deactivating virtual environment."
 deactivate
 
