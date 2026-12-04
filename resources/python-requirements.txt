@@ -70,6 +70,7 @@ mpmath
 
 # symbolic algebra
 sympy
+python-flint
 
 # numba uses intel-cmplr-lib-rt to generate faster compiled code.
 intel-cmplr-lib-rt
@@ -103,3 +104,25 @@ polars
 pycommons[dev]
 moptipy[performance]
 moptipyapps
+
+# SMT solvers
+z3-solver
+cvc5
+
+# high-performance DTMC/MDP/CTMC/MDP
+stormpy
+
+# For reading curves from images
+# opencv-contrib-python <- will be pulled in by MCP server installation
+
+# For NLP-driven ambiguity mining
+spacy
+nltk
+stanza
+transformers
+sentencepiece
+sense2vec
+coreferee
+
+# baseline requirement for MCP servers
+mcp >= 2.3.0

@@ -17,6 +17,9 @@ python3 -m pip install --no-input --default-timeout=300 --timeout=300 --retries=
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 /bin/bash /tmp/install_python_mcps.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing NLP packages."
+/bin/bash /tmp/install_nlp.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deactivating virtual environment."
 deactivate
 

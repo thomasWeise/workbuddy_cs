@@ -1,5 +1,41 @@
 {
   "mcpServers": {
+    "z3smt": {
+      "command": "/home/user/venv/bin/z3smt-mcp",
+      "args": [],
+      "env": {
+        "HOME": "/home/user",
+        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      }
+    },
+    "sagemath": {
+      "command": "/home/user/venv/bin/sagemath-mcp",
+      "args": [],
+      "env": {
+        "HOME": "/home/user",
+        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      }
+    },
+    "sympy": {
+      "command": "/home/user/venv/bin/python",
+      "args": ["-m", "server"],
+      "env": {
+        "HOME": "/home/user",
+        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      }
+    },
+    "opencv": {
+      "command": "/home/user/venv/bin/python",
+      "args": [
+        "/home/user/mcp_fastmcp_compat_launcher.py",
+        "opencv_mcp_server.main",
+        "main"
+      ],
+      "env": {
+        "HOME": "/home/user",
+        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      }
+    },
     "lean-mcp": {
       "command": "/home/user/venv/bin/python",
       "args": [

@@ -71,9 +71,10 @@ done
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We will now run the WorkBuddy docker image '$image'."
 
 docker run -it --rm \
-  --name workbuddy \
+  --name workbuddy_cs \
   --network host \
   --cap-add SYS_ADMIN \
+  --shm-size=1g \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v "$sharedDir":/home/user/workbuddy-data \

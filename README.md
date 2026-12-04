@@ -36,9 +36,13 @@ The image comes with many tools:
 - [Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with a virtual environment `/home/user/venv` hosting many pre-installed packages, such as
   - packages for numeric computation: [numpy](https://pypi.org/project/numpy), [numba](https://pypi.org/project/numba), [mpmath](https://pypi.org/project/mpmath), [intel-cmplr-lib-rt](https://pypi.org/project/intel-cmplr-lib-rt),
   - packages for visualization: [matplotlib](https://pypi.org/project/matplotlib), [seaborn](https://pypi.org/project/seaborn),
-  - packages for machine learning, statistics, testing, symbolic computation, optimization algorithms: [scipy](https://pypi.org/project/scipy), [scikit-learn](https://pypi.org/project/scikit-learn), [scikit-image](https://pypi.org/project/scikit-image), [xgboost](https://pypi.org/project/xgboost), [sympy](https://pypi.org/project/sympy), [cmaes](https://pypi.org/project/cmaes),
+  - SMT solvers [z3-solver](https://pypi.org/project/z3-solver), [cvc5](https://pypi.org/project/cvc5),
+  - packages for machine learning, statistics, testing, symbolic computation, optimization algorithms: [scipy](https://pypi.org/project/scipy), [scikit-learn](https://pypi.org/project/scikit-learn), [scikit-image](https://pypi.org/project/scikit-image), [xgboost](https://pypi.org/project/xgboost), [cmaes](https://pypi.org/project/cmaes),
+  - packages for symbolic algebra: [sympy](https://pypi.org/project/sympy), [python-flint](https://pypi.org/project/python-flint), [sagemath-mcp](https://pypi.org/project/sagemath-mcp)
   - packages for AI, neural networks: [tensorflow-cpu](https://pypi.org/project/tensorflow-cpu),
   - packages for data loading: [defusedxml](https://pypi.org/project/defusedxml), [pandas](https://pypi.org/project/pandas), [openpyxl](https://pypi.org/project/openpyxl), [odfpy](https://pypi.org/project/odfpy), [polars](https://pypi.org/project/polars),
+  - high-performance DTMC/MDP/CTMC/MDP: [stormpy](https://pypi.org/project/stormpy),
+  - NLP tools: [opencv-contrib-python](https://pypi.org/project/opencv-contrib-python), [spacy](https://pypi.org/project/spacy), [nltk](https://pypi.org/project/nltk), [stanza](https://pypi.org/project/stanza), [transformers](https://pypi.org/project/transformers), [sentencepiece](https://pypi.org/project/sentencepiece), [sense2vec](https://pypi.org/project/sense2vec), [coreferee](https://pypi.org/project/coreferee),
   - packages for network access: [urllib3](https://pypi.org/project/urllib3), [certifi](https://pypi.org/project/certifi),
   - packages for software development, such as linters, type checkers: [autoflake](https://pypi.org/project/autoflake), [bandit](https://pypi.org/project/bandit), [dlint](https://pypi.org/project/dlint), [dodgy](https://pypi.org/project/dodgy), [flake8](https://pypi.org/project/flake8), [flake8-2020](https://pypi.org/project/flake8-2020), [flake8-absolute-import](https://pypi.org/project/flake8-absolute-import), [flake8-bugbear](https://pypi.org/project/flake8-bugbear), [flake8-builtins](https://pypi.org/project/flake8-builtins), [flake8-commas](https://pypi.org/project/flake8-commas), [flake8-comprehensions](https://pypi.org/project/flake8-comprehensions), [flake8-docstrings](https://pypi.org/project/flake8-docstrings), [flake8-eradicate](https://pypi.org/project/flake8-eradicate), [flake8-length](https://pypi.org/project/flake8-length), [flake8-mutable](https://pypi.org/project/flake8-mutable), [flake8-pyi](https://pypi.org/project/flake8-pyi), [flake8-pytest-style](https://pypi.org/project/flake8-pytest-style), [flake8-use-fstring](https://pypi.org/project/flake8-use-fstring), [mypy](https://pypi.org/project/mypy), [pycodestyle](https://pypi.org/project/pycodestyle), [pydocstyle](https://pypi.org/project/pydocstyle), [pyflakes](https://pypi.org/project/pyflakes), [pylint](https://pypi.org/project/pylint), [pyrefly](https://pypi.org/project/pyrefly), [pyroma](https://pypi.org/project/pyroma), [ruff](https://pypi.org/project/ruff), [tryceratops](https://pypi.org/project/tryceratops), [vulture](https://pypi.org/project/vulture),
   - documentation generation: [sphinx](https://pypi.org/project/sphinx), [sphinx-autodoc-typehints](https://pypi.org/project/sphinx-autodoc-typehints), [pygments](https://pypi.org/project/pygments), [myst-parser](https://pypi.org/project/myst-parser), [markdown](https://pypi.org/project/markdown), [minify_html](https://pypi.org/project/minify_html),
@@ -54,7 +58,7 @@ The image comes with many tools:
 - [git](https://git-scm.com), [curl](https://curl.se), and [wget](https://www.gnu.org/software/wget) for downloading data. 
 
 
-Additionally, we have pre-configured several Python-based MCP actions:
+Additionally, we have pre-configured several Python-based [MCP servers](https://model-context-protocol.github.io):
 
 - [lean-mcp](https://pypi.org/project/lean-mcp) for working with Lean4 + Mathlib,
 - [latex-server](https://github.com/RobertoDure/mcp-latex-server) for TeX&nbsp;Live interaction,
@@ -64,6 +68,9 @@ Additionally, we have pre-configured several Python-based MCP actions:
 - [mcp-server-git](https://pypi.org/project/mcp-server-git) for interactions with git.
 
 This should enable you to do lots of things out of the box.
+
+**Note:** Sometimes, the system may deactivate / untrust the servers.
+If they disappear, just click "Experts &cdot; Skills &cdot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
 
 
 ## 3. Run the Image
@@ -112,9 +119,10 @@ You would do something like
 xhost +local:docker
 
 docker run -it --rm \
-  --name workbuddy \
+  --name workbuddy_cs \
   --network host \
   --cap-add SYS_ADMIN \
+  --shm-size=1g \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v /path/to/folder/you/want/to/mount/into/image:/home/user/workbuddy-data \

@@ -1,10 +1,12 @@
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.11.29
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.04
 
 USER root
 
 ARG GITHUB_PROXY="https://ghproxy.net/"
 
-RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under root." &&\
+RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
+    --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under root." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Updating the package cache." &&\
@@ -35,11 +37,23 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
         latex-cjk-all \
         latex-cjk-common \
         latex-cjk-chinese \
+        libarchive-dev \
+        libboost-dev \
+        libcln-dev \
+        libflint-dev \
+        libginac-dev \
+        libglpk-dev \
         libgmp-dev \
+        libmpc-dev \
+        libmpfi-dev \
+        libmpfr-dev \
+        libopencv-dev \
         libreoffice-core-nogui \
         libssl-dev \
         libuv1-dev \
         libxcb-dri3-0 \
+        libxerces-c-dev \
+        libz3-dev \
         linux-headers-7.3.0-11-generic \
         maven \
         musl-dev \
@@ -49,6 +63,7 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
         python3-dev \
         python3-pip \
         python3-venv \
+        qepcad \
         qpdf \
         rust-all \
         tesseract-ocr \
@@ -60,7 +75,8 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
         texlive-lang-cjk \
         texlive-pictures \
         uncrustify \
-        wget &&\
+        wget \
+        z3 &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning apt caches." &&\
     apt-get -y clean &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deleting useless cached files." &&\
@@ -79,6 +95,10 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
     tex --version &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing Python version." &&\
     python3 --version &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up PRISM." &&\
+    /bin/bash /tmp/install_prism.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
+    /bin/bash /tmp/install_storm.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning up useless stuff." &&\
     rm -rf /usr/share/groff/* /usr/share/info/* &&\
     rm -rf /usr/share/lintian/* /usr/share/linda/* /var/cache/man/* &&\
@@ -91,6 +111,9 @@ RUN echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under 
     (find /usr/share/doc -type d -empty -delete || true) &&\
     mkdir -p /usr/share/doc &&\
     mkdir -p /usr/share/info &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging temp files." &&\
+    (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
+    (rm -rf /tmp/* || true) &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Finished first build step under 'root'."
 
 
@@ -108,6 +131,7 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
     --mount=type=bind,source=resources/install_lean.sh,target=/tmp/install_lean.sh \
     --mount=type=bind,source=resources/install_maven.sh,target=/tmp/install_maven.sh \
+    --mount=type=bind,source=resources/install_nlp.sh,target=/tmp/install_nlp.sh \
     --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
     --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
@@ -125,8 +149,9 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     /bin/bash /tmp/install_python.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Ensuring that .workbuddy exists." &&\
     mkdir -p "/home/user/.workbuddy" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging everything." &&\
-    rm -rf "/tmp/*" &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging temp files." &&\
+    (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
+    (rm -rf /tmp/* || true) &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): The second build step is now complete."
 
 

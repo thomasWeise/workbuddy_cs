@@ -38,7 +38,7 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering user's home directory."
 cd "/home/user"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading mathlib4 from a (potentially domestic) git mirror."
-git clone "${GITHUB_PROXY}https://github.com/leanprover-community/mathlib4"
+git clone --depth 1 "${GITHUB_PROXY}https://github.com/leanprover-community/mathlib4"
 cd mathlib4
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Loading cached mathlib4."
