@@ -131,8 +131,11 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 
 USER user
+ENV GLEAN_VERSION="v0.1.19"
 ENV LEAN_VERSION="v4.37.0-rc2"
+ENV ELAN_VERSION="v4.5.0"
 ENV JULIA_VERSION="1.13.4"
+ENV JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \

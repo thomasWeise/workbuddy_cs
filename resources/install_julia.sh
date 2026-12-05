@@ -51,7 +51,6 @@ julia -e 'using Pkg; Pkg.add(["IntervalArithmetic", "Nemo", "JuMP", "Revise", "T
 # compatibility launcher, because it imports the mcp 1.x FastMCP API.
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now we install a Julia MCP server."
 JULIA_MCP_DIR="${HOME}/.local/share/julia-mcp"
-JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 mkdir -p "${HOME}/.local/share"
 if [ ! -d "${JULIA_MCP_DIR}/.git" ]; then
   rm -rf "${JULIA_MCP_DIR}"
