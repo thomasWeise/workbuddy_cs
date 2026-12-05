@@ -87,7 +87,7 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning apt caches." &&\
     apt-get -y clean &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deleting useless cached files." &&\
-	rm -rf /var/cache/apt/archives/ &&\
+	rm -rf /var/cache/apt/archives/ /var/lib/apt/lists/* &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning useless TeX Live files." &&\
     (rm -rf /usr/share/texmf/source || true) &&\
     (rm -rf /usr/share/texlive/texmf-dist/source || true) &&\

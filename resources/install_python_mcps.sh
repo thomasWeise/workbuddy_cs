@@ -12,7 +12,7 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP Packages: Resolving Github 
 envsubst < /tmp/mcp.txt > /tmp/mcp_resolved.txt
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing MCP Packages."
-python3 -m pip install --no-input --default-timeout=300 --timeout=300 --retries=100 -r /tmp/mcp_resolved.txt
+python3 -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout=300 --retries=100 -r /tmp/mcp_resolved.txt
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the clangd-mcp-fix."
 /bin/bash /tmp/fix_clangd_mcp.sh
@@ -29,7 +29,7 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning the server."
 git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/RobertoDure/mcp-latex-server.git"
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it directly."
 mv mcp-latex-server latex_server
-pip install -e ./latex_server
+pip install --no-cache-dir -e ./latex_server
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Returning to temp folder."
 cd /tmp/

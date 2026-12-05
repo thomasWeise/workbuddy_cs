@@ -148,8 +148,6 @@ require_python_import "stormpy"
 require_python_import "sage.all"
 require_python_import "spacy"
 require_python_import "nltk"
-require_python_import "stanza"
-require_python_import "transformers"
 require_python_import "mcp"
 
 require_nltk_data "tokenizers/punkt_tab"
@@ -242,18 +240,12 @@ record_dpkg "libz3-dev" "libz3-dev"
 subsection "Natural Language Processing"
 record_pypi "spaCy" "spacy"
 record_pypi "NLTK" "nltk"
-record_pypi "Stanza" "stanza"
-record_pypi "Transformers" "transformers"
-record_pypi "sentencepiece" "sentencepiece"
 record_pypi "sense2vec" "sense2vec"
-record_pypi "tokenizers" "tokenizers"
-record_pypi "Hugging Face Hub" "huggingface-hub"
 "$PYTHON" - <<'PY' >> "$TMP" 2>/dev/null || true
 import spacy
 print("- spaCy model en_core_web_sm, " + spacy.load("en_core_web_sm").meta.get("version", "unknown") + ", /home/user/venv/lib/python3.14/site-packages/en_core_web_sm")
 PY
 printf -- '- NLTK data, present, /home/user/nltk_data\n' >> "$TMP"
-printf -- '- Stanza data, present, /home/user/.cache/stanza\n' >> "$TMP"
 
 subsection "Documentation"
 record_pypi "Sphinx" "sphinx"

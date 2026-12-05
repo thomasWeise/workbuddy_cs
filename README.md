@@ -156,10 +156,11 @@ Use [gnuplot](http://www.gnuplot.info) for quick script-driven 2D and 3D plots, 
 The Python NLP stack contains several complementary tools:
 Use [spaCy](https://spacy.io) with the pre-downloaded `en_core_web_sm` model for fast tokenization, part-of-speech tagging, named entities, and dependency parsing.
 Use [NLTK](https://www.nltk.org) with its pre-downloaded corpora and models for classic NLP experiments, tokenization, stemming, tagging, and chunking.
-Use [Stanza](https://stanfordnlp.github.io/stanza) with its pre-downloaded English models when a stronger neural pipeline is preferable, for example for linguistic analysis of technical text.
-Use [Transformers](https://huggingface.co/docs/transformers) for pre-trained neural language models, and [sentencepiece](https://github.com/google/sentencepiece) for subword tokenization in such models.
 Use [sense2vec](https://github.com/explosion/sense2vec) for word-sense and phrase-level similarity work, which is helpful when mining ambiguity in technical text.
-(`coreferee` is intentionally not installed: its current releases do not support Python&nbsp;3.14 without forcing an obsolete spaCy stack.)
+
+`stanza`, `transformers`, `sentencepiece`, and `coreferee` are intentionally not installed.
+Stanza would pull in a CUDA-linked PyTorch plus several GB of NVIDIA libraries, which exhausted the disk space of the GitHub runner; `coreferee` has no Python&nbsp;3.14-compatible release that also supports a modern spaCy stack.
+Use a separate Python environment if those specialized NLP stacks are needed.
 
 
 ### 2.6. Pre-Configured MCP Servers

@@ -37,16 +37,4 @@ if failed:
     sys.exit(1)
 PY
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading more stanzas."
-python - <<'PY'
-import sys
-import stanza
-
-# stanza.download() returns a non-empty list of downloaded resources on success.
-downloaded = stanza.download("en")
-if not downloaded:
-    print("Failed to download Stanza models for English.", file=sys.stderr)
-    sys.exit(1)
-PY
-
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing additional NLP tools."

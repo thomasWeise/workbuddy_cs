@@ -22,8 +22,13 @@ python3 -m venv --upgrade-deps --symlinks "/home/user/venv"
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Activating virtual environment."
 . "/home/user/venv/bin/activate"
 
+# Do not keep wheel archives: on a 20+ GiB image the pip cache alone can cost
+# several GiB of runner disk and final image size. This applies to child scripts
+# (MCP and NLP installs) as well.
+export PIP_NO_CACHE_DIR=1
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing pip Packages."
-python3 -m pip install --no-input --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements.txt
+python3 -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements.txt
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 /bin/bash /tmp/install_python_mcps.sh
@@ -33,6 +38,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing NLP packages."
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Force-installing the right sphinx-autodoc-typehints package."
 python3 -m pip install --no-input --no-cache-dir --force-reinstall --no-deps --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements_force.txt
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Removing pip caches."
+rm -rf /home/user/.cache/pip /home/user/.cache/uv /home/user/.cache/huggingface /home/user/.cache/torch /home/user/.cache/stanza || true
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deactivating virtual environment."
 deactivate
