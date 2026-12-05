@@ -184,7 +184,7 @@ USER root
 RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running GIMP fix." &&\
     /bin/bash /tmp/fix_gimp.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): All is done, we built the image workbuddy_cs."
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): All installation and setup is done, now we just need to record the tool versions."
 
 
 # Record installed tool versions and run lightweight functionality checks.
@@ -193,7 +193,7 @@ USER user
 RUN --mount=type=bind,source=resources/record_versions.sh,target=/tmp/record_versions.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Recording tool versions." &&\
     /bin/bash /tmp/record_versions.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Tool versions recorded."
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Tool versions recorded. All is done, we built the image workbuddy_cs."
 
 # Switching back to root.
 USER root
