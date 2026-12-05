@@ -26,13 +26,27 @@ packages = [
     "maxent_ne_chunker_tab",
 ]
 
-failed = [p for p in packages if not nltk.download(p)]
+failed = []
+for package in packages:
+    kwargs = {"extract": True} if package == "wordnet" else {}
+    if not nltk.download(package, **kwargs):
+        failed.append(package)
+
 if failed:
     print(f"Failed to download NLTK resources: {', '.join(failed)}", file=sys.stderr)
     sys.exit(1)
 PY
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading more stanzas."
-python -c "import stanza; stanza.download('en')"
+python - <<'PY'
+import sys
+import stanza
+
+# stanza.download() returns a non-empty list of downloaded resources on success.
+downloaded = stanza.download("en")
+if not downloaded:
+    print("Failed to download Stanza models for English.", file=sys.stderr)
+    sys.exit(1)
+PY
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing additional NLP tools."
