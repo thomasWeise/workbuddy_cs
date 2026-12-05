@@ -32,6 +32,8 @@ Where possible, the build uses Chinese domestic mirrors so that both building an
 The tools are grouped below by the task they support.
 Python packages are installed in the virtual environment `/home/user/venv`.
 Command-line tools are available on `PATH`.
+The image also inherits the WorkBuddy desktop environment and the Firefox browser from [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain).
+A generated inventory of the actual installed versions is written to `/home/user/versions.md` during the image build; see [Section&nbsp;2.7](#27-version-report-and-functionality-check).
 
 
 ### 2.1. Formal Methods, Proofs, and Verification
@@ -48,7 +50,10 @@ This is the right tool when a mathematical claim must be verified down to the ke
 #### 2.1.2. Probabilistic Model Checking.
 [PRISM](https://prismmodelchecker.org) and [Storm](https://www.stormchecker.org) analyze discrete-time Markov chains, Markov decision processes, continuous-time Markov chains, and related quantitative models.
 They are useful for studying randomized algorithms, protocols, reliability, expected absorption times, and reward/cost properties.
-The Python binding [stormpy](https://stormchecker.github.io/stormpy) is also installed, which makes it convenient to construct models, solve them, and inspect results from Python.
+[PRISM](https://prismmodelchecker.org) is the right choice for writing a model in the PRISM language and checking temporal-logic properties such as reachability, expected cost, or long-run reward.
+[Storm](https://www.stormchecker.org) is a fast alternative for the same families of discrete-time Markov chains, Markov decision processes, and continuous-time Markov chains, with support for several advanced engines and model formats.
+Use them to study randomized algorithms, communication protocols, reliability, expected absorption times, and reward/cost properties.
+The [stormpy](https://stormchecker.github.io/stormpy) Python binding is installed as well: use it to build models programmatically, run model checking from Python experiments, and inspect results together with NumPy, pandas, and plotting tools.
 See the [PRISM manual](https://prismmodelchecker.org/manual) and the [Storm documentation](https://stormchecker.org/documentation) for detailed introductions.
 
 
@@ -57,17 +62,24 @@ SMT solvers are automated reasoning engines that decide whether a logical formul
 SMT stands for *Satisfiability Modulo Theories*.
 *Satisfiability* searchs for assignments of values that makes a whole Boolean formula true.
 In *modulo theories*, the symbols are interpreted by fixed rules `+` is arithmetic addition, `<` is ordering, arrays obey read/write axiom, and so on.
-The [Z3](https://github.com/Z3Prover/z3) command-line solver and Python package `z3-solver`, together with [cvc5](https://cvc5.github.io), support satisfiability and validity questions over Boolean logic, arithmetic, bit vectors, arrays, quantifiers, and other theories.
-They are well suited for bounded encodings of lemmas, constraint systems, counterexample search, and small-instance theorem checking.
-The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input language for many solvers.
+Use the [Z3](https://github.com/Z3Prover/z3) command-line solver or its Python package `z3-solver` for bounded encodings of lemmas, constraint systems, counterexample search, and small-instance theorem checking.
+Use [cvc5](https://cvc5.github.io) as another solver for the same kinds of questions over Boolean logic, arithmetic, bit vectors, arrays, quantifiers, and other theories; having two solvers makes it easier to cross-check results.
+The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input language for many solvers and is useful when you want to keep a problem independent of a particular solver.
 
 
 #### 2.1.4. Computer Algebra, Quantifier Elimination, and Rigorous Bounds
-[SymPy](https://www.sympy.org) handles symbolic expressions, simplification, differentiation, integration, equation solving, and polynomial manipulation.
-[python-flint](https://github.com/flintlib/python-flint) exposes fast exact arithmetic and ball arithmetic from [FLINT/Arb](https://arblib.org).
-The system libraries [Arb](https://arblib.org) and [MPFI](https://gitlab.inria.fr/mpfi/mpfi) provide rigorous interval and ball arithmetic for verified numerical bounds.
-[SageMath](https://www.sagemath.org) is available through the pip-based [passagemath](https://passagemath.org) distribution, and [QEPCAD B](https://github.com/chriswestbrown/qepcad) provides quantifier elimination by partial cylindrical algebraic decomposition.
+Use [SymPy](https://www.sympy.org) for symbolic expressions, simplification, differentiation, integration, equation solving, and polynomial manipulation directly in Python.
+Use [python-flint](https://github.com/flintlib/python-flint) when the same kinds of computations need fast exact arithmetic or ball arithmetic from [FLINT/Arb](https://arblib.org).
+The system libraries [Arb](https://arblib.org) and [MPFI](https://gitlab.inria.fr/mpfi/mpfi) are useful for rigorous interval and ball arithmetic, for example when an inequality must hold for every value in an interval rather than only at floating-point samples.
+Use [SageMath](https://www.sagemath.org), installed through the pip-based [passagemath](https://passagemath.org) distribution, as a broad computer-algebra system for algebra, number theory, combinatorics, and symbolic computation.
+Use [QEPCAD B](https://github.com/chriswestbrown/qepcad) for quantifier elimination by partial cylindrical algebraic decomposition, which is useful for deciding real-closed-field formulas and eliminating variables from polynomial constraints.
 Together, these tools support exact algebra, real-root analysis, polynomial inequalities, and numerically verified estimates.
+
+
+#### 2.1.5. Optimization and Mathematical Programming
+Use [GLPK](https://www.gnu.org/software/glpk/) and its `glpsol` command for linear and mixed-integer programming, especially for small and medium optimization models that should be solved from a file or a script.
+Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer programming, and quadratic programming; the native `highs` command and the Python package [highspy](https://pypi.org/project/highspy/) are both available.
+These solvers are also useful from SageMath and Python workflows when a proof or experiment needs an exact or high-quality numerical optimum.
 
 
 ### 2.2. Programming Languages and Software Engineering
@@ -75,22 +87,27 @@ Our image offers several of the most important programming languages for algorit
 
 
 #### 2.2.1. Python
-Python 3.14 is installed, with a local virtual environment in `/home/user/venv`. 
-Python development is supported by linters and type checkers such as [Ruff](https://docs.astral.sh/ruff), [mypy](https://mypy.readthedocs.io), [pylint](https://pylint.readthedocs.io), [bandit](https://bandit.readthedocs.io), and the [flake8](https://flake8.pycqa.org) ecosystem, together with [pytest](https://docs.pytest.org), [coverage](https://coverage.readthedocs.io), [Sphinx](https://www.sphinx-doc.org), [setuptools](https://setuptools.pypa.io), [twine](https://twine.readthedocs.io), [virtualenv](https://virtualenv.pypa.io), and [wheel](https://wheel.readthedocs.io).
+Python 3.14 is installed, with a local virtual environment in `/home/user/venv`.
+Use [Ruff](https://docs.astral.sh/ruff) for fast linting and formatting, [mypy](https://mypy.readthedocs.io) for static type checking, [pylint](https://pylint.readthedocs.io) for deeper code analysis, [bandit](https://bandit.readthedocs.io) for common security issues, and the [flake8](https://flake8.pycqa.org) ecosystem for style and complexity rules.
+Use [pytest](https://docs.pytest.org) to run tests and [coverage](https://coverage.readthedocs.io) to see which code paths the tests actually exercise.
+Use [Sphinx](https://www.sphinx-doc.org) to generate API documentation, [setuptools](https://setuptools.pypa.io) and [wheel](https://wheel.readthedocs.io) to build installable packages, [twine](https://twine.readthedocs.io) to upload them, and [virtualenv](https://virtualenv.pypa.io) to create additional isolated environments.
 
 
 #### 2.2.2. C and C++
-The image includes the [GNU Compiler Collection](https://gcc.gnu.org) and [Clang](https://clang.llvm.org) for `C` and `C++`, plus [CMake](https://cmake.org) for portable builds.
-Code style and defect detection are supported by [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html), [clang-tidy](https://clang.llvm.org/extra/clang-tidy), [cppcheck](https://cppcheck.sourceforge.io), [cpplint](https://github.com/cpplint/cpplint), and [uncrustify](https://github.com/uncrustify/uncrustify).
+Use the [GNU Compiler Collection](https://gcc.gnu.org) (`gcc`, `g++`) or [Clang](https://clang.llvm.org) (`clang`, `clang++`) to compile C and C++ programs.
+Use [CMake](https://cmake.org) and [GNU make](https://www.gnu.org/software/make/) to configure and drive portable builds.
+Use [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html) and [uncrustify](https://github.com/uncrustify/uncrustify) to enforce formatting, [clang-tidy](https://clang.llvm.org/extra/clang-tidy) and [cppcheck](https://cppcheck.sourceforge.io) to find defects, and [cpplint](https://github.com/cpplint/cpplint) to check Google-style conventions.
+Use [clangd](https://clangd.llvm.org) for editor-level code navigation and diagnostics; it is also exposed through the `clangd-mcp` server below.
 
 
 #### 2.2.3. Rust
-The [Rust](https://www.rust-lang.org) toolchain, including Cargo, is installed as well.
+Use the [Rust](https://www.rust-lang.org) toolchain (`rustc`) to build safe, high-performance programs and [Cargo](https://doc.rust-lang.org/cargo/) to manage dependencies, tests, and releases.
+A Cargo mirror configuration is pre-installed for builds in China.
 
 
 #### 2.2.4. Java
-For Java work, the image provides [OpenJDK](https://openjdk.org) and [Apache Maven](https://maven.apache.org).
-A Maven settings file pointing to a domestic mirror is pre-installed.
+Use [OpenJDK](https://openjdk.org) (`java`, `javac`) to compile and run Java programs and [Apache Maven](https://maven.apache.org) (`mvn`) to manage Java projects, dependencies, and builds.
+A Maven settings file pointing to a domestic mirror is pre-installed; the Java/Maven MCP servers below can inspect projects and build files.
 
 
 #### 2.2.5. Julia
@@ -100,36 +117,54 @@ Julia is useful for high-performance numerical experiments, interval arithmetic,
 
 
 #### 2.2.6. Version Control and Web Loading
-[Git](https://git-scm.com), [curl](https://curl.se), and [wget](https://www.gnu.org/software/wget) support version control and downloading data or source archives.
+Use [Git](https://git-scm.com) to clone repositories, manage source history, and inspect changes; the `mcp-server-git` server below exposes common Git operations to WorkBuddy.
+Use [curl](https://curl.se) for flexible HTTP/HTTPS requests and API calls, and [wget](https://www.gnu.org/software/wget) for straightforward recursive downloads and source archives.
+
+
+#### 2.2.7. System and Build Utilities
+The image also contains underlying tools that are useful when building software from source.
+Use [Autoconf](https://www.gnu.org/software/autoconf/), [Automake](https://www.gnu.org/software/automake/), and [Libtool](https://www.gnu.org/software/libtool/) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
+Use [pkg-config](https://pkg-config.freedesktop.org/) to discover compiler and linker flags for installed native libraries.
+Use [GNU gettext](https://www.gnu.org/software/gettext/) (`envsubst`) to substitute variables into configuration files during builds.
+Use [GNU tar](https://www.gnu.org/software/tar/), `gzip`, and `xz` to unpack source archives and data sets.
+Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process PostScript and PDF files, and [qpdf](https://qpdf.sourceforge.io) for structural PDF operations such as splitting, merging, and checking PDFs.
 
 
 ### 2.3. Python for Data, Numerical Work, and Machine Learning
 The `/home/user/venv` environment contains a broad scientific Python stack.
-[NumPy](https://numpy.org), [Numba](https://numba.pydata.org), [mpmath](https://mpmath.org), and [SciPy](https://scipy.org) support numerical computation, JIT acceleration, arbitrary-precision floating point, optimization, and scientific algorithms.
-[scikit-learn](https://scikit-learn.org), [XGBoost](https://xgboost.readthedocs.io), [cmaes](https://pypi.org/project/cmaes), and [TensorFlow CPU](https://www.tensorflow.org) cover machine learning, statistics, and optimization experiments.
+Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
+Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
-For plots and tabular data, the image includes [matplotlib](https://matplotlib.org), [seaborn](https://seaborn.pydata.org), [pandas](https://pandas.pydata.org), [openpyxl](https://openpyxl.readthedocs.io), [odfpy](https://pypi.org/project/odfpy), and [polars](https://pola.rs).
-Network access is supported by [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io).
+For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
+Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml/) when XML from untrusted sources must be parsed safely.
 
-The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization and reproducible experiments.
+The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization experiments and reproducible research tooling.
 
 
 ### 2.4. Documents, Graphics, and Text Recognition
-A full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, allows WorkBuddy to write and compile LaTeX documents such as reports, papers, and proof write-ups.
-[LibreOffice](https://www.libreoffice.org) core is available for office-document formats.
-[Inkscape](https://inkscape.org) handles vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) handle pixel images.
-For converting images and scanned PDFs into searchable text, the image provides [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
+Use the full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, to write and compile LaTeX reports, papers, proof write-ups, and figures.
+Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies and [Ghostscript](https://www.ghostscript.com) plus [qpdf](https://qpdf.sourceforge.io) to inspect, transform, and repair PDF output.
+Use [LibreOffice](https://www.libreoffice.org) core to open and generate office-document formats.
+Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
+For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
+Use [minify_html](https://pypi.org/project/minify_html/) when generated HTML documentation should be compacted for distribution.
 
 
 ### 2.5. Figure Mining and Natural-Language Analysis
-[OpenCV](https://opencv.org) with contrib modules is installed both as C++ headers and as a Python package.
-It is useful for reading figures, detecting axes and curves, segmenting plotted lines, and converting pixels back into data.
-The Python NLP stack contains [spaCy](https://spacy.io), [NLTK](https://www.nltk.org), [Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), [sense2vec](https://github.com/explosion/sense2vec).
-These support tokenization, parsing, named entities, word senses, coreference, and ambiguity mining in technical text. English models and datasets for spaCy, NLTK, and Stanza are pre-downloaded.
+Use [OpenCV](https://opencv.org) with contrib modules, installed both as C++ headers and as a Python package, to read figures, detect axes and curves, segment plotted lines, digitize plotted data, and process screenshots.
+Use [gnuplot](http://www.gnuplot.info) for quick script-driven 2D and 3D plots, especially when a plot should be generated from a shell or C/C++ workflow.
+The Python NLP stack contains several complementary tools:
+Use [spaCy](https://spacy.io) with the pre-downloaded `en_core_web_sm` model for fast tokenization, part-of-speech tagging, named entities, and dependency parsing.
+Use [NLTK](https://www.nltk.org) with its pre-downloaded corpora and models for classic NLP experiments, tokenization, stemming, tagging, and chunking.
+Use [Stanza](https://stanfordnlp.github.io/stanza) with its pre-downloaded English models when a stronger neural pipeline is preferable, for example for linguistic analysis of technical text.
+Use [Transformers](https://huggingface.co/docs/transformers) for pre-trained neural language models, and [sentencepiece](https://github.com/google/sentencepiece) for subword tokenization in such models.
+Use [sense2vec](https://github.com/explosion/sense2vec) for word-sense and phrase-level similarity work, which is helpful when mining ambiguity in technical text.
+(`coreferee` is intentionally not installed: its current releases do not support Python&nbsp;3.14 without forcing an obsolete spaCy stack.)
 
 
 ### 2.6. Pre-Configured MCP Servers
-Several tools are exposed to WorkBuddy through the [Model Context Protocol](https://modelcontextprotocol.io), so the agent can call them directly instead of only generating shell commands:
+Several tools are exposed to WorkBuddy through the [Model Context Protocol](https://modelcontextprotocol.io), so the agent can call them directly instead of only generating shell commands.
+Use these servers when you want WorkBuddy to inspect a project, solve a constraint, compile a document, or evaluate code as part of a conversation rather than asking you to copy results back manually.
 
 | Area | Server | Purpose |
 |---|---|---|
@@ -147,6 +182,14 @@ This should enable you to do lots of things out of the box.
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.
 If they disappear, just click "Experts &middot; Skills &middot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
+
+
+### 2.7. Version Report and Functionality Check
+Use `/home/user/versions.md` to see exactly which tool and package versions are present in a built image.
+It is generated at the end of the Docker build by [`resources/record_versions.sh`](https://thomasweise.github.io/workbuddy_cs/resources/record_versions.sh).
+It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
+The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
+This is especially useful because most Python packages are intentionally not version-pinned: a successful build should still come with a precise record of what was installed.
 
 
 ## 3. Run the Image

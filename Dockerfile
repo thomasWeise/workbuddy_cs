@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.04
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.05
 
 USER root
 
@@ -134,7 +134,6 @@ USER user
 ENV LEAN_VERSION="v4.37.0-rc2"
 ENV JULIA_VERSION="1.13.4"
 
-
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
     --mount=type=bind,source=resources/install_julia.sh,target=/tmp/install_julia.sh \
@@ -179,10 +178,22 @@ COPY --chown=user resources/mcp.json "/home/user/.workbuddy/mcp.json"
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "/home/user/mcp_fastmcp_compat_launcher.py"
 COPY --chown=user resources/maven_settings.xml "/home/user/.m2/settings.xml"
 
-# switching user to root
-USER root
 
+# switching user to root and fixing GIMP's python dependencies.
+USER root
 RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running GIMP fix." &&\
     /bin/bash /tmp/fix_gimp.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): All is done, we built the image workbuddy_cs."
+
+
+# Record installed tool versions and run lightweight functionality checks.
+# Keep the final image user root: start_session.sh starts as root and su's to user.
+USER user
+RUN --mount=type=bind,source=resources/record_versions.sh,target=/tmp/record_versions.sh \
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Recording tool versions." &&\
+    /bin/bash /tmp/record_versions.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Tool versions recorded."
+
+# Switching back to root.
+USER root

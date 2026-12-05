@@ -12,7 +12,25 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading en_core_web_sm."
 python -m spacy download en_core_web_sm
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading more packages."
-python -c "import nltk; [nltk.download(p) for p in ['punkt','punkt_tab','wordnet','averaged_perceptron_tagger','averaged_perceptron_tagger_eng','maxent_ne_chunker','maxent_ne_chunker_tab']]"
+python - <<'PY'
+import sys
+import nltk
+
+packages = [
+    "punkt",
+    "punkt_tab",
+    "wordnet",
+    "averaged_perceptron_tagger",
+    "averaged_perceptron_tagger_eng",
+    "maxent_ne_chunker",
+    "maxent_ne_chunker_tab",
+]
+
+failed = [p for p in packages if not nltk.download(p)]
+if failed:
+    print(f"Failed to download NLTK resources: {', '.join(failed)}", file=sys.stderr)
+    sys.exit(1)
+PY
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading more stanzas."
 python -c "import stanza; stanza.download('en')"
