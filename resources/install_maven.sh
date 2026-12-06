@@ -18,6 +18,9 @@ mkdir -p "/home/user/.m2"
 mkdir -p "/home/user/.m2/repository"
 mkdir -p "/home/user/.cache/maven-decoder-mcp/repository"
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Copying the Maven settings."
+cp "/tmp/maven_settings.xml" "/home/user/.m2/settings.xml"
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp dir, just in case."
 cd /tmp/
 

@@ -222,7 +222,7 @@ This script will take three optional parameters:
 - The directory to mount into WorkBuddy, by default `"/tmp/workbuddy"`.
   This folder will be created if it does not exist.
   You can point this to some folder with data in it that you want to share.
-  The default setting just uses a temporary folder, where nothing important should be in.
+  The default setting just uses a temporary folder, where nothing important should be stored.
   But you may also choose to mount a folder of a permanent nature.
   This directory should have reading and writing permissions for the container.
   The easiest way to do this is to `chmod 777 directory`.
@@ -262,7 +262,7 @@ docker run -it --rm \
 ```
 
 **Notice:** This simple execution command does not take care of storing WorkBuddy's session/history/configuration data in additional volumes.
-These data are stored the writable layer of the container.
+These data are stored in the writable layer of the container.
 If you move to another version of our images, that data will be lost.
 The scripts should be able to save the data.
 
@@ -285,8 +285,8 @@ For this, you should ideally have a [WeChat](https://www.wechat.com/en) account.
 </figure>
 
 <figure>
-<img src="https://thomasweise.github.io/workbuddy_plain/images/workbuddy_sign_in_3.png" style="width:80%;border:2px solid black;border-radius:8px" alt=">It shows you a WeChat confirmation QR-code&nbsp;(here blotted out by the gray rectangle)." />
-<figcaption>It shows you a <a href="https://www.wechat.com/en">WeChat</a> confirmation QR-code&nbsp;(here blotted out by the gray rectangle).</figcaption>
+<img src="https://thomasweise.github.io/workbuddy_plain/images/workbuddy_sign_in_3.png" style="width:80%;border:2px solid black;border-radius:8px" alt="It shows you a WeChat confirmation QR-code&nbsp;(here redacted with the gray rectangle)." />
+<figcaption>It shows you a <a href="https://www.wechat.com/en">WeChat</a> confirmation QR-code&nbsp;(here redacted with the gray rectangle).</figcaption>
 </figure>
 
 <figure>
@@ -462,7 +462,7 @@ Copyright (C) 2026  [Thomas Weise](https://thomasweise.github.io) (汤卫思教�
 Dr. [Thomas Weise](https://thomasweise.github.io) (see [Contact](#6-contact)) holds the copyright of these scripts.
 The scripts are provided to the public as open source software under the [GNU GENERAL PUBLIC LICENSE, Version 3, 29 June 2007](https://thomasweise.github.io/moptipy/LICENSE.html).
 
-**This license only here applies to the scripts in this package.
+**This license only applies to the scripts in this package.
 It obviously does NOT apply to the WorkBuddy software, Docker itself, or anything else contained in the Docker images.
 These are obviously under the copyright of their copyright holders.**
 

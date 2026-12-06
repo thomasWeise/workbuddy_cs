@@ -1,9 +1,20 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.06
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.06b
 
 USER root
 
+# Build-time pins; override with --build-arg if needed.
 ARG GITHUB_PROXY="https://ghproxy.net/"
+ARG PRISM_VERSION="v4.12"
+ARG GLEAN_VERSION="v0.1.19"
+ARG LEAN_VERSION="v4.37.0-rc2"
+ARG ELAN_VERSION="v4.5.0"
+ARG JULIA_VERSION="1.13.4"
+ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
+
+ENV CARGO_HOME=/home/user/.cargo
+ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
+ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
     --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
@@ -13,12 +24,15 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Updating the package cache." &&\
     apt-get update &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LaTeX and the requirements of Lean4." &&\
-	apt-get install -y --fix-missing \
+	apt-get install -y --fix-missing --no-install-recommends \
+        aspell \
+        aspell-en \
         autoconf \
         automake \
         biber \
         build-essential \
         cargo \
+        cvc5 \
         clang \
         clangd \
         clang-format \
@@ -29,6 +43,8 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         curl \
         default-jdk-headless \
         default-jre-headless \
+        fig2dev \
+        fonts-tuffy \
         gcc \
         gettext-base \
         ghostscript \
@@ -39,9 +55,15 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         highs \
         imagemagick \
         inkscape \
+        jbig2 \
         latex-cjk-all \
+        latex-cjk-chinese-arphic-bkai00mp \
+        latex-cjk-chinese-arphic-bsmi00lp \
+        latex-cjk-chinese-arphic-gbsn00lp \
+        latex-cjk-chinese-arphic-gkai00mp \
         latex-cjk-common \
         latex-cjk-chinese \
+        less \
         libarchive-dev \
         libboost-dev \
         libcln-dev \
@@ -50,14 +72,18 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         libglpk-dev \
         libgmp-dev \
         libhighs-dev \
+        libimage-magick-perl \
+        libltdl-dev \
         libmpc-dev \
         libmpfi-dev \
         libmpfr-dev \
         libopencv-dev \
+        libopencv-java \
         libreoffice-core-nogui \
         libssl-dev \
         libtool \
         libuv1-dev \
+        libwmf-bin \
         libxcb-dri3-0 \
         libxerces-c-dev \
         libz3-dev \
@@ -65,10 +91,18 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         maven \
         musl-dev \
         ocrmypdf \
+        opencv-data \
+        openssh-client \
+        patch \
         pkg-config \
+        pngquant \
         python3 \
+        python3-cssselect \
         python3-dev \
+        python3-numpy \
         python3-pip \
+        python3-platformdirs \
+        python3-scour \
         python3-venv \
         qepcad \
         qpdf \
@@ -81,7 +115,9 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         texlive-lang-chinese \
         texlive-lang-cjk \
         texlive-pictures \
+        tk \
         uncrustify \
+        unpaper \
         wget \
         z3 &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning apt caches." &&\
@@ -106,6 +142,8 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
     /bin/bash /tmp/install_prism.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
     /bin/bash /tmp/install_storm.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Cargo." &&\
+    mkdir -p "$CARGO_HOME" && chown user:user "$CARGO_HOME" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning up useless stuff." &&\
     rm -rf /usr/share/groff/* /usr/share/info/* &&\
     rm -rf /usr/share/lintian/* /usr/share/linda/* /var/cache/man/* &&\
@@ -125,17 +163,10 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
 
 
 # configure Rust, cargo, etc. to use domestic mirrors
-COPY resources/cargo_config.toml /usr/local/cargo/config.toml
-ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
-ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
+COPY --chown=user resources/cargo_config.toml /home/user/.cargo/config.toml
 
 
 USER user
-ENV GLEAN_VERSION="v0.1.19"
-ENV LEAN_VERSION="v4.37.0-rc2"
-ENV ELAN_VERSION="v4.5.0"
-ENV JULIA_VERSION="1.13.4"
-ENV JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
@@ -145,6 +176,7 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     --mount=type=bind,source=resources/install_nlp.sh,target=/tmp/install_nlp.sh \
     --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
     --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
+    --mount=type=bind,source=resources/maven_settings.xml,target=/tmp/maven_settings.xml \
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
@@ -179,8 +211,6 @@ ENV VIRTUAL_ENV="/home/user/venv"
 # Setting up the MCP files.
 COPY --chown=user resources/mcp.json "/home/user/.workbuddy/mcp.json"
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "/home/user/mcp_fastmcp_compat_launcher.py"
-COPY --chown=user resources/maven_settings.xml "/home/user/.m2/settings.xml"
-
 
 # switching user to root and fixing GIMP's python dependencies.
 USER root

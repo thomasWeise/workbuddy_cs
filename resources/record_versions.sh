@@ -37,7 +37,7 @@ record_cmd() {
   shift 3
   local path version
   if path="$(command -v "$cmd" 2>/dev/null)"; then
-    version="$("$cmd" "$@" 2>&1 | sed -n '1p' | tr -d '\r' | cut -c1-240 || true)"
+    version="$("$cmd" "$@" 2>&1 | sed -n '1p' | tr -d '\r' | sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' | cut -c1-240 || true)"
     if [ -z "$version" ]; then
       version="version unavailable"
     fi
@@ -160,7 +160,7 @@ if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; 
   exit 1
 fi
 
-for cmd in python3 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make; do
+for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
     exit 1
@@ -176,12 +176,15 @@ if [ -r /etc/os-release ]; then
   PRETTY_NAME="$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-unknown}")"
 fi
 printf -- '- Linux distribution, %s, /etc/os-release\n' "$PRETTY_NAME" >> "$TMP"
-record_cmd "Linux kernel" no uname -r
 record_cmd "shell" no bash --version
 record_cmd "coreutils" no /usr/bin/env --version
 record_cmd "wget" no wget --version
 record_cmd "curl" no curl --version
 record_cmd "git" no git --version
+record_cmd "Node.js" no node --version
+record_cmd "npm" no npm --version
+record_cmd "ripgrep" no rg --version
+record_cmd "bubblewrap" no bwrap --version
 record_cmd "tar" no tar --version
 record_cmd "xz" no xz --version
 record_cmd "gzip" no gzip --version
@@ -243,7 +246,9 @@ record_pypi "NLTK" "nltk"
 record_pypi "sense2vec" "sense2vec"
 "$PYTHON" - <<'PY' >> "$TMP" 2>/dev/null || true
 import spacy
-print("- spaCy model en_core_web_sm, " + spacy.load("en_core_web_sm").meta.get("version", "unknown") + ", /home/user/venv/lib/python3.14/site-packages/en_core_web_sm")
+import spacy.util
+model = spacy.load("en_core_web_sm")
+print("- spaCy model en_core_web_sm, " + model.meta.get("version", "unknown") + ", " + str(spacy.util.get_package_path("en_core_web_sm")))
 PY
 printf -- '- NLTK data, present, /home/user/nltk_data\n' >> "$TMP"
 
@@ -261,7 +266,9 @@ for pkg in ruff mypy pylint bandit flake8 coverage pytest sphinx twine; do
 done
 
 subsection "Complete pip freeze"
-"$PYTHON" -m pip freeze --all 2>/dev/null | sed 's/^/- /; s/==/, /' >> "$TMP" || true
+"$PYTHON" -m pip freeze --all 2>/dev/null \
+  | sed -e 's|^sympy-mcp @ file:///tmp/sympy-mcp$|sympy-mcp, local source removed after build|' \
+        -e 's/^[-]e /editable: /' -e 's/==/, /' -e 's/^/- /' >> "$TMP" || true
 
 # ---------------------------------------------------------------------------
 # MCP Servers
@@ -280,7 +287,7 @@ record_pypi "sympy-mcp" "sympy-mcp"
 record_pypi "opencv-mcp-server" "opencv-mcp-server"
 record_pypi "FastMCP" "fastmcp"
 record_git_commit "julia-mcp" "/home/user/.local/share/julia-mcp"
-record_file "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
+record_path "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
 "$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
 import json
 import sys
@@ -323,7 +330,7 @@ section "Java"
 record_cmd "Java runtime" yes java -version
 record_cmd "Java compiler" yes javac -version
 record_cmd "Apache Maven" yes mvn -version
-record_file "Maven settings" "/home/user/.m2/settings.xml"
+record_path "Maven settings" "/home/user/.m2/settings.xml"
 record_dpkg "OpenJDK headless" "default-jdk-headless"
 
 # ---------------------------------------------------------------------------
@@ -333,7 +340,7 @@ section "Rust"
 record_cmd "rustc" yes rustc --version
 record_cmd "cargo" yes cargo --version
 record_cmd "rustup" no rustup --version
-record_file "Cargo mirror configuration" "/usr/local/cargo/config.toml"
+record_path "Cargo mirror configuration" "/home/user/.cargo/config.toml"
 
 # ---------------------------------------------------------------------------
 # C and C++
