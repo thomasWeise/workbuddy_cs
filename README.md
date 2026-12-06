@@ -243,7 +243,7 @@ This script will also create two named docker volumes&nbsp;(`workbuddy_cs_config
 This should allow us in theory to migrate to new versions of the image without data loss. 
 
 
-## 3.2. Run it by Hand from the Shell
+### 3.2. Run it by Hand from the Shell
 Alternatively, you can run the image by hand.
 **Unlike using the [script](#31-run-it-via-provided-script), this may not offer persistent storage of workspace/configuration data.**
 This will also download the image if it is not downloaded yet.
@@ -414,7 +414,7 @@ We will ask it to put all the proof, description, maths, artifacts, and plots in
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_13.png" style="width:80%;border:2px solid black;border-radius:8px" alt="It creates the LaTeX document and presents me with the compiled result." />
-<figcaption>It creates the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.tex">LaTeX document</a> and presents me with the <a href="https://thomasweise.github.io/workbuddy_cs/summary.pdf">compiled result</a>.</figcaption>
+<figcaption>It creates the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.tex">LaTeX document</a> and presents me with the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.pdf">compiled result</a>.</figcaption>
 </figure>
 
 <figure>
@@ -424,7 +424,7 @@ We will ask it to put all the proof, description, maths, artifacts, and plots in
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_15.png" style="width:80%;border:2px solid black;border-radius:8px" alt="This is the front page of the generated document." />
-<figcaption>This is the front page of the <a href="https://thomasweise.github.io/workbuddy_cs/summary.pdf">generated document</a>.</figcaption>
+<figcaption>This is the front page of the <a href="https://thomasweise.github.io/workbuddy_cs/images/summary.pdf">generated document</a>.</figcaption>
 </figure>
 
 <figure>
