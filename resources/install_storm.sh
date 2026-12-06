@@ -18,7 +18,12 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering directory."
 cd /opt/storm/build
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running cmake build."
-cmake .. -DSTORM_LOAD_QVBS=ON
+cmake .. -DSTORM_LOAD_QVBS=ON -DCVC5_ROOT=/usr/local 2>&1 | tee /tmp/storm_cmake.log
+
+if ! grep -q 'Storm - Linking with cvc5' /tmp/storm_cmake.log; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Storm did not link with cvc5." >&2
+  exit 1
+fi
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running make build."
 make -j"$(nproc)" binaries

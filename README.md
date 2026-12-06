@@ -37,7 +37,7 @@ A generated inventory of the actual installed versions is written to `/home/user
 
 
 ### 2.1. Formal Methods, Proofs, and Verification
-One of the main use cases of our image is to design algorithms, to verify algorithm properties, to develop proofs and theorems and to then actually proof and validate them rigorously.
+One of the main use cases of our image is to design algorithms, to verify algorithm properties, to develop proofs and theorems and to then actually prove and validate them rigorously.
 Therefore, we offer several tools for this purpose.
 
 
@@ -47,7 +47,7 @@ The image contains a cached and built copy of [mathlib4](https://github.com/lean
 This is the right tool when a mathematical claim must be verified down to the kernel rather than merely checked numerically.
 
 
-#### 2.1.2. Probabilistic Model Checking.
+#### 2.1.2. Probabilistic Model Checking
 [PRISM](https://prismmodelchecker.org) and [Storm](https://www.stormchecker.org) analyze discrete-time Markov chains, Markov decision processes, continuous-time Markov chains, and related quantitative models.
 They are useful for studying randomized algorithms, protocols, reliability, expected absorption times, and reward/cost properties.
 [PRISM](https://prismmodelchecker.org) is the right choice for writing a model in the PRISM language and checking temporal-logic properties such as reachability, expected cost, or long-run reward.
@@ -60,10 +60,11 @@ See the [PRISM manual](https://prismmodelchecker.org/manual) and the [Storm docu
 #### 2.1.3. SMT Solving
 SMT solvers are automated reasoning engines that decide whether a logical formula is satisfiable, where the formula's symbols carry real meaning from a background theory (integers, reals, arrays, bit-vectors, strings, etc.).
 SMT stands for *Satisfiability Modulo Theories*.
-*Satisfiability* searchs for assignments of values that makes a whole Boolean formula true.
-In *modulo theories*, the symbols are interpreted by fixed rules `+` is arithmetic addition, `<` is ordering, arrays obey read/write axiom, and so on.
+*Satisfiability* searches for assignments of values that make a whole Boolean formula true.
+In *modulo theories*, symbols are interpreted by fixed rules: `+` is arithmetic addition, `<` is ordering, and arrays obey read/write axioms.
 Use the [Z3](https://github.com/Z3Prover/z3) command-line solver or its Python package `z3-solver` for bounded encodings of lemmas, constraint systems, counterexample search, and small-instance theorem checking.
 Use [cvc5](https://cvc5.github.io) as another solver for the same kinds of questions over Boolean logic, arithmetic, bit vectors, arrays, quantifiers, and other theories; having two solvers makes it easier to cross-check results.
+The image builds cvc5 from source in unrestricted mode so that it can be linked into Storm as an SMT backend.
 The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input language for many solvers and is useful when you want to keep a problem independent of a particular solver.
 
 
@@ -96,8 +97,14 @@ Use [Sphinx](https://www.sphinx-doc.org) to generate API documentation, [setupto
 #### 2.2.2. C and C++
 Use the [GNU Compiler Collection](https://gcc.gnu.org) (`gcc`, `g++`) or [Clang](https://clang.llvm.org) (`clang`, `clang++`) to compile C and C++ programs.
 Use [CMake](https://cmake.org) and [GNU make](https://www.gnu.org/software/make) to configure and drive portable builds.
+For projects using the Autotools build system, see [Section 2.2.8](#228-system-and-build-utilities).
+
 Use [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html) and [uncrustify](https://github.com/uncrustify/uncrustify) to enforce formatting, [clang-tidy](https://clang.llvm.org/extra/clang-tidy) and [cppcheck](https://cppcheck.sourceforge.io) to find defects, and [cpplint](https://github.com/cpplint/cpplint) to check Google-style conventions.
 Use [clangd](https://clangd.llvm.org) for editor-level code navigation and diagnostics; it is also exposed through the `clangd-mcp` server below.
+
+Use the [Boost](https://www.boost.org) C++ libraries (`libboost-dev`) for general-purpose utilities, algorithms, data structures, and library components.
+Many Boost modules are header-only, while others require linking the corresponding Boost library.
+Boost is a C++ library collection rather than a C library, so C programs can use it only indirectly through a small C++ wrapper with an `extern "C"` interface.
 
 
 #### 2.2.3. Rust
@@ -343,7 +350,7 @@ Now you can use WorkBuddy.
 Now let's do a more advanced example.
 We will ask WorkBuddy to prove that `1+x <= exp(x)` for all real-valued `x`.
 We will ask it to draw the two functions into a diagram next to each other.
-We will ask it put all the proof, description, maths, artifacts, and plots into one LaTeX document and compile it to PDF.
+We will ask it to put all the proof, description, maths, artifacts, and plots into one LaTeX document and compile it to PDF.
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_01.png" style="width:80%;border:2px solid black;border-radius:8px" alt="We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container. Then we give it the task to do the proof. For this, we advise it to use Lean, which is pre-installed in the image." />

@@ -167,6 +167,11 @@ for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g+
   fi
 done
 
+if [ ! -x /usr/local/bin/cvc5 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
+  exit 1
+fi
+
 # ---------------------------------------------------------------------------
 # System
 # ---------------------------------------------------------------------------
@@ -378,6 +383,16 @@ record_pypi "stormpy" "stormpy"
 section "SMT and Optimization"
 record_cmd "Z3" no z3 -version
 record_cmd "cvc5" no cvc5 --version
+
+record_git_commit "cvc5 source" "/opt/cvc5"
+
+CVC5_CONFIG="$(find /usr/local -type f -name cvc5Config.cmake -print -quit 2>/dev/null || true)"
+if [ -n "$CVC5_CONFIG" ]; then
+  printf -- '- cvc5 CMake config, present, %s\n' "$CVC5_CONFIG" >> "$TMP"
+else
+  printf -- '- cvc5 CMake config, not installed\n' >> "$TMP"
+fi
+
 record_cmd "HiGHS" no highs --version
 record_cmd "GLPK" no glpsol --version
 record_path "QEPCAD" "qepcad"

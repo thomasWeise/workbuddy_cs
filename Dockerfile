@@ -11,12 +11,14 @@ ARG LEAN_VERSION="v4.37.0-rc2"
 ARG ELAN_VERSION="v4.5.0"
 ARG JULIA_VERSION="1.13.4"
 ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
+ARG CVC5_VERSION="cvc5-1.4.2"
 
 ENV CARGO_HOME=/home/user/.cargo
 ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
 ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
-RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
+RUN --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
+    --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
     --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under root." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
@@ -32,7 +34,6 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
         biber \
         build-essential \
         cargo \
-        cvc5 \
         clang \
         clangd \
         clang-format \
@@ -140,6 +141,8 @@ RUN --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_pris
     python3 --version &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up PRISM." &&\
     /bin/bash /tmp/install_prism.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up cvc5." &&\
+    /bin/bash /tmp/install_cvc5.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
     /bin/bash /tmp/install_storm.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Cargo." &&\
