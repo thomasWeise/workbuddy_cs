@@ -12,7 +12,7 @@ More is explained in this [blog post](https://thomasweise.github.io/posts/2026-1
 **This project is not affiliated with or supported by Tencent or WorkBuddy. Unofficial Docker image; not endorsed or supported by Tencent or WorkBuddy.**
 
 The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain).
-It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
+It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations, and should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#48-the-chromium-sandbox-helper-is-made-setuid-root).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
 
 WorkBuddy normally runs in a Chrome Sandbox. 
@@ -77,8 +77,8 @@ Together, these tools support exact algebra, real-root analysis, polynomial ineq
 
 
 #### 2.1.5. Optimization and Mathematical Programming
-Use [GLPK](https://www.gnu.org/software/glpk/) and its `glpsol` command for linear and mixed-integer programming, especially for small and medium optimization models that should be solved from a file or a script.
-Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer programming, and quadratic programming; the native `highs` command and the Python package [highspy](https://pypi.org/project/highspy/) are both available.
+Use [GLPK](https://www.gnu.org/software/glpk) and its `glpsol` command for linear and mixed-integer programming, especially for small and medium optimization models that should be solved from a file or a script.
+Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer programming, and quadratic programming; the native `highs` command and the Python package [highspy](https://pypi.org/project/highspy) are both available.
 These solvers are also useful from SageMath and Python workflows when a proof or experiment needs an exact or high-quality numerical optimum.
 
 
@@ -95,13 +95,13 @@ Use [Sphinx](https://www.sphinx-doc.org) to generate API documentation, [setupto
 
 #### 2.2.2. C and C++
 Use the [GNU Compiler Collection](https://gcc.gnu.org) (`gcc`, `g++`) or [Clang](https://clang.llvm.org) (`clang`, `clang++`) to compile C and C++ programs.
-Use [CMake](https://cmake.org) and [GNU make](https://www.gnu.org/software/make/) to configure and drive portable builds.
+Use [CMake](https://cmake.org) and [GNU make](https://www.gnu.org/software/make) to configure and drive portable builds.
 Use [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html) and [uncrustify](https://github.com/uncrustify/uncrustify) to enforce formatting, [clang-tidy](https://clang.llvm.org/extra/clang-tidy) and [cppcheck](https://cppcheck.sourceforge.io) to find defects, and [cpplint](https://github.com/cpplint/cpplint) to check Google-style conventions.
 Use [clangd](https://clangd.llvm.org) for editor-level code navigation and diagnostics; it is also exposed through the `clangd-mcp` server below.
 
 
 #### 2.2.3. Rust
-Use the [Rust](https://www.rust-lang.org) toolchain (`rustc`) to build safe, high-performance programs and [Cargo](https://doc.rust-lang.org/cargo/) to manage dependencies, tests, and releases.
+Use the [Rust](https://www.rust-lang.org) toolchain (`rustc`) to build safe, high-performance programs and [Cargo](https://doc.rust-lang.org/cargo) to manage dependencies, tests, and releases.
 A Cargo mirror configuration is pre-installed for builds in China.
 
 
@@ -116,17 +116,27 @@ The environment includes [IntervalArithmetic.jl](https://github.com/JuliaInterva
 Julia is useful for high-performance numerical experiments, interval arithmetic, exact arithmetic, and optimization models.
 
 
-#### 2.2.6. Version Control and Web Loading
+#### 2.2.6. JavaScript and Node.js
+[Node.js](https://nodejs.org) (`node`) and [npm](https://www.npmjs.com) (`npm`) are inherited from [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain).
+Use [JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript) with Node.js to run programs outside a browser, build command-line tools and services, execute project scripts, and install JavaScript packages from npm.
+This provides a working environment for general JavaScript and Node.js software development,
+including package management through project-local `node_modules` directories.
+Use the container's [Firefox](https://www.mozilla.org/firefox) browser if JavaScript must be tested in a browser context.
+TypeScript, frontend frameworks, and browser-automation frameworks are not preconfigured by default,
+but can be installed per project with npm.
+
+
+#### 2.2.7. Version Control and Web Loading
 Use [Git](https://git-scm.com) to clone repositories, manage source history, and inspect changes; the `mcp-server-git` server below exposes common Git operations to WorkBuddy.
 Use [curl](https://curl.se) for flexible HTTP/HTTPS requests and API calls, and [wget](https://www.gnu.org/software/wget) for straightforward recursive downloads and source archives.
 
 
-#### 2.2.7. System and Build Utilities
+#### 2.2.8. System and Build Utilities
 The image also contains underlying tools that are useful when building software from source.
-Use [Autoconf](https://www.gnu.org/software/autoconf/), [Automake](https://www.gnu.org/software/automake/), and [Libtool](https://www.gnu.org/software/libtool/) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
-Use [pkg-config](https://pkg-config.freedesktop.org/) to discover compiler and linker flags for installed native libraries.
-Use [GNU gettext](https://www.gnu.org/software/gettext/) (`envsubst`) to substitute variables into configuration files during builds.
-Use [GNU tar](https://www.gnu.org/software/tar/), `gzip`, and `xz` to unpack source archives and data sets.
+Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gnu.org/software/automake), and [Libtool](https://www.gnu.org/software/libtool) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
+Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.
+Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
+Use [GNU tar](https://www.gnu.org/software/tar), `gzip`, and `xz` to unpack source archives and data sets.
 Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process PostScript and PDF files, and [qpdf](https://qpdf.sourceforge.io) for structural PDF operations such as splitting, merging, and checking PDFs.
 
 
@@ -136,7 +146,7 @@ Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](ht
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
-Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml/) when XML from untrusted sources must be parsed safely.
+Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml) when XML from untrusted sources must be parsed safely.
 
 The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization experiments and reproducible research tooling.
 
@@ -147,7 +157,7 @@ Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies and [Gho
 Use [LibreOffice](https://www.libreoffice.org) core to open and generate office-document formats.
 Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
 For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
-Use [minify_html](https://pypi.org/project/minify_html/) when generated HTML documentation should be compacted for distribution.
+Use [minify_html](https://pypi.org/project/minify_html) when generated HTML documentation should be compacted for distribution.
 
 
 ### 2.5. Figure Mining and Natural-Language Analysis
@@ -231,12 +241,12 @@ Alternatively, you can run the image by hand.
 **Unlike using the [script](#31-run-it-via-provided-script), this may not offer persistent storage of workspace/configuration data.**
 This will also download the image if it is not downloaded yet.
 
-Notice that in order to run the image properly, you need to first set `xhost +local:docker` on your system.
+Notice that in order to run the image properly, you need to first set `xhost +local:` on your system.
 This is needed so that WorkBuddy can access your screen.
 You would do something like
 
 ```bash
-xhost +local:docker
+xhost +local:
 
 docker run -it --rm \
   --name workbuddy_cs \
@@ -449,7 +459,7 @@ WorkBuddy found all the necessities on its system.
 ## 5. License
 Copyright (C) 2026  [Thomas Weise](https://thomasweise.github.io) (汤卫思教授)
 
-Dr. [Thomas Weise](https://thomasweise.github.io) (see [Contact](#12-contact)) holds the copyright of these scripts.
+Dr. [Thomas Weise](https://thomasweise.github.io) (see [Contact](#6-contact)) holds the copyright of these scripts.
 The scripts are provided to the public as open source software under the [GNU GENERAL PUBLIC LICENSE, Version 3, 29 June 2007](https://thomasweise.github.io/moptipy/LICENSE.html).
 
 **This license only here applies to the scripts in this package.
