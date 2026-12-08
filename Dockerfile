@@ -20,6 +20,8 @@ ENV CARGO_HOME=/home/user/.cargo
 ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
 ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
+# LibreOffice: install the GUI family only.
+# Do not add libreoffice-core-nogui; it breaks libreoffice-calc, libreoffice-impress and libreoffice-writer.
 RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
     --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
     --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
@@ -86,7 +88,6 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         libopencv-java \
         libreoffice-calc \
         libreoffice-common \
-        libreoffice-core-nogui \
         libreoffice-impress \
         libreoffice-writer \
         libssl-dev \
