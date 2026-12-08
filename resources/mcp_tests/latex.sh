@@ -3,16 +3,20 @@
 # Specific tests for the LaTeX MCP server.
 mcp_specific_latex_server() {
   local name="$1" config="$2" texdir texfile args
-  texdir="$WORK/latex-specific"
-  mkdir -p "$texdir"
-  texfile="$texdir/sample.tex"
-  cat > "$texfile" <<'EOF'
+  if [ -n "${MCP_VERIFY_LATEX_FILE:-}" ] && [ -f "${MCP_VERIFY_LATEX_FILE}" ]; then
+    texfile="${MCP_VERIFY_LATEX_FILE}"
+  else
+    texdir="${LATEX_SERVER_BASE_PATH:-${HOME}/workbuddy-data}/mcp-verify-latex"
+    mkdir -p "$texdir"
+    texfile="$texdir/sample.tex"
+    cat > "$texfile" <<'EOF'
 \documentclass{article}
 \begin{document}
 \section{Sample}
 Hello from the MCP verifier.
 \end{document}
 EOF
+  fi
   args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"file_path":sys.argv[1]}))' "$texfile")"
 
   for client in python node; do

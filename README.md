@@ -2,6 +2,16 @@
 
 # A WorkBuddy Docker image for Computer Science work.
 
+## Table of Contents
+
+- [1. Introduction](#1-introduction)
+- [2. Tools Provided by this Image](#2-tools-provided-by-this-image)
+- [3. Run the Image](#3-run-the-image)
+- [4. Usage](#4-usage)
+- [5. License](#5-license)
+- [6. Contact](#6-contact)
+
+
 ## 1. Introduction
 This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent with many packages for computer science work installed.
 It is intended as a pipeline for using AI for computer science research.
@@ -9,7 +19,10 @@ For example, we can use [Lean](https://lean-lang.org) for mathematical proofs,
 [TeX Live](https://tug.org/texlive) for writing papers in LaTeX, and
 [Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with many scientific packages pre-installed for experiments.
 More is explained in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
-**This project is not affiliated with or supported by Tencent or WorkBuddy. Unofficial Docker image; not endorsed or supported by Tencent or WorkBuddy.**
+
+**This project is not affiliated with or supported by Tencent or WorkBuddy.
+This is an unofficial Docker image.
+It is not endorsed or supported by Tencent or WorkBuddy.**
 
 The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.8`, which provides the user account, the active Python virtual environment, and the WorkBuddy/Firefox session.
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
@@ -205,7 +218,7 @@ It groups the versions by tool family and also records useful paths, such as the
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
 These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
 The post-build pass also runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.
-Servers with a matching module in `resources/mcp_tests/` additionally receive focused tests, e.g. a small LaTeX project, a Lean theorem, a C++ file, or a temporary Git repository.
+Servers with a matching module in [`resources/mcp_tests/`](https://thomasweise.github.io/workbuddy_cs/resources/mcp_tests/latex.sh) additionally receive focused tests, e.g. a small LaTeX project, a Lean theorem, a C++ file, or a temporary Git repository.
 This is especially useful because most Python packages are intentionally not version-pinned: a successful build should still come with a precise record of what was installed.
 
 
@@ -478,7 +491,9 @@ If not, see <https://www.gnu.org/licenses/>.
 
 **If you feel that this repository or image infringes any of your property rights, please contact me.**
 
-**This project is not affiliated with or supported by Tencent or WorkBuddy. Unofficial Docker image; not endorsed or supported by Tencent or WorkBuddy.**
+**This project is not affiliated with or supported by Tencent or WorkBuddy.
+This is an unofficial Docker image.
+It is not endorsed or supported by Tencent or WorkBuddy.**
 
 
 ## 6. Contact

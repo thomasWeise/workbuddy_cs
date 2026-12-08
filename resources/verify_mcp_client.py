@@ -162,7 +162,7 @@ def call(method, params=None, timeout=TIMEOUT, fatal=True, stage=None, notificat
     return answer.get("result", {})
 
 
-def schema_value(schema, depth=0):
+def schema_value(schema, depth=0, name=""):
     if not isinstance(schema, dict) or depth > 4:
         return None
     if "enum" in schema and isinstance(schema["enum"], list) and schema["enum"]:
@@ -171,6 +171,24 @@ def schema_value(schema, depth=0):
     if isinstance(kind, list):
         kind = next((k for k in kind if k != "null"), None)
     if kind == "string":
+        hint = f"{name} {schema.get('description', '')}".lower()
+        if "tex" in hint or "latex" in hint:
+            value = os.environ.get("MCP_VERIFY_LATEX_FILE")
+            if value:
+                return value
+        if "image" in hint:
+            value = os.environ.get("MCP_VERIFY_IMAGE_VALUE")
+            if value:
+                return value
+        if "repo" in hint:
+            value = os.environ.get("MCP_VERIFY_REPO_VALUE")
+            if value:
+                return value
+        if "file" in hint or "path" in hint or "dir" in hint or "uri" in hint:
+            for key in ("MCP_VERIFY_FILE_VALUE", "MCP_VERIFY_PATH_VALUE"):
+                value = os.environ.get(key)
+                if value:
+                    return value
         if "format" in schema and "uri" in str(schema["format"]):
             return "file:///tmp/mcp-verify.txt"
         return "test"
@@ -189,7 +207,7 @@ def schema_value(schema, depth=0):
         if isinstance(properties, dict):
             for key, value in properties.items():
                 if key in required:
-                    generated = schema_value(value, depth + 1)
+                    generated = schema_value(value, depth + 1, key)
                     if generated is not None:
                         result[key] = generated
         return result
@@ -232,6 +250,10 @@ def result_text(result):
         content = message.get("content", {}) if isinstance(message, dict) else {}
         if isinstance(content, dict) and "text" in content:
             pieces.append(str(content["text"]))
+    if "structuredContent" in result:
+        pieces.append(json.dumps(result["structuredContent"], ensure_ascii=False, sort_keys=True))
+    if not pieces:
+        pieces.append(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return "\n".join(pieces)[:4000]
 
 
@@ -278,6 +300,9 @@ if init_ok:
         counts["tools"] = len(tools)
         for tool in tools:
             name = tool.get("name", "<unnamed>") if isinstance(tool, dict) else "<invalid>"
+            if "camera" in name.lower():
+                note(f"skipping hardware-dependent tool {name}")
+                continue
             result = call("tools/call", {"name": name, "arguments": tool_arguments(tool)}, fatal=False, stage=f"tool:{name}")
             if result is None:
                 tool_errors.append({"tool": name, "message": "see client log"})
@@ -293,7 +318,12 @@ if init_ok:
             if isinstance(schema, list):
                 for argument in schema:
                     if isinstance(argument, dict) and argument.get("required"):
-                        arguments[argument.get("name", "arg")] = "test"
+                        argument_name = argument.get("name", "arg")
+                        generated = schema_value(
+                            {"type": "string", "description": argument.get("description", "")},
+                            name=argument_name,
+                        )
+                        arguments[argument_name] = generated if generated is not None else "test"
             call("prompts/get", {"name": name, "arguments": arguments}, fatal=False, stage=f"prompt:{name}")
 
         resources = paginated("resources/list", "resources")

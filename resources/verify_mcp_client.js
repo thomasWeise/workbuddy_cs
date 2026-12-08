@@ -118,12 +118,21 @@ async function call(method, params, opts = {}) {
   }
 }
 
-function schemaValue(schema, depth = 0) {
+function schemaValue(schema, depth = 0, name = '') {
   if (!schema || typeof schema !== 'object' || depth > 4) return null;
   if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
   let kind = schema.type;
   if (Array.isArray(kind)) kind = kind.find((x) => x !== 'null');
-  if (kind === 'string') return String(schema.format || '').includes('uri') ? 'file:///tmp/mcp-verify.txt' : 'test';
+  if (kind === 'string') {
+    const hint = `${name} ${schema.description || ''}`.toLowerCase();
+    let value;
+    if (hint.includes('tex') || hint.includes('latex')) value = process.env.MCP_VERIFY_LATEX_FILE;
+    else if (hint.includes('image')) value = process.env.MCP_VERIFY_IMAGE_VALUE;
+    else if (hint.includes('repo')) value = process.env.MCP_VERIFY_REPO_VALUE;
+    else if (/file|path|dir|uri/.test(hint)) value = process.env.MCP_VERIFY_FILE_VALUE || process.env.MCP_VERIFY_PATH_VALUE;
+    if (value) return value;
+    return String(schema.format || '').includes('uri') ? 'file:///tmp/mcp-verify.txt' : 'test';
+  }
   if (kind === 'integer') return 1;
   if (kind === 'number') return 1.0;
   if (kind === 'boolean') return true;
@@ -134,7 +143,7 @@ function schemaValue(schema, depth = 0) {
     const properties = schema.properties || {};
     for (const key of required) {
       if (Object.prototype.hasOwnProperty.call(properties, key)) {
-        const value = schemaValue(properties[key], depth + 1);
+        const value = schemaValue(properties[key], depth + 1, key);
         if (value !== null) result[key] = value;
       }
     }
@@ -168,6 +177,8 @@ function resultText(result) {
     const content = message && message.content;
     if (content && typeof content === 'object' && 'text' in content) pieces.push(String(content.text));
   }
+  if ('structuredContent' in result) pieces.push(JSON.stringify(result.structuredContent));
+  if (!pieces.length) pieces.push(JSON.stringify(result));
   return pieces.join('\n').slice(0, 4000);
 }
 
@@ -213,6 +224,10 @@ async function run() {
       counts.tools = tools.length;
       for (const tool of tools) {
         const name = tool && tool.name ? tool.name : '<unnamed>';
+        if (name.toLowerCase().includes('camera')) {
+          note(`skipping hardware-dependent tool ${name}`);
+          continue;
+        }
         const args = schemaValue(tool && tool.inputSchema) || {};
         const result = await call('tools/call', { name, arguments: args }, { fatal: false, stage: `tool:${name}` });
         if (!result) toolErrors.push({ tool: name, message: 'see client log' });
@@ -226,7 +241,12 @@ async function run() {
         const args = {};
         if (Array.isArray(prompt.arguments)) {
           for (const argument of prompt.arguments) {
-            if (argument && argument.required) args[argument.name || 'arg'] = 'test';
+            if (argument && argument.required) {
+              const argumentName = argument.name || 'arg';
+              const generated = schemaValue(
+                { type: 'string', description: argument.description || '' }, 0, argumentName);
+              args[argumentName] = generated === null ? 'test' : generated;
+            }
           }
         }
         await call('prompts/get', { name, arguments: args }, { fatal: false, stage: `prompt:${name}` });

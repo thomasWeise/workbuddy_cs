@@ -40,6 +40,67 @@ log "Configuration: $MCP_CONFIG"
 log "Resources: $RESOURCES_DIR"
 log "Per-request timeout: ${TIMEOUT}s"
 
+# Generate safe sample inputs once. Path-like tool arguments from the generic
+# sweep will be mapped to these by the clients via MCP_VERIFY_* variables.
+SAMPLES="$WORK/samples"
+mkdir -p "$SAMPLES"
+REPO="$SAMPLES/repo"
+mkdir -p "$REPO"
+git -C "$REPO" init -q
+git -C "$REPO" config user.email verifier@example.invalid
+git -C "$REPO" config user.name 'MCP Verifier'
+printf 'hello\n' > "$REPO/hello.txt"
+git -C "$REPO" add hello.txt
+git -C "$REPO" commit -q -m 'initial commit'
+FILE_VALUE="$SAMPLES/sample.cpp"
+cat > "$FILE_VALUE" <<'EOF'
+#include <vector>
+int mcp_verifier_add(int a, int b) { return a + b; }
+EOF
+IMAGE_VALUE="$SAMPLES/sample.png"
+"${VIRTUAL_ENV}/bin/python3" - "$IMAGE_VALUE" <<'PY' || true
+import sys
+try:
+    from PIL import Image
+    Image.new('RGB', (16, 16), (30, 60, 90)).save(sys.argv[1])
+except Exception:
+    pass
+PY
+if [ ! -s "$IMAGE_VALUE" ]; then
+  printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' \
+    | base64 -d > "$IMAGE_VALUE" 2>/dev/null || true
+fi
+LATEX_BASE="${LATEX_SERVER_BASE_PATH:-${HOME}/workbuddy-data}"
+mkdir -p "$LATEX_BASE" 2>/dev/null || true
+TEX_DIR="$(mktemp -d "$LATEX_BASE/mcp-verify-latex.XXXXXX" 2>/dev/null || true)"
+if [ -z "$TEX_DIR" ] || [ ! -d "$TEX_DIR" ]; then
+  TEX_DIR="$SAMPLES/latex"
+  mkdir -p "$TEX_DIR"
+fi
+LATEX_FILE="$TEX_DIR/sample.tex"
+cat > "$LATEX_FILE" <<'EOF'
+\documentclass{article}
+\begin{document}
+\section{Sample}
+Hello from the MCP verifier.
+\end{document}
+EOF
+SHIMS="$WORK/shims"
+mkdir -p "$SHIMS"
+cat > "$SHIMS/xdg-open" <<'EOF'
+#!/bin/sh
+# No-op viewer for headless verification.
+exit 0
+EOF
+chmod 0755 "$SHIMS/xdg-open"
+export PATH="$SHIMS:$PATH"
+export MCP_VERIFY_REPO_VALUE="$REPO"
+export MCP_VERIFY_PATH_VALUE="$REPO"
+export MCP_VERIFY_FILE_VALUE="$FILE_VALUE"
+export MCP_VERIFY_IMAGE_VALUE="$IMAGE_VALUE"
+export MCP_VERIFY_LATEX_FILE="$LATEX_FILE"
+log "Generated samples: repo=$REPO image=$IMAGE_VALUE latex=$LATEX_FILE"
+
 client_runner() {
   case "$1" in
     python) printf '%s' "${VIRTUAL_ENV}/bin/python3 $RESOURCES_DIR/verify_mcp_client.py" ;;
@@ -245,7 +306,7 @@ PY
       fail "server '$name': $client generic client produced no JSON summary"
       continue
     fi
-    summary="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY' 2>/dev/null || true
+    summary="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY' 2>&1 || true
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as handle:
     data = json.load(handle)
