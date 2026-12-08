@@ -131,3 +131,12 @@ sense2vec
 
 # baseline requirement for MCP servers
 mcp
+
+# Python modules used by Inkscape extensions. Those extensions use
+# `/usr/bin/env python3`, which resolves to ${VIRTUAL_ENV}/bin/python3 in this
+# image, so system dist-packages are not visible to them. numpy is already
+# provided by the base image and by the scientific stack above.
+cssselect
+lxml
+platformdirs
+scour

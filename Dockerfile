@@ -106,11 +106,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         patch \
         pkg-config \
         pngquant \
-        python3-cssselect \
         python3-dev \
-        python3-numpy \
-        python3-platformdirs \
-        python3-scour \
         qepcad \
         qpdf \
         rust-all \

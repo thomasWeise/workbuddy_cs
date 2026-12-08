@@ -79,6 +79,8 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Loading cached mathlib4."
 lake exe cache get
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Building mathlib4."
-lake build -j 1
+# Lake 5 (Lean 4.37) removed -j/--jobs. The mathlib cache was just fetched,
+# so use the default scheduler; no forced single-job build is possible.
+lake build
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing Lean."
