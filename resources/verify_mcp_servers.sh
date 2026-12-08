@@ -1,0 +1,282 @@
+#!/usr/bin/env bash
+
+# Verify the MCP servers configured for workbuddy_cs.
+#
+# Every enabled server is tested with both a Python and a Node.js stdio MCP
+# client. Generic API tests are followed by optional server-specific tests
+# from resources/mcp_tests/. This script never aborts early: all errors are
+# logged with context and the final exit code is computed only at the end.
+
+MCP_CONFIG="${MCP_CONFIG:-${HOME}/workbuddy_cs_mcp.json}"
+if [ ! -f "$MCP_CONFIG" ]; then
+  MCP_CONFIG="${HOME}/.workbuddy/mcp.json"
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RESOURCES_DIR="${MCP_VERIFY_RESOURCES:-$SCRIPT_DIR}"
+TESTS_DIR="$RESOURCES_DIR/mcp_tests"
+TIMEOUT="${MCP_VERIFY_TIMEOUT:-20}"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/verify_mcp.XXXXXX")" || {
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: cannot create temporary work directory"
+  exit 1
+}
+trap 'rm -rf "$WORK"' EXIT
+
+TS() { date +'%0Y-%0m-%0d %0R:%0S'; }
+log() { printf '%s %s\n' "$(TS)" "$*"; }
+fail() { printf '%s FAIL: %s\n' "$(TS)" "$*" >&2; failures=$((failures + 1)); }
+skip() { printf '%s SKIP: %s\n' "$(TS)" "$*"; }
+
+failures=0
+clients_ok=0
+servers_tested=0
+MCP_LAST_RESULT=""
+MCP_LAST_SUMMARY=""
+declare -A MCP_TOOL_CACHE
+
+log "===== MCP server verification ====="
+log "Configuration: $MCP_CONFIG"
+log "Resources: $RESOURCES_DIR"
+log "Per-request timeout: ${TIMEOUT}s"
+
+client_runner() {
+  case "$1" in
+    python) printf '%s' "${VIRTUAL_ENV}/bin/python3 $RESOURCES_DIR/verify_mcp_client.py" ;;
+    node) printf '%s' "node $RESOURCES_DIR/verify_mcp_client.js" ;;
+    *) return 1 ;;
+  esac
+}
+
+# mcp_call <python|node> <config> <tool|prompt|resource> <name> <json-args>
+# Sets MCP_LAST_RESULT and MCP_LAST_SUMMARY. Returns 0 on success.
+mcp_call() {
+  local kind="$1" config="$2" method="$3" target="$4" json_args="{}"
+  local runner out err rc ok
+  if [ "$#" -ge 5 ]; then json_args="$5"; fi
+  runner="$(client_runner "$kind")" || { fail "unknown MCP client '$kind'"; return 1; }
+  out="$WORK/call.${kind}.$$.out"
+  err="$WORK/call.${kind}.$$.err"
+  case "$method" in
+    tool) payload=(--tool "$target" --args "$json_args") ;;
+    prompt) payload=(--prompt "$target" --args "$json_args") ;;
+    resource) payload=(--resource "$target") ;;
+    *) fail "mcp_call: unknown method '$method'"; return 1 ;;
+  esac
+  # shellcheck disable=SC2086
+  if $runner "$config" "${payload[@]}" > "$out" 2> "$err"; then rc=0; else rc=$?; fi
+  if [ -s "$err" ]; then sed 's/^/  /' "$err" >&2; fi
+  if [ ! -s "$out" ]; then
+    fail "mcp_call: $kind client for '$target' produced no JSON summary"
+    MCP_LAST_RESULT=""; MCP_LAST_SUMMARY="{}"
+    return 1
+  fi
+  MCP_LAST_SUMMARY="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        data = json.load(handle)
+except Exception as exc:
+    print(json.dumps({"ok": False, "resultText": "", "parseError": str(exc)}))
+    raise SystemExit(0)
+print(json.dumps({
+    "ok": bool(data.get("ok")),
+    "resultText": data.get("resultText", ""),
+    "failures": data.get("failures", []),
+    "toolErrors": data.get("toolErrors", []),
+}, separators=(",", ":")))
+PY
+)"
+  ok="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print("1" if json.load(sys.stdin).get("ok") else "0")' <<< "$MCP_LAST_SUMMARY" 2>/dev/null || echo 0)"
+  MCP_LAST_RESULT="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.load(sys.stdin).get("resultText",""))' <<< "$MCP_LAST_SUMMARY" 2>/dev/null || true)"
+  if [ "$ok" != "1" ]; then
+    printf '%s\n' "$MCP_LAST_SUMMARY" >&2
+    if [ "$rc" -ne 0 ]; then
+      fail "mcp_call: $kind client for '$target' exited $rc"
+    else
+      fail "mcp_call: $kind client reported failure for '$target'"
+    fi
+    return 1
+  fi
+  return 0
+}
+
+mcp_result_contains() {
+  local fragment="$1"
+  case "$MCP_LAST_RESULT" in
+    *"$fragment"*) return 0 ;;
+    *) fail "result did not contain expected fragment '$fragment': ${MCP_LAST_RESULT:0:300}"; return 1 ;;
+  esac
+}
+
+mcp_has_tool() {
+  local config="$1" tool="$2" key="$1:$2" out err runner
+  if [ -n "${MCP_TOOL_CACHE[$key]+set}" ]; then
+    [ "${MCP_TOOL_CACHE[$key]}" = "1" ]
+    return $?
+  fi
+  runner="$(client_runner python)" || return 1
+  out="$WORK/tools.$$.out"; err="$WORK/tools.$$.err"
+  # shellcheck disable=SC2086
+  $runner "$config" --list-tools > "$out" 2> "$err" || true
+  if "${VIRTUAL_ENV}/bin/python3" - "$out" "$tool" <<'PY' >/dev/null 2>&1
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    data = json.load(handle)
+tools = json.loads(data.get("resultText", "[]"))
+raise SystemExit(0 if any(t.get("name") == sys.argv[2] for t in tools if isinstance(t, dict)) else 1)
+PY
+  then
+    MCP_TOOL_CACHE["$key"]=1
+    return 0
+  fi
+  MCP_TOOL_CACHE["$key"]=0
+  return 1
+}
+
+if [ ! -d "$RESOURCES_DIR" ] || [ ! -f "$RESOURCES_DIR/verify_mcp_client.py" ] || \
+   [ ! -f "$RESOURCES_DIR/verify_mcp_client.js" ]; then
+  fail "MCP client files not found under $RESOURCES_DIR"
+  log "===== MCP verification complete: $failures failure(s) ====="
+  exit 1
+fi
+
+if [ -d "$TESTS_DIR" ]; then
+  for test_file in "$TESTS_DIR"/*.sh; do
+    [ -f "$test_file" ] || continue
+    # shellcheck disable=SC1090
+    source "$test_file"
+  done
+fi
+
+if [ ! -f "$MCP_CONFIG" ]; then
+  fail "MCP configuration not found at $MCP_CONFIG"
+  log "===== MCP verification complete: $failures failure(s) ====="
+  exit 1
+fi
+
+if ! "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" <<'PY' >/dev/null 2>&1
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    config = json.load(handle)
+assert isinstance(config, dict)
+assert isinstance(config.get("mcpServers", {}), dict)
+PY
+then
+  fail "MCP configuration is not valid JSON with an mcpServers object: $MCP_CONFIG"
+  log "===== MCP verification complete: $failures failure(s) ====="
+  exit 1
+fi
+
+"${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" > "$WORK/servers.tsv" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    config = json.load(handle)
+for name, entry in sorted(config.get("mcpServers", {}).items()):
+    if not isinstance(entry, dict):
+        print(f"{name}\tBAD\t{entry!r}\t")
+        continue
+    disabled = "1" if entry.get("disabled", False) else "0"
+    command = str(entry.get("command", ""))
+    args = "\x1f".join(str(a) for a in entry.get("args", []))
+    print(f"{name}\t{disabled}\t{command}\t{args}")
+PY
+
+while IFS=$'\t' read -r name disabled command args_joined; do
+  [ -n "$name" ] || continue
+  if [ "$disabled" = "BAD" ]; then
+    fail "server '$name' has a non-object configuration: $command"
+    continue
+  fi
+  if [ "$disabled" = "1" ]; then
+    skip "server '$name' is disabled in configuration"
+    continue
+  fi
+
+  servers_tested=$((servers_tested + 1))
+  log "---- server: $name ----"
+
+  if [ -z "$command" ]; then
+    fail "server '$name' has no command"
+    continue
+  fi
+  case "$command" in
+    /*) [ -x "$command" ] || fail "server '$name': command '$command' is missing or not executable" ;;
+    *) command -v "$command" >/dev/null 2>&1 || fail "server '$name': command '$command' not found on PATH" ;;
+  esac
+
+  IFS=$'\x1f' read -r -a arg_array <<< "$args_joined"
+  for arg in "${arg_array[@]}"; do
+    case "$arg" in
+      /*) [ -e "$arg" ] || fail "server '$name': argument path '$arg' does not exist" ;;
+    esac
+  done
+
+  server_env="$WORK/${name}.env.json"
+  "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" "$name" > "$server_env" <<'PY'
+import json, os, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    config = json.load(handle)
+entry = config.get("mcpServers", {}).get(sys.argv[2], {})
+env = dict(entry.get("env", {}))
+env["HOME"] = env.get("HOME") or os.environ.get("HOME", "")
+print(json.dumps({"serverName": sys.argv[2], "command": entry.get("command", ""),
+                  "args": entry.get("args", []), "env": env}))
+PY
+
+  for key in LEAN_PROJECT_PATH LATEX_SERVER_BASE_PATH OPENCV_DNN_MODELS_DIR; do
+    value="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("env",{}).get(sys.argv[2],""))' "$server_env" "$key" 2>/dev/null || true)"
+    if [ -n "$value" ] && [ ! -d "$value" ]; then
+      fail "server '$name': $key directory '$value' does not exist"
+    fi
+  done
+
+  for client in python node; do
+    runner="$(client_runner "$client")"
+    out="$WORK/${name}.${client}.out"
+    err="$WORK/${name}.${client}.err"
+    log "TEST: $name via $client client (generic)"
+    # shellcheck disable=SC2086
+    if $runner "$server_env" > "$out" 2> "$err"; then :; else
+      fail "server '$name': $client client exited non-zero despite its own error handling"
+    fi
+    [ -s "$err" ] && sed 's/^/  /' "$err" >&2
+    if [ ! -s "$out" ]; then
+      fail "server '$name': $client generic client produced no JSON summary"
+      continue
+    fi
+    summary="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY' 2>/dev/null || true
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    data = json.load(handle)
+c = data.get("counts", {})
+print(f"tools={c.get('tools',0)} resources={c.get('resources',0)} prompts={c.get('prompts',0)} "
+      f"protocolFailures={len(data.get('failures',[]))} toolErrors={len(data.get('toolErrors',[]))}")
+for issue in data.get("failures", []) + data.get("toolErrors", []):
+    print(f"  ISSUE: {issue}", file=sys.stderr)
+PY
+)"
+    [ -n "$summary" ] || { fail "server '$name': $client generic summary could not be parsed"; continue; }
+    log "  $client: $summary"
+    client_failures="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(len(json.load(sys.stdin).get("failures",[])))' < "$out" 2>/dev/null || echo 1)"
+    if [ "$client_failures" -eq 0 ]; then
+      clients_ok=$((clients_ok + 1))
+    else
+      fail "server '$name': $client generic client reported $client_failures failure(s)"
+    fi
+  done
+
+  safe_name="$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')"
+  test_func="mcp_specific_${safe_name}"
+  if declare -F "$test_func" >/dev/null 2>&1; then
+    log "TEST: $name specific tests"
+    "$test_func" "$name" "$server_env" || fail "server '$name': specific tests reported failures"
+  else
+    skip "no specific test module for '$name'"
+  fi
+done < "$WORK/servers.tsv"
+
+log "Servers tested: $servers_tested; successful generic client runs: $clients_ok"
+log "===== MCP verification complete: $failures failure(s) ====="
+[ "$failures" -eq 0 ]
+exit $?

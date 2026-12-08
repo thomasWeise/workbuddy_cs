@@ -16,6 +16,7 @@ fi
 image="$1"
 inner="$PWD/resources/verify_cs_inner.sh"
 checks="$PWD/resources/record_versions.sh"
+resources="$PWD/resources"
 for script in "$inner" "$checks"; do
   if [ ! -f "$script" ]; then
     echo "::error::verification script not found at $script" >&2
@@ -52,11 +53,12 @@ set +e
 docker run --name "$container" \
   -v "$inner:/tmp/verify_cs_inner.src:ro" \
   -v "$checks:/tmp/record_versions.src:ro" \
+  -v "$resources:/tmp/verify_resources:ro" \
   -v "$configVol:/home/user/.workbuddy" \
   -v "$workspaceVol:/home/user/WorkBuddy" \
   -v "$sharedDir:/home/user/workbuddy-data" \
   "$image" \
-  /bin/bash -c 'install -m 0755 /tmp/verify_cs_inner.src /tmp/verify_cs_inner.sh && install -m 0755 /tmp/record_versions.src /tmp/record_versions.sh && exec /usr/local/bin/start_session.sh /tmp/verify_cs_inner.sh'
+  /bin/bash -c 'cp -R /tmp/verify_resources /tmp/verify_resources_local && export MCP_VERIFY_RESOURCES=/tmp/verify_resources_local && install -m 0755 /tmp/verify_cs_inner.src /tmp/verify_cs_inner.sh && install -m 0755 /tmp/record_versions.src /tmp/record_versions.sh && install -m 0755 /tmp/verify_resources_local/verify_mcp_servers.sh /tmp/verify_mcp_servers.sh && exec /usr/local/bin/start_session.sh /tmp/verify_cs_inner.sh'
 status=$?
 set -e
 

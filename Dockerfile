@@ -226,13 +226,16 @@ ENV PATH="${HOME}/.elan/bin:${HOME}/mathlib4:${HOME}/.juliaup/bin:${HOME}/.julia
 # image environment so that changing VIRTUAL_ENV or HOME cannot leave stale
 # hard-coded paths behind. PATH at this point already contains the venv and all
 # tool directories added above.
+# Keep a canonical copy outside .workbuddy: at runtime a config volume is
+# mounted there and would hide this file from the post-build verifier.
 RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
     install -d -o user -g user -m 0755 "${HOME}/.workbuddy" &&\
     envsubst '${VIRTUAL_ENV} ${HOME} ${PATH}' < /tmp/mcp.json.template > "${HOME}/.workbuddy/mcp.json" &&\
     chmod 0644 "${HOME}/.workbuddy/mcp.json" &&\
     "${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "${HOME}/.workbuddy/mcp.json" &&\
     ! grep -q '[$][{]' "${HOME}/.workbuddy/mcp.json" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): MCP configuration written to ${HOME}/.workbuddy/mcp.json."
+    cp "${HOME}/.workbuddy/mcp.json" "${HOME}/workbuddy_cs_mcp.json" &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): MCP configuration written to ${HOME}/.workbuddy/mcp.json and ${HOME}/workbuddy_cs_mcp.json."
 
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "${HOME}/mcp_fastmcp_compat_launcher.py"
 

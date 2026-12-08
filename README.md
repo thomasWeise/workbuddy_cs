@@ -204,6 +204,8 @@ It is generated at the end of the Docker build by [`resources/record_versions.sh
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
 These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
+The post-build pass also runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.
+Servers with a matching module in `resources/mcp_tests/` additionally receive focused tests, e.g. a small LaTeX project, a Lean theorem, a C++ file, or a temporary Git repository.
 This is especially useful because most Python packages are intentionally not version-pinned: a successful build should still come with a precise record of what was installed.
 
 

@@ -22,9 +22,21 @@ fail() {
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
 [ -f /tmp/record_versions.sh ] \
   || fail "record_versions.sh was not mounted at /tmp/record_versions.sh"
+[ -f /tmp/verify_mcp_servers.sh ] \
+  || fail "verify_mcp_servers.sh was not mounted at /tmp/verify_mcp_servers.sh"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ===== Post-build verification of workbuddy_cs ====="
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): User: $(id)"
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VIRTUAL_ENV: $VIRTUAL_ENV"
 
-exec /bin/bash /tmp/record_versions.sh --verify-only
+rc_record=0
+/bin/bash /tmp/record_versions.sh --verify-only || rc_record=$?
+
+rc_mcp=0
+/bin/bash /tmp/verify_mcp_servers.sh || rc_mcp=$?
+
+if [ "$rc_record" -ne 0 ] || [ "$rc_mcp" -ne 0 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: record_versions=$rc_record, mcp_servers=$rc_mcp" >&2
+  exit 1
+fi
+exit 0
