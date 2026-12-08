@@ -70,6 +70,7 @@ mpmath
 
 # symbolic algebra
 sympy
+einsteinpy
 python-flint
 
 # numba uses intel-cmplr-lib-rt to generate faster compiled code.
@@ -115,6 +116,8 @@ stormpy
 
 # For reading curves from images
 # opencv-contrib-python <- will be pulled in by MCP server installation
+# OpenCV 5 removed cv2.COLOR_BGR2BGR, which opencv-mcp-server 0.1.2 requires.
+# So we do a manual fix.
 
 # For NLP-driven ambiguity mining
 spacy

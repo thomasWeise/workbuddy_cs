@@ -8,19 +8,30 @@ set -o errexit   # set -e : exit the script if any statement returns a non-true 
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Python and Python packages."
 
-# Be explicit about the home directory; Docker's USER instruction does not
-# necessarily change the HOME environment variable inherited from the base image.
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We explicitly set HOME."
-export HOME="/home/user"
+fail() {
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
+  exit 1
+}
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating virtual environment directory '/home/user/venv'."
-mkdir -p "/home/user/venv"
+# The base image workbuddy_plain already creates and activates ${VIRTUAL_ENV}.
+# Verify that this is really the case: installing into the system interpreter
+# would succeed here but leave a broken downstream image.
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Checking the activated virtual environment."
+[ -n "${VIRTUAL_ENV:-}" ] \
+  || fail "VIRTUAL_ENV is not set; the base image should activate it"
+[ -x "${VIRTUAL_ENV}/bin/python3" ] \
+  || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
+[ -x "${VIRTUAL_ENV}/bin/pip" ] \
+  || fail "venv pip not found at ${VIRTUAL_ENV}/bin/pip"
+resolved_python="$(command -v python3 || true)"
+[ "$resolved_python" = "${VIRTUAL_ENV}/bin/python3" ] \
+  || fail "python3 resolves to '${resolved_python:-<missing>}', not to ${VIRTUAL_ENV}/bin/python3; the virtual environment is not activated"
+"${VIRTUAL_ENV}/bin/python3" -c 'import sys; sys.exit(0 if sys.prefix != sys.base_prefix else 1)' \
+  || fail "${VIRTUAL_ENV} is not a functional Python virtual environment"
+"${VIRTUAL_ENV}/bin/python3" -m pip --version >/dev/null 2>&1 \
+  || fail "pip is not usable in ${VIRTUAL_ENV}"
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Virtual environment ${VIRTUAL_ENV} is active and usable."
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up virtual environment."
-python3 -m venv --upgrade-deps --symlinks "/home/user/venv"
-
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Activating virtual environment."
-. "/home/user/venv/bin/activate"
 
 # Do not keep wheel archives: on a 20+ GiB image the pip cache alone can cost
 # several GiB of runner disk and final image size. This applies to child scripts
@@ -28,7 +39,7 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Activating virtual environment."
 export PIP_NO_CACHE_DIR=1
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing pip Packages."
-python3 -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements.txt
+"${VIRTUAL_ENV}/bin/python3" -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements.txt
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 /bin/bash /tmp/install_python_mcps.sh
@@ -37,12 +48,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing NLP packages."
 /bin/bash /tmp/install_nlp.sh
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Force-installing the right sphinx-autodoc-typehints package."
-python3 -m pip install --no-input --no-cache-dir --force-reinstall --no-deps --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements_force.txt
+"${VIRTUAL_ENV}/bin/python3" -m pip install --no-input --no-cache-dir --force-reinstall --no-deps --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements_force.txt
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Removing pip caches."
-rm -rf /home/user/.cache/pip /home/user/.cache/uv /home/user/.cache/huggingface /home/user/.cache/torch /home/user/.cache/stanza || true
-
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deactivating virtual environment."
-deactivate
+rm -rf "${HOME}/.cache/pip" "${HOME}/.cache/uv" "${HOME}/.cache/huggingface" "${HOME}/.cache/torch" "${HOME}/.cache/stanza" || true
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing Python and Python packages."

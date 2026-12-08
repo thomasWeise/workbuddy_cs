@@ -35,12 +35,23 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
 
-      - name: Build and Push Docker image
+      - name: Build image locally for verification
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
-          push: true
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             GITHUB_PROXY=
+
+      - name: Verify full session
+        run: bash "$PWD/resources/run_post_build_verification.sh" "${{ fromJSON(steps.meta.outputs.json).tags[0] }}"
+
+      - name: Push image
+        run: |
+          printf '%s\n' "${{ steps.meta.outputs.tags }}" | while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            docker push "$tag"
+          done

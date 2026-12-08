@@ -10,15 +10,23 @@ set -o errtrace  # trace ERR through 'time command' and other functions
 set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
 set -o errexit   # set -e : exit the script if any statement returns a non-true return value
 
+fail() {
+  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
+  exit 1
+}
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the clangd MCP server fixer script."
 
-VENV_SITE="$(/home/user/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+[ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
+[ -x "${VIRTUAL_ENV}/bin/python3" ] \
+  || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
+VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
 TARGET="$VENV_SITE/clangd_mcp/server.py"
 OLD='cmd = [clangd, "--check", file_path]'
 
-[ -f "$TARGET" ] || exit 0
-grep -qF -- "$OLD" "$TARGET" || exit 0
+[ -f "$TARGET" ] || fail "clangd-mcp server.py not found at $TARGET"
+grep -qF -- "$OLD" "$TARGET" || fail "clangd --check pattern missing; upstream changed, review/remove this fix"
 
 PERMS_CHANGED=0
 ORIG_MODE=""
@@ -37,5 +45,7 @@ if [ ! -w "$TARGET" ]; then
 fi
 
 sed -i 's|cmd = \[clangd, "--check", file_path\]|cmd = [clangd, f"--check={file_path}"]|' "$TARGET"
+grep -qF -- 'cmd = [clangd, f"--check={file_path}"]' "$TARGET" \
+  || fail "clangd-mcp patch did not land"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with the clangd MCP server fixer script."

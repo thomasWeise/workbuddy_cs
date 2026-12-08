@@ -1,6 +1,6 @@
 #!/bin/bash -
 
-# Run the plain WorkBuddy docker container.
+# Run the computer-science WorkBuddy docker container.
 
 # strict error handling
 set -o pipefail  # trace ERR through pipes
@@ -73,7 +73,6 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We will now run the WorkBuddy docker image
 docker run -it --rm \
   --name workbuddy_cs \
   --network host \
-  --cap-add SYS_ADMIN \
   --shm-size=1g \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix \

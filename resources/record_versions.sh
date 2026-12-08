@@ -6,6 +6,18 @@ set -o errtrace  # trace ERR through 'time command' and other functions
 set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
 set -o errexit   # set -e : exit the script if any statement returns a non-true return value
 
+# Default mode records the version report after running the checks. The
+# --verify-only mode runs exactly the same functionality checks but does not
+# write a report; it is used by the build-time and post-build verifiers.
+case "${1:-report}" in
+  report|--report) VERIFY_ONLY=0 ;;
+  --verify-only) VERIFY_ONLY=1 ;;
+  *)
+    echo "usage: $0 [--report|--verify-only]" >&2
+    exit 2
+    ;;
+esac
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now recording tool versions."
 
 if [ "$(id -un)" != "user" ]; then
@@ -14,10 +26,10 @@ if [ "$(id -un)" != "user" ]; then
 fi
 
 export HOME="/home/user"
-PYTHON="/home/user/venv/bin/python"
+PYTHON="${VIRTUAL_ENV}/bin/python"
 JULIA="/home/user/.juliaup/bin/julia"
 MCP_CONFIG="/home/user/.workbuddy/mcp.json"
-OUT="/home/user/versions.md"
+OUT="/home/user/workbuddy_cs_versions.md"
 TMP="${OUT}.tmp.$$"
 trap 'rm -f "$TMP"' EXIT
 : > "$TMP"
@@ -139,6 +151,7 @@ record_git_commit() {
 require_python_import "numpy"
 require_python_import "scipy"
 require_python_import "sympy"
+require_python_import "einsteinpy"
 require_python_import "flint"
 require_python_import "z3"
 require_python_import "cvc5"
@@ -170,6 +183,11 @@ done
 if [ ! -x /usr/local/bin/cvc5 ]; then
   echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
   exit 1
+fi
+
+if [ "$VERIFY_ONLY" -eq 1 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all workbuddy_cs functionality checks passed."
+  exit 0
 fi
 
 # ---------------------------------------------------------------------------
@@ -406,6 +424,18 @@ section "Documents, Graphics, and OCR"
 record_cmd "TeX" no tex --version
 record_cmd "pdfLaTeX" no pdflatex --version
 record_cmd "Biber" no biber --version
+
+LO_SMOKE="$(mktemp -d)"
+printf '%s\n' '<html><body><p>smoke</p></body></html>' > "$LO_SMOKE/in.html"
+if ! libreoffice \
+      -env:UserInstallation="file://$LO_SMOKE/profile" \
+      --headless --convert-to pdf --outdir "$LO_SMOKE" "$LO_SMOKE/in.html" \
+      >/dev/null 2>&1 || [ ! -s "$LO_SMOKE/in.pdf" ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: LibreOffice headless conversion failed." >&2
+  exit 1
+fi
+rm -rf "$LO_SMOKE"
+
 record_cmd "LibreOffice" no libreoffice --version
 record_cmd "Inkscape" no inkscape --version
 record_cmd "GIMP" no gimp --version

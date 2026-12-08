@@ -12,10 +12,7 @@ if [ "$(id -un)" != "user" ]; then
   exit 1
 fi
 
-# Be explicit about the home directory; Docker's USER instruction does not
-# necessarily change the HOME environment variable inherited from the base image.
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We explicitly set HOME and PATH."
-export HOME="/home/user"
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We explicitly set PATH."
 export PATH="${HOME}/.juliaup/bin:${PATH}"
 
 # juliaup is the official Julia installer and version manager. With

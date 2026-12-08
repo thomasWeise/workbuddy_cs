@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.06b
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.8
 
 USER root
 
@@ -13,11 +13,15 @@ ARG JULIA_VERSION="1.13.4"
 ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 ARG CVC5_VERSION="cvc5-1.4.2"
 
+# HOME is intentionally declared after the root-only build step below, so that
+# step keeps the default /root. CARGO_HOME is needed by that step and is
+# therefore pinned here; start_session.sh sets HOME to the same path at runtime.
 ENV CARGO_HOME=/home/user/.cargo
 ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
 ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
-RUN --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
+RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
+    --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
     --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
     --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under root." &&\
@@ -80,7 +84,11 @@ RUN --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.
         libmpfr-dev \
         libopencv-dev \
         libopencv-java \
+        libreoffice-calc \
+        libreoffice-common \
         libreoffice-core-nogui \
+        libreoffice-impress \
+        libreoffice-writer \
         libssl-dev \
         libtool \
         libuv1-dev \
@@ -97,14 +105,11 @@ RUN --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.
         patch \
         pkg-config \
         pngquant \
-        python3 \
         python3-cssselect \
         python3-dev \
         python3-numpy \
-        python3-pip \
         python3-platformdirs \
         python3-scour \
-        python3-venv \
         qepcad \
         qpdf \
         rust-all \
@@ -145,6 +150,8 @@ RUN --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.
     /bin/bash /tmp/install_cvc5.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
     /bin/bash /tmp/install_storm.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the QEPCAD fix." &&\
+    /bin/bash /tmp/fix_qepcad.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Cargo." &&\
     mkdir -p "$CARGO_HOME" && chown user:user "$CARGO_HOME" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning up useless stuff." &&\
@@ -165,20 +172,29 @@ RUN --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Finished first build step under 'root'."
 
 
+# The root-only build step is complete; HOME can now be set before the COPY
+# below, which needs it. The later root-only GIMP step does not read HOME.
+ENV HOME=/home/user
+
 # configure Rust, cargo, etc. to use domestic mirrors
-COPY --chown=user resources/cargo_config.toml /home/user/.cargo/config.toml
+COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml
 
 
 USER user
 
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
+    --mount=type=bind,source=resources/fix_opencv_mcp.sh,target=/tmp/fix_opencv_mcp.sh \
+    --mount=type=bind,source=resources/fix_sagemath_mcp.sh,target=/tmp/fix_sagemath_mcp.sh \
+    --mount=type=bind,source=resources/fix_z3smt_mcp.sh,target=/tmp/fix_z3smt_mcp.sh \
     --mount=type=bind,source=resources/install_julia.sh,target=/tmp/install_julia.sh \
+    --mount=type=bind,source=resources/install_latex_mcp.sh,target=/tmp/install_latex_mcp.sh \
     --mount=type=bind,source=resources/install_lean.sh,target=/tmp/install_lean.sh \
     --mount=type=bind,source=resources/install_maven.sh,target=/tmp/install_maven.sh \
     --mount=type=bind,source=resources/install_nlp.sh,target=/tmp/install_nlp.sh \
     --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
     --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
+    --mount=type=bind,source=resources/install_sympy_mcp.sh,target=/tmp/install_sympy_mcp.sh \
     --mount=type=bind,source=resources/maven_settings.xml,target=/tmp/maven_settings.xml \
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
@@ -198,7 +214,7 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing all Python elements." &&\
     /bin/bash /tmp/install_python.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Ensuring that .workbuddy exists." &&\
-    mkdir -p "/home/user/.workbuddy" &&\
+    mkdir -p "${HOME}/.workbuddy" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging temp files." &&\
     (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
     (rm -rf /tmp/* || true) &&\
@@ -206,14 +222,22 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
 
 
 # Updating path
-ENV PATH="/home/user/.elan/bin:/home/user/mathlib4:/home/user/.juliaup/bin:/home/user/.julia/bin:/home/user/.local/bin:/home/user/venv/bin:${PATH}"
-# Permanently activating virtual environment with all installed python packages
-ENV VIRTUAL_ENV="/home/user/venv"
+ENV PATH="${HOME}/.elan/bin:${HOME}/mathlib4:${HOME}/.juliaup/bin:${HOME}/.julia/bin:${HOME}/.local/bin:${PATH}"
 
 
-# Setting up the MCP files.
-COPY --chown=user resources/mcp.json "/home/user/.workbuddy/mcp.json"
-COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "/home/user/mcp_fastmcp_compat_launcher.py"
+# Setting up the MCP files. The JSON is a template: expand the paths from the
+# image environment so that changing VIRTUAL_ENV or HOME cannot leave stale
+# hard-coded paths behind. PATH at this point already contains the venv and all
+# tool directories added above.
+RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
+    install -d -o user -g user -m 0755 "${HOME}/.workbuddy" &&\
+    envsubst '${VIRTUAL_ENV} ${HOME} ${PATH}' < /tmp/mcp.json.template > "${HOME}/.workbuddy/mcp.json" &&\
+    chmod 0644 "${HOME}/.workbuddy/mcp.json" &&\
+    "${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "${HOME}/.workbuddy/mcp.json" &&\
+    ! grep -q '[$][{]' "${HOME}/.workbuddy/mcp.json" &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): MCP configuration written to ${HOME}/.workbuddy/mcp.json."
+
+COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "${HOME}/mcp_fastmcp_compat_launcher.py"
 
 # switching user to root and fixing GIMP's python dependencies.
 USER root
@@ -227,9 +251,14 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
 # Keep the final image user root: start_session.sh starts as root and su's to user.
 USER user
 RUN --mount=type=bind,source=resources/record_versions.sh,target=/tmp/record_versions.sh \
+    --mount=type=bind,source=resources/verify_cs_build.sh,target=/tmp/verify_cs_build.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Recording tool versions." &&\
     /bin/bash /tmp/record_versions.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Tool versions recorded. All is done, we built the image workbuddy_cs."
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now dumping all versions of all installed tools." &&\
+    cat "${HOME}/workbuddy_cs_versions.md" &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running the build-time workbuddy_cs verification." &&\
+    /bin/bash /tmp/verify_cs_build.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verification and version recording passed. All is done, we built the image workbuddy_cs."
 
 # Switching back to root.
 USER root

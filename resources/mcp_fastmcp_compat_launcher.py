@@ -37,8 +37,8 @@ Usage
 
    For example::
 
-       {"command": "/home/user/venv/bin/python",
-        "args": ["/home/user/mcp_fastmcp_compat_launcher.py",
+       {"command": "${VIRTUAL_ENV}/bin/python",
+        "args": ["${HOME}/mcp_fastmcp_compat_launcher.py",
                  "clangd_mcp.server", "main"]}
 
    ``<callable>`` defaults to ``main`` when omitted. Extra arguments are

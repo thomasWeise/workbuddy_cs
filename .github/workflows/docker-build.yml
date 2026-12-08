@@ -60,5 +60,10 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: workbuddy_cs:test
           build-args: |
             GITHUB_PROXY=
+
+      - name: Verify full session
+        run: bash "$PWD/resources/run_post_build_verification.sh" workbuddy_cs:test

@@ -11,29 +11,25 @@ For example, we can use [Lean](https://lean-lang.org) for mathematical proofs,
 More is explained in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
 **This project is not affiliated with or supported by Tencent or WorkBuddy. Unofficial Docker image; not endorsed or supported by Tencent or WorkBuddy.**
 
-The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain).
-It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations, and should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#48-the-chromium-sandbox-helper-is-made-setuid-root).
+The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.8`, which provides the user account, the active Python virtual environment, and the WorkBuddy/Firefox session.
+It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
+It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
 
 WorkBuddy normally runs in a Chrome Sandbox. 
 However, here we put it *additionally* into a Docker container.
-So it runs in a sandbox inside a container.
 This has the two advantages that we are *(a)*&nbsp;less likely to make errors that could mess up with our local data or systems configuration and *(b)*&nbsp;can have consistent installations of several tools directly contained in the image.
-(We did have to weaken the inner sandbox a little bit to make it work in a graphical environment though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain).)
-
-**Notice:** I am totally new to using AI tools.
-Therefore, this is really a very very experimental setup.
-I cannot guarantee that it will work.
+(We did have to weaken the inner sandbox a little bit to make it work in a graphical environment though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).)
 
 
 ## 2. Tools Provided by this Image
 This image builds on [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain) and adds a large, reproducible toolchain for computer-science research.
 Where possible, the build uses Chinese domestic mirrors so that both building and running the image work well in China.
 The tools are grouped below by the task they support.
-Python packages are installed in the virtual environment `/home/user/venv`.
+Python packages are installed in the virtual environment inherited from the base image as `VIRTUAL_ENV` (by default `/home/user/venv`).
 Command-line tools are available on `PATH`.
 The image also inherits the WorkBuddy desktop environment and the Firefox browser from [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain).
-A generated inventory of the actual installed versions is written to `/home/user/versions.md` during the image build; see [Section&nbsp;2.7](#27-version-report-and-functionality-check).
+A generated inventory of the actual installed versions is written to `/home/user/workbuddy_cs_versions.md` during the image build; see [Section&nbsp;2.7](#27-version-report-and-functionality-check).
 
 
 ### 2.1. Formal Methods, Proofs, and Verification
@@ -161,7 +157,7 @@ The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://
 ### 2.4. Documents, Graphics, and Text Recognition
 Use the full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, to write and compile LaTeX reports, papers, proof write-ups, and figures.
 Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies and [Ghostscript](https://www.ghostscript.com) plus [qpdf](https://qpdf.sourceforge.io) to inspect, transform, and repair PDF output.
-Use [LibreOffice](https://www.libreoffice.org) core to open and generate office-document formats.
+Use [LibreOffice](https://www.libreoffice.org) with Writer, Calc, and Impress filters to open and generate office-document formats.
 Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
 For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
 Use [minify_html](https://pypi.org/project/minify_html) when generated HTML documentation should be compacted for distribution.
@@ -189,7 +185,7 @@ Use these servers when you want WorkBuddy to inspect a project, solve a constrai
 | Proofs | [lean-mcp](https://pypi.org/project/lean-mcp) | Work with Lean 4 and mathlib. |
 | LaTeX | [latex-server](https://github.com/RobertoDure/mcp-latex-server) | Inspect and compile TeX Live documents. |
 | C/C++ | [clangd-mcp](https://github.com/ibuildrun/clangd-mcp) | Navigate and analyze C/C++ code with clangd. |
-| Java/Maven | [jvm-mcp-server](https://pypi.org/project/jvm-mcp-server), [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Java projects and Maven build files. |
+| Java/Maven | [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Maven projects and build files. |
 | Git | [mcp-server-git](https://pypi.org/project/mcp-server-git) | Read and manipulate git repositories. |
 | SMT | [z3smt-mcp](https://github.com/NewJerseyStyle/z3smt-mcp) | Solve SMT-LIB and Z3 constraint problems. |
 | Computer algebra | [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp), [sympy-mcp](https://github.com/sdiehl/sympy-mcp) | Symbolic computation and mathematical verification. |
@@ -203,10 +199,11 @@ If they disappear, just click "Experts &middot; Skills &middot; Connectors," ope
 
 
 ### 2.7. Version Report and Functionality Check
-Use `/home/user/versions.md` to see exactly which tool and package versions are present in a built image.
+Use `/home/user/workbuddy_cs_versions.md` to see exactly which tool and package versions are present in a built image.
 It is generated at the end of the Docker build by [`resources/record_versions.sh`](https://thomasweise.github.io/workbuddy_cs/resources/record_versions.sh).
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
+These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
 This is especially useful because most Python packages are intentionally not version-pinned: a successful build should still come with a precise record of what was installed.
 
 
@@ -258,7 +255,6 @@ xhost +local:
 docker run -it --rm \
   --name workbuddy_cs \
   --network host \
-  --cap-add SYS_ADMIN \
   --shm-size=1g \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix \

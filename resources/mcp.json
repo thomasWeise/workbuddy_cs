@@ -1,124 +1,110 @@
 {
   "mcpServers": {
     "julia": {
-      "command": "/home/user/venv/bin/python",
+      "command": "${VIRTUAL_ENV}/bin/python",
       "args": [
-        "/home/user/mcp_fastmcp_compat_launcher.py",
-        "/home/user/.local/share/julia-mcp/server.py"
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
+        "${HOME}/.local/share/julia-mcp/server.py"
       ],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/.juliaup/bin:/home/user/.julia/bin:/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       }
     },
     "z3smt": {
-      "command": "/home/user/venv/bin/z3smt-mcp",
+      "command": "${VIRTUAL_ENV}/bin/z3smt-mcp",
       "args": [],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       }
     },
     "sagemath": {
-      "command": "/home/user/venv/bin/sagemath-mcp",
+      "command": "${VIRTUAL_ENV}/bin/sagemath-mcp",
       "args": [],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       }
     },
     "sympy": {
-      "command": "/home/user/venv/bin/python",
+      "command": "${VIRTUAL_ENV}/bin/python",
       "args": ["-m", "server"],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       }
     },
     "opencv": {
-      "command": "/home/user/venv/bin/python",
+      "command": "${VIRTUAL_ENV}/bin/python",
       "args": [
-        "/home/user/mcp_fastmcp_compat_launcher.py",
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
         "opencv_mcp_server.main",
         "main"
       ],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "OPENCV_DNN_MODELS_DIR": "${HOME}/.local/share/opencv-mcp-models",
+        "PATH": "${PATH}"
       }
     },
     "lean-mcp": {
-      "command": "/home/user/venv/bin/python",
+      "command": "${VIRTUAL_ENV}/bin/python",
       "args": [
-        "/home/user/mcp_fastmcp_compat_launcher.py",
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
         "lean_mcp.server",
         "main"
       ],
       "env": {
-        "LEAN_PROJECT_PATH": "/home/user/mathlib4",
-        "HOME": "/home/user",
-        "PATH": "/home/user/.elan/bin:/home/user/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "LEAN_PROJECT_PATH": "${HOME}/mathlib4",
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       },
       "disabled": false
     },
     "clangd-mcp": {
-      "command": "/home/user/venv/bin/python",
+      "command": "${VIRTUAL_ENV}/bin/python",
       "args": [
-        "/home/user/mcp_fastmcp_compat_launcher.py",
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
         "clangd_mcp.server",
         "main"
       ],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       },
       "disabled": false
     },
-    "jvm-mcp-server": {
-      "command": "/home/user/venv/bin/python",
-      "args": [
-        "/home/user/mcp_fastmcp_compat_launcher.py",
-        "jvm_mcp_server.__main__",
-        "main"
-      ],
-      "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-      },
-      "disabled": true
-    },
     "maven-decoder-mcp": {
-      "command": "/home/user/venv/bin/maven-decoder-mcp",
+      "command": "${VIRTUAL_ENV}/bin/maven-decoder-mcp",
       "args": [],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "HOME": "${HOME}",
+        "PATH": "${PATH}",
         "MAVEN_AUTO_DOWNLOAD": "true",
         "MCP_LOG_LEVEL": "WARNING"
       },
       "disabled": true
     },
     "mcp-server-git": {
-      "command": "/home/user/venv/bin/python",
+      "command": "${VIRTUAL_ENV}/bin/python",
       "args": [
         "-m",
-        "mcp_server_git",
-        "--repository",
-        "/home/user/mathlib4"
+        "mcp_server_git"
       ],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
       },
       "disabled": false
     },
     "latex-server": {
-      "command": "/home/user/venv/bin/mcp-latex-server",
+      "command": "${VIRTUAL_ENV}/bin/mcp-latex-server",
       "args": [],
       "env": {
-        "HOME": "/home/user",
-        "PATH": "/home/user/venv/bin:/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "LATEX_SERVER_BASE_PATH": "/home/user/workbuddy-data"
+        "HOME": "${HOME}",
+        "PATH": "${PATH}",
+        "LATEX_SERVER_BASE_PATH": "${HOME}/workbuddy-data"
       },
       "disabled": false
     }

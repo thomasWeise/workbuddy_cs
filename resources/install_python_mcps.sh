@@ -8,6 +8,15 @@ set -o errexit   # set -e : exit the script if any statement returns a non-true 
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Python MCPs."
 
+if [ -z "${VIRTUAL_ENV:-}" ] || [ ! -x "${VIRTUAL_ENV}/bin/python3" ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: VIRTUAL_ENV is not set up as an active venv." >&2
+  exit 1
+fi
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Getting virtual environment site."
+export VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Virtual environment site is '$VENV_SITE'."
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP Packages: Resolving Github Proxy."
 envsubst < /tmp/mcp.txt > /tmp/mcp_resolved.txt
 
@@ -20,25 +29,26 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the clangd-mcp-fix."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the lean-mcp-fix."
 /bin/bash /tmp/fix_lean_mcp.sh
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now handling MCP-LaTeX-Server directly. First entering site-packages."
-VENV_SITE="$(/home/user/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the opencv-mcp-server fix."
+/bin/bash /tmp/fix_opencv_mcp.sh
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the sagemath-mcp-server fix."
+/bin/bash /tmp/fix_sagemath_mcp.sh
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the z3smt-mcp fix."
+/bin/bash /tmp/fix_z3smt_mcp.sh
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering VENV_SITE='$VENV_SITE'."
 cd "$VENV_SITE"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning the server."
-git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/RobertoDure/mcp-latex-server.git"
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it directly."
-mv mcp-latex-server latex_server
-pip install --no-cache-dir -e ./latex_server
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now invoking the LaTeX MCP installer script."
+/bin/bash /tmp/install_latex_mcp.sh
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Returning to temp folder."
 cd /tmp/
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning Sympy mcp server."
-git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/sdiehl/sympy-mcp.git" /tmp/sympy-mcp
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it."
-pip install --no-cache-dir /tmp/sympy-mcp
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cleaning up."
-rm -rf /tmp/sympy-mcp
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now invoking the Sympy MCP installer script."
+/bin/bash /tmp/install_sympy_mcp.sh
+
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing Python MCPs."
