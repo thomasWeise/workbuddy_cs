@@ -57,13 +57,20 @@ ensure_link cairo
 OLD='#!/usr/bin/env python3'
 NEW="#!${VIRTUAL_ENV}/bin/python3"
 
-DIRS=(
+CANDIDATES=(
   /usr/lib/gimp
   /usr/lib/x86_64-linux-gnu/gimp
 )
 
+DIRS=()
+for dir in "${CANDIDATES[@]}"; do
+  if [ -d "$dir" ]; then
+    DIRS+=("$dir")
+  fi
+done
+[ "${#DIRS[@]}" -gt 0 ] || fail "no GIMP plug-in directory found in ${CANDIDATES[*]}"
+
 for dir in "${DIRS[@]}"; do
-  [ -d "$dir" ] || fail "GIMP plug-in directory missing: $dir"
 
   while IFS= read -r -d '' file; do
     first="$(head -n 1 "$file" 2>/dev/null)" || fail "could not read first line of $file"
