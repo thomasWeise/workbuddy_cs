@@ -30,9 +30,9 @@ It should [not be used in rootful Docker environments](https://thomasweise.githu
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
 The rationale behind our constructed Docker images is also described in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
 
-Putting WorkBuddy into a [Docker](https://www.docker.com)  container has two advantages:
+Putting WorkBuddy into a [Docker](https://www.docker.com) container has two advantages:
 *(1)*&nbsp;we can have consistent installations of several tools directly contained in the image and
-*(2)*&nbsp;we are less likely to make errors that could mess up with our local data or systems configuration. 
+*(2)*&nbsp;we are less likely to make errors that could mess up with our local data or systems configuration.
 We did have to weaken the normal WorkBuddy sandboxing to make this work, though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 
 
@@ -294,7 +294,6 @@ It is generated at the end of the Docker build by [`resources/record_versions.sh
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
 These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
-The additional research-tool smoke tests in `resources/verify_research_tools.sh` are also run in both phases.
 
 The post-build pass also runs [`resources/verify_research_tools.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_research_tools.sh), which executes explicit smoke tests for the additional command-line and Python research utilities.
 It then runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.

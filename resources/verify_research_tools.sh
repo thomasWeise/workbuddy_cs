@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
 # Explicit functional smoke tests for the additional research utilities.
-# This script is called in the Dockerfile and by verify_cs_inner.sh in the
-# post-build container.
+# This script is called by verify_cs_inner.sh in the post-build container.
 set -o pipefail
 set -o errtrace
 set -o nounset
@@ -61,8 +60,8 @@ ok "just recipe"
 
 "$PY" - <<'PY' || fail "DuckDB SQL query"
 import duckdb
-value = duckdb.sql("select 42").fetchone()[0]
-assert value == 42, value
+rows = duckdb.sql("select 42").limit(1).fetchall()
+assert rows == [(42,)], rows
 PY
 ok "DuckDB SQL query"
 
