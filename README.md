@@ -30,10 +30,10 @@ It should [not be used in rootful Docker environments](https://thomasweise.githu
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
 The rationale behind our constructed Docker images is also described in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
 
-WorkBuddy normally runs in a Chrome Sandbox. 
-However, here we put it *additionally* into a Docker container.
-This has the two advantages that we are *(a)*&nbsp;less likely to make errors that could mess up with our local data or systems configuration and *(b)*&nbsp;can have consistent installations of several tools directly contained in the image.
-(We did have to weaken the inner sandbox a little bit to make it work in a graphical environment though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).)
+Putting WorkBuddy into a [Docker](https://www.docker.com)  container has two advantages:
+*(1)*&nbsp;we can have consistent installations of several tools directly contained in the image and
+*(2)*&nbsp;we are less likely to make errors that could mess up with our local data or systems configuration. 
+We did have to weaken the normal WorkBuddy sandboxing to make this work, though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 
 
 ## 2. Tools Provided by this Image
@@ -49,15 +49,15 @@ A generated inventory of the actual installed versions is written to `/home/user
 ### 2.0. A Typical Research Workflow
 A researcher developing a new algorithm usually moves through several stages:
 implement the idea, establish what can be proved, validate the proof and the implementation experimentally, tune parameters, analyze the measurements statistically, compare with published results, and write everything up.
-The tools in this image are chosen to support that whole chain inside one  session.
+The tools in this image are chosen to support that whole chain inside one session.
 
 For example, WorkBuddy can implement the algorithm in [Python](#221-python) and [C++](#222-c-and-c),
 prove a basic invariant in Lean and search for counterexamples to bounded claims with [Z3](#21-formal-methods-proofs-and-verification),
-build a [PRISM/Storm](#212-probabilistic-and-quantitative-model-checking-prism-storm) model of the randomized variant to  compute failure probabilities and expected runtimes,
+build a [PRISM/Storm](#212-probabilistic-and-quantitative-model-checking-prism-storm) model of the randomized variant to compute failure probabilities and expected runtimes,
 run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-and-machine-learning) and [GNU parallel](#228-system-and-build-utilities),
 test a research hypothesis with [statsmodels and scikit-learn](#23-python-for-data-experimentation-and-machine-learning),
 digitize plots from related papers with [OpenCV/OCRmyPDF](#25-figure-mining-and-natural-language-analysis),
-and compile the proof, tables, figures, and discussion into a [LaTeX PDF](#24-documents-graphics-and-text-recognition). 
+and compile the proof, tables, figures, and discussion into a [LaTeX PDF](#24-documents-graphics-and-text-recognition).
 The [MCP servers](#26-pre-configured-mcp-servers) let the agent invoke many of these tools while it is reasoning, rather than only producing shell commands for the user to run.
 
 
@@ -136,7 +136,7 @@ These solvers are also useful from SageMath and Python workflows when a proof or
 **Typical scenarios.**
 Use these language toolchains when the research artifact itself is software:
 an implementation, a compiler, a simulator, a build system, or a reproducible experiment runner.
-For example, a researcher can ask WorkBuddy to implement the same algorithm in Python and C++ under a directory`./impl` inside its working directory, run both on the instances in `./data`, verify that the outputs agree, and benchmark them with `hyperfine`.
+For example, a researcher can ask WorkBuddy to implement the same algorithm in Python and C++ in `./impl` inside its working directory, run both on the instances in `./data`, verify that the outputs agree, and benchmark them with `hyperfine`.
 
 **Tools in this group.**
 The subsections below cover Python, C/C++, Rust, Java, Julia, JavaScript/Node.js, version control, and system/build utilities.
@@ -216,7 +216,7 @@ A researcher can ask WorkBuddy to use Hydra to sweep parameters, Optuna to tune 
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
 Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
-Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optimization, [PySAT](https://pysat.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
+Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optimization, [PySAT](https://pysathq.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
@@ -285,7 +285,7 @@ If they disappear, just click "Experts &middot; Skills &middot; Connectors," ope
 
 
 ### 2.7. Version Report and Functionality Check
-This section is of no direct use to the, well, user.
+This section is mainly useful for reproducibility and diagnostics.
 Its artifacts are generated during the image build and post-build validation check.
 They tell you what is installed and that the image works in a consistent fashion.
 
@@ -294,6 +294,7 @@ It is generated at the end of the Docker build by [`resources/record_versions.sh
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
 These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
+The additional research-tool smoke tests in `resources/verify_research_tools.sh` are also run in both phases.
 
 The post-build pass also runs [`resources/verify_research_tools.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_research_tools.sh), which executes explicit smoke tests for the additional command-line and Python research utilities.
 It then runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.
@@ -331,7 +332,7 @@ This script will take three optional parameters:
   If you set this to `"local"`, then you can also run a Docker image that you built locally using, e.g., the scripts [`workbuddy_cs_build.sh`](https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_build.sh) and our [`Dockerfile`](https://thomasweise.github.io/workbuddy_cs/Dockerfile).
 
 This script will also create two named docker volumes&nbsp;(`workbuddy_cs_config` and `workbuddy_cs_workspace`) where the persistent configuration and session data of WorkBuddy will be stored.
-This should allow us in theory to migrate to new versions of the image without data loss. 
+This should allow us in theory to migrate to new versions of the image without data loss.
 
 
 ### 3.2. Run it by Hand from the Shell
@@ -553,12 +554,12 @@ During creating these files, no additional tools needed to be installed.
 WorkBuddy found all the necessities on its system.
 
 
-### 4.4. Artificial Algorithm-Research Example
+### 4.4. Illustrative Algorithm-Research Example
 Assume that a researcher has designed a new randomized algorithm and wants to study it from several angles. A typical sequence of requests could be:
 
 1. "Use `/home/user/workbuddy-data/myalgo` as working directory.
    Create it if it does not exist.
-   Set all permissions and access rights of all files and sub-directors that you will create in it to `777` and treat all further paths as relative to this directory."
+   Set all permissions and access rights of all files and subdirectories that you will create in it to `777` and treat all further paths as relative to this directory."
 2. "Create `./alg` and implement algorithm `X` in both Python and C++.
    Run both implementations on the instances in `./instances`, check that their outputs agree, and store a comparison table in `results.csv`."
 3. "Write a Lean specification of the deterministic core and prove the invariant `P`.
@@ -575,11 +576,11 @@ Assume that a researcher has designed a new randomized algorithm and wants to st
    Compile it with Biber, fix compilation errors, and return the final PDF."
 
 This illustrates the main advantage of the image:
-the agent can move between  implementation, formal verification, simulation, statistical analysis,  literature mining, and publication without requiring the researcher to reconfigure the environment between steps.
+the agent can move between implementation, formal verification, simulation, statistical analysis, literature mining, and publication without requiring the researcher to reconfigure the environment between steps.
 
 
 ## 5. License
-Copyright (C) 2026  [Thomas Weise](https://thomasweise.github.io) (汤卫思教授)
+Copyright (C) 2026 [Thomas Weise](https://thomasweise.github.io) (汤卫思教授)
 
 Dr. [Thomas Weise](https://thomasweise.github.io) (see [Contact](#6-contact)) holds the copyright of these scripts.
 The scripts are provided to the public as open source software under the [GNU GENERAL PUBLIC LICENSE, Version 3, 29 June 2007](https://thomasweise.github.io/moptipy/LICENSE.html).

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
 # Explicit functional smoke tests for the additional research utilities.
-# This script is called by verify_cs_inner.sh in the post-build container.
+# This script is called in the Dockerfile and by verify_cs_inner.sh in the
+# post-build container.
 set -o pipefail
 set -o errtrace
 set -o nounset
@@ -28,20 +29,34 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ===== Additional research tools smoke test
 mkdir -p "$WORK/fd"
 printf 'needle\n' > "$WORK/fd/a.txt"
 printf 'other\n' > "$WORK/fd/b.log"
-fd -t f 'a\.txt' "$WORK/fd" | grep -q 'a.txt' || fail "fd file search"
+if ! fd -t f 'a\.txt' "$WORK/fd" > "$WORK/fd.out" 2>&1; then
+  fail "fd file search: $(cat "$WORK/fd.out")"
+fi
+grep -q 'a.txt' "$WORK/fd.out" || fail "fd file search output: $(cat "$WORK/fd.out")"
 ok "fd file search"
 
 hyperfine --warmup 0 --runs 2 'true' >/dev/null 2>&1 || fail "hyperfine benchmark"
 ok "hyperfine benchmark"
 
-printf 'if true; then echo ok; fi\n' | shfmt - | grep -q 'echo ok' || fail "shfmt formatting"
+printf 'if true; then echo ok; fi\n' > "$WORK/shfmt.in"
+if ! shfmt - < "$WORK/shfmt.in" > "$WORK/shfmt.out" 2>&1; then
+  fail "shfmt formatting: $(cat "$WORK/shfmt.out")"
+fi
+grep -q 'echo ok' "$WORK/shfmt.out" || fail "shfmt formatting output: $(cat "$WORK/shfmt.out")"
 ok "shfmt formatting"
 
-parallel --will-cite echo ::: alpha beta | grep -q 'alpha' || fail "GNU parallel"
+if ! parallel --will-cite -j 2 echo ::: alpha beta > "$WORK/parallel.out" 2>&1; then
+  fail "GNU parallel: $(cat "$WORK/parallel.out")"
+fi
+grep -q 'alpha' "$WORK/parallel.out" || fail "GNU parallel output: $(cat "$WORK/parallel.out")"
+grep -q 'beta' "$WORK/parallel.out" || fail "GNU parallel output: $(cat "$WORK/parallel.out")"
 ok "GNU parallel"
 
 printf 'smoke:\n    @echo just-ok\n' > "$WORK/justfile"
-just --justfile "$WORK/justfile" smoke | grep -q 'just-ok' || fail "just recipe"
+if ! just --justfile "$WORK/justfile" smoke > "$WORK/just.out" 2>&1; then
+  fail "just recipe: $(cat "$WORK/just.out")"
+fi
+grep -q 'just-ok' "$WORK/just.out" || fail "just recipe output: $(cat "$WORK/just.out")"
 ok "just recipe"
 
 "$PY" - <<'PY' || fail "DuckDB SQL query"
