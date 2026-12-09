@@ -558,7 +558,7 @@ Assume that a researcher has designed a new randomized algorithm and wants to st
 
 1. "Use `/home/user/workbuddy-data/myalgo` as working directory.
    Create it if it does not exist.
-   Set all access rights in it to `777` and treat all further paths as relative to this directory."
+   Set all permissions and access rights of all files and sub-directors that you will create in it to `777` and treat all further paths as relative to this directory."
 2. "Create `./alg` and implement algorithm `X` in both Python and C++.
    Run both implementations on the instances in `./instances`, check that their outputs agree, and store a comparison table in `results.csv`."
 3. "Write a Lean specification of the deterministic core and prove the invariant `P`.
