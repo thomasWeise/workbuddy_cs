@@ -159,6 +159,7 @@ Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process 
 ### 2.3. Python for Data, Numerical Work, and Machine Learning
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
+Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.

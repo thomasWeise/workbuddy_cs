@@ -9,7 +9,10 @@ const { spawn } = require('child_process');
 const configPath = process.argv[2];
 const argv = process.argv.slice(3);
 const timeoutMs = Number(process.env.MCP_VERIFY_TIMEOUT || '20') * 1000;
+const resultLimit = Number(process.env.MCP_VERIFY_RESULT_LIMIT || '8000');
+const stderrLimit = Number(process.env.MCP_VERIFY_STDERR_LIMIT || '40000');
 const versions = ['2026-07-28', '2025-06-18', '2024-11-05'];
+let lastCallError = '';
 function optionValue(name) {
   const index = argv.indexOf(name);
   return index >= 0 ? argv[index + 1] : null;
@@ -17,11 +20,30 @@ function optionValue(name) {
 const singleTool = optionValue('--tool');
 const singlePrompt = optionValue('--prompt');
 const singleResource = optionValue('--resource');
+const sequenceArg = optionValue('--tool-sequence');
 const listTools = argv.includes('--list-tools');
 let singleArgs = {};
 try {
   singleArgs = JSON.parse(optionValue('--args') || '{}');
   if (!singleArgs || typeof singleArgs !== 'object' || Array.isArray(singleArgs)) throw new Error('--args must be an object');
+} catch (exc) {
+  console.log(JSON.stringify({
+    client: 'node', server: 'unknown', ok: false,
+    failures: [{ stage: 'arguments', message: String(exc) }],
+    toolErrors: [], counts: {}, notes: [], resultText: '',
+  }));
+  process.exit(0);
+}
+let toolSequence = [];
+try {
+  if (sequenceArg) {
+    toolSequence = JSON.parse(sequenceArg);
+    if (!Array.isArray(toolSequence) || !toolSequence.every((item) =>
+      item && typeof item === 'object' && typeof item.tool === 'string'
+      && (!item.args || (typeof item.args === 'object' && !Array.isArray(item.args))))) {
+      throw new Error('--tool-sequence must be a JSON list of {tool, args} objects');
+    }
+  }
 } catch (exc) {
   console.log(JSON.stringify({
     client: 'node', server: 'unknown', ok: false,
@@ -100,9 +122,11 @@ function request(method, params, opts = {}) {
 }
 
 async function call(method, params, opts = {}) {
+  lastCallError = '';
   try {
     const answer = await request(method, params, opts);
     if (answer.error) {
+      lastCallError = JSON.stringify(answer.error).slice(0, 1000);
       if (!opts.fatal && answer.error.code === -32601) {
         note(`optional ${method} unsupported by server`);
         return null;
@@ -112,6 +136,7 @@ async function call(method, params, opts = {}) {
     }
     return answer.result || {};
   } catch (exc) {
+    lastCallError = String(exc);
     if (opts.fatal) failures.push({ stage: opts.stage || method, message: String(exc) });
     else note(`optional ${method}: ${exc}`);
     return null;
@@ -179,7 +204,7 @@ function resultText(result) {
   }
   if ('structuredContent' in result) pieces.push(JSON.stringify(result.structuredContent));
   if (!pieces.length) pieces.push(JSON.stringify(result));
-  return pieces.join('\n').slice(0, 4000);
+  return pieces.join('\n').slice(0, resultLimit);
 }
 
 async function run() {
@@ -203,22 +228,36 @@ async function run() {
       const tools = await paginated('tools/list', 'tools');
       counts.tools = tools.length;
       resultValue = JSON.stringify(tools);
-    } else if (singleTool || singlePrompt || singleResource) {
-      let singleResult = null;
-      if (singleTool) {
-        singleResult = await call('tools/call', { name: singleTool, arguments: singleArgs },
-          { fatal: true, stage: `tool:${singleTool}` });
-        if (singleResult && singleResult.isError) {
-          failures.push({ stage: `tool:${singleTool}`, message: 'tool reported isError' });
+    } else if (singleTool || singlePrompt || singleResource || toolSequence.length) {
+      if (toolSequence.length) {
+        const sequenceTexts = [];
+        for (let index = 0; index < toolSequence.length; index++) {
+          const item = toolSequence[index];
+          const result = await call('tools/call', { name: item.tool, arguments: item.args || {} },
+            { fatal: true, stage: `tool[${index + 1}]:${item.tool}` });
+          if (result && result.isError) {
+            failures.push({ stage: `tool[${index + 1}]:${item.tool}`, message: 'tool reported isError' });
+          }
+          sequenceTexts.push(`[${index + 1}] ${item.tool}: ${resultText(result)}`);
         }
-      } else if (singlePrompt) {
-        singleResult = await call('prompts/get', { name: singlePrompt, arguments: singleArgs },
-          { fatal: true, stage: `prompt:${singlePrompt}` });
-      } else if (singleResource) {
-        singleResult = await call('resources/read', { uri: singleResource },
-          { fatal: true, stage: `resource:${singleResource}` });
+        resultValue = sequenceTexts.join('\n');
+      } else {
+        let singleResult = null;
+        if (singleTool) {
+          singleResult = await call('tools/call', { name: singleTool, arguments: singleArgs },
+            { fatal: true, stage: `tool:${singleTool}` });
+          if (singleResult && singleResult.isError) {
+            failures.push({ stage: `tool:${singleTool}`, message: 'tool reported isError' });
+          }
+        } else if (singlePrompt) {
+          singleResult = await call('prompts/get', { name: singlePrompt, arguments: singleArgs },
+            { fatal: true, stage: `prompt:${singlePrompt}` });
+        } else if (singleResource) {
+          singleResult = await call('resources/read', { uri: singleResource },
+            { fatal: true, stage: `resource:${singleResource}` });
+        }
+        resultValue = resultText(singleResult);
       }
-      resultValue = resultText(singleResult);
     } else {
       const tools = await paginated('tools/list', 'tools');
       counts.tools = tools.length;
@@ -230,8 +269,11 @@ async function run() {
         }
         const args = schemaValue(tool && tool.inputSchema) || {};
         const result = await call('tools/call', { name, arguments: args }, { fatal: false, stage: `tool:${name}` });
-        if (!result) toolErrors.push({ tool: name, message: 'see client log' });
-        else if (result.isError) toolErrors.push({ tool: name, message: 'tool reported isError' });
+        if (!result) {
+          toolErrors.push({ tool: name, message: lastCallError || 'protocol call returned no result', args, resultText: '' });
+        } else if (result.isError) {
+          toolErrors.push({ tool: name, message: 'tool reported isError', args, resultText: resultText(result) });
+        }
       }
 
       const prompts = await paginated('prompts/list', 'prompts');
@@ -269,14 +311,18 @@ async function run() {
   try { proc.stdin.end(); } catch (_) {}
   try { proc.kill(); } catch (_) {}
   if (stderrText.trim()) {
-    for (const line of stderrText.trim().split('\n').slice(0, 100)) {
-      note(`server stderr: ${line.slice(0, 300)}`);
+    for (const line of stderrText.trim().split('\n').slice(0, 500)) {
+      note(`server stderr: ${line.slice(0, 500)}`);
     }
   }
-  console.log(JSON.stringify({
+  const diagnosticSummary = {
     client: 'node', server, ok: failures.length === 0,
     failures, toolErrors, counts, notes,
-  }));
+    resultText: global.resultTextValue || '',
+    stderrText: stderrText.slice(-stderrLimit),
+    diagnostic: true,
+  };
+  console.log(JSON.stringify(diagnosticSummary));
   process.exit(0);
 }
 
@@ -285,6 +331,9 @@ run().catch((exc) => {
   console.log(JSON.stringify({
     client: 'node', server, ok: false,
     failures, toolErrors, counts, notes,
+    resultText: global.resultTextValue || '',
+    stderrText: stderrText.slice(-stderrLimit),
+    diagnostic: true,
   }));
   process.exit(0);
 });

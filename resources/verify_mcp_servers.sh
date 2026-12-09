@@ -4,8 +4,11 @@
 #
 # Every enabled server is tested with both a Python and a Node.js stdio MCP
 # client. Generic API tests are followed by optional server-specific tests
-# from resources/mcp_tests/. This script never aborts early: all errors are
-# logged with context and the final exit code is computed only at the end.
+# from resources/mcp_tests/. Generic tool errors are logged with full
+# arguments, result text and server stderr, but are nonfatal by default because
+# the generic sweep uses placeholder inputs. Specific tests are authoritative.
+# This script never aborts early: all errors are logged with context and the
+# final exit code is computed only at the end.
 
 MCP_CONFIG="${MCP_CONFIG:-${HOME}/workbuddy_cs_mcp.json}"
 if [ ! -f "$MCP_CONFIG" ]; then
@@ -16,6 +19,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RESOURCES_DIR="${MCP_VERIFY_RESOURCES:-$SCRIPT_DIR}"
 TESTS_DIR="$RESOURCES_DIR/mcp_tests"
 TIMEOUT="${MCP_VERIFY_TIMEOUT:-20}"
+# Generic tool errors are logged in full but are not fatal by default: the
+# generic sweep uses placeholder arguments and is a protocol smoke test, not a
+# semantic test. Server-specific tests use curated inputs and are authoritative.
+# Set MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS=1 for a stricter diagnostic run.
+MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS="${MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS:-0}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/verify_mcp.XXXXXX")" || {
   echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: cannot create temporary work directory"
@@ -94,6 +102,7 @@ exit 0
 EOF
 chmod 0755 "$SHIMS/xdg-open"
 export PATH="$SHIMS:$PATH"
+export MCP_VERIFY_SHIM_DIR="$SHIMS"
 export MCP_VERIFY_REPO_VALUE="$REPO"
 export MCP_VERIFY_PATH_VALUE="$REPO"
 export MCP_VERIFY_FILE_VALUE="$FILE_VALUE"
@@ -120,6 +129,7 @@ mcp_call() {
   err="$WORK/call.${kind}.$$.err"
   case "$method" in
     tool) payload=(--tool "$target" --args "$json_args") ;;
+    sequence) payload=(--tool-sequence "$json_args") ;;
     prompt) payload=(--prompt "$target" --args "$json_args") ;;
     resource) payload=(--resource "$target") ;;
     *) fail "mcp_call: unknown method '$method'"; return 1 ;;
@@ -150,12 +160,13 @@ PY
 )"
   ok="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print("1" if json.load(sys.stdin).get("ok") else "0")' <<< "$MCP_LAST_SUMMARY" 2>/dev/null || echo 0)"
   MCP_LAST_RESULT="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.load(sys.stdin).get("resultText",""))' <<< "$MCP_LAST_SUMMARY" 2>/dev/null || true)"
-  if [ "$ok" != "1" ]; then
+  call_tool_errors="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(len(json.load(sys.stdin).get("toolErrors",[])))' <<< "$MCP_LAST_SUMMARY" 2>/dev/null || echo 1)"
+  if [ "$ok" != "1" ] || [ "$call_tool_errors" -ne 0 ]; then
     printf '%s\n' "$MCP_LAST_SUMMARY" >&2
     if [ "$rc" -ne 0 ]; then
       fail "mcp_call: $kind client for '$target' exited $rc"
     else
-      fail "mcp_call: $kind client reported failure for '$target'"
+      fail "mcp_call: $kind client reported failure for '$target' ($call_tool_errors tool error(s))"
     fi
     return 1
   fi
@@ -167,6 +178,14 @@ mcp_result_contains() {
   case "$MCP_LAST_RESULT" in
     *"$fragment"*) return 0 ;;
     *) fail "result did not contain expected fragment '$fragment': ${MCP_LAST_RESULT:0:300}"; return 1 ;;
+  esac
+}
+
+mcp_result_not_contains() {
+  local fragment="$1"
+  case "$MCP_LAST_RESULT" in
+    *"$fragment"*) fail "result unexpectedly contained forbidden fragment '$fragment': ${MCP_LAST_RESULT:0:300}"; return 1 ;;
+    *) return 0 ;;
   esac
 }
 
@@ -281,6 +300,12 @@ with open(sys.argv[1], encoding="utf-8") as handle:
 entry = config.get("mcpServers", {}).get(sys.argv[2], {})
 env = dict(entry.get("env", {}))
 env["HOME"] = env.get("HOME") or os.environ.get("HOME", "")
+shim = os.environ.get("MCP_VERIFY_SHIM_DIR", "")
+if shim:
+    existing = env.get("PATH") or os.environ.get("PATH", "")
+    env["PATH"] = shim + os.pathsep + existing
+if os.environ.get("MCP_VERIFY_CLEAR_DISPLAY", "1") == "1":
+    env.pop("DISPLAY", None)
 print(json.dumps({"serverName": sys.argv[2], "command": entry.get("command", ""),
                   "args": entry.get("args", []), "env": env}))
 PY
@@ -311,19 +336,34 @@ import json, sys
 with open(sys.argv[1], encoding="utf-8") as handle:
     data = json.load(handle)
 c = data.get("counts", {})
+failures = data.get("failures", [])
+tool_errors = data.get("toolErrors", [])
 print(f"tools={c.get('tools',0)} resources={c.get('resources',0)} prompts={c.get('prompts',0)} "
-      f"protocolFailures={len(data.get('failures',[]))} toolErrors={len(data.get('toolErrors',[]))}")
-for issue in data.get("failures", []) + data.get("toolErrors", []):
-    print(f"  ISSUE: {issue}", file=sys.stderr)
+      f"protocolFailures={len(failures)} toolErrors={len(tool_errors)}")
+def compact(value, limit=4000):
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return text[:limit] + ('...<truncated>' if len(text) > limit else '')
+for index, issue in enumerate(failures, 1):
+    print(f"  PROTOCOL-FAILURE[{index}]: {compact(issue)}")
+for index, issue in enumerate(tool_errors, 1):
+    print(f"  TOOL-ERROR[{index}]: tool={issue.get('tool')!r} message={issue.get('message')!r}")
+    print(f"    args={compact(issue.get('args', {}), 2000)}")
+    print(f"    result={compact(issue.get('resultText', ''), 4000)}")
+stderr_text = data.get('stderrText', '')
+if stderr_text:
+    print('  SERVER-STDERR-TAIL:')
+    for line in stderr_text.strip().splitlines()[-60:]:
+        print(f"    {line[:700]}")
 PY
 )"
     [ -n "$summary" ] || { fail "server '$name': $client generic summary could not be parsed"; continue; }
     log "  $client: $summary"
     client_failures="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(len(json.load(sys.stdin).get("failures",[])))' < "$out" 2>/dev/null || echo 1)"
-    if [ "$client_failures" -eq 0 ]; then
+    client_tool_errors="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(len(json.load(sys.stdin).get("toolErrors",[])))' < "$out" 2>/dev/null || echo 1)"
+    if [ "$client_failures" -eq 0 ] && { [ "$client_tool_errors" -eq 0 ] || [ "$MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS" != "1" ]; }; then
       clients_ok=$((clients_ok + 1))
     else
-      fail "server '$name': $client generic client reported $client_failures failure(s)"
+      fail "server '$name': $client generic client reported $client_failures failure(s) and $client_tool_errors tool error(s)"
     fi
   done
 

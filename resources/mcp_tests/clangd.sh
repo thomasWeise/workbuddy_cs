@@ -15,8 +15,8 @@ EOF
 
   for client in python node; do
     log "TEST: $name specific get_includes via $client"
-    mcp_call "$client" "$config" tool get_includes "$includes" || true
+    mcp_call "$client" "$config" tool get_includes "$includes" || return 1
     log "TEST: $name specific find_symbol via $client"
-    mcp_call "$client" "$config" tool find_symbol "$symbol" || true
+    mcp_call "$client" "$config" tool find_symbol "$symbol" || return 1
   done
 }

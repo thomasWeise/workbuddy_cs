@@ -82,6 +82,7 @@ seaborn
 
 # scientific computing, machine learning, statistics
 scipy
+statsmodels
 scikit-learn
 scikit-image
 xgboost

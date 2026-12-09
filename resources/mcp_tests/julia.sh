@@ -7,9 +7,8 @@ mcp_specific_julia() {
   for client in python node; do
     if mcp_has_tool "$config" julia_eval; then
       log "TEST: $name specific julia_eval via $client"
-      if mcp_call "$client" "$config" tool julia_eval "$args"; then
-        log "  $client result: ${MCP_LAST_RESULT:0:240}"
-      fi
+      mcp_call "$client" "$config" tool julia_eval "$args" || return 1
+      log "  $client result: ${MCP_LAST_RESULT:0:240}"
     else
       skip "$name: julia_eval tool not advertised"
     fi

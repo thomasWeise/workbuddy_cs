@@ -21,14 +21,13 @@ EOF
 
   for client in python node; do
     log "TEST: $name specific validate_latex via $client"
-    if mcp_call "$client" "$config" tool validate_latex "$args"; then
-      log "  $client: validate_latex returned a result"
-    fi
+    mcp_call "$client" "$config" tool validate_latex "$args" || return 1
+    log "  $client: validate_latex returned a result"
   done
 
   if mcp_has_tool "$config" count_words; then
     log "TEST: $name specific count_words via python"
-    mcp_call python "$config" tool count_words "$args" || true
+    mcp_call python "$config" tool count_words "$args" || return 1
   else
     skip "$name: count_words tool not advertised in this version"
   fi

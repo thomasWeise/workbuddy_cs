@@ -84,7 +84,7 @@
         "MAVEN_AUTO_DOWNLOAD": "true",
         "MCP_LOG_LEVEL": "WARNING"
       },
-      "disabled": true
+      "disabled": false
     },
     "mcp-server-git": {
       "command": "${VIRTUAL_ENV}/bin/python",

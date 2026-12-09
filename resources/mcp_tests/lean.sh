@@ -12,8 +12,7 @@ theorem mcp_verifier_add_zero (n : Nat) : n + 0 = n := by
 
   for client in python node; do
     log "TEST: $name specific verify_lean_theorem via $client"
-    if mcp_call "$client" "$config" tool verify_lean_theorem "$args"; then
-      log "  $client: theorem verification returned a result"
-    fi
+    mcp_call "$client" "$config" tool verify_lean_theorem "$args" || return 1
+    log "  $client: theorem verification returned a result"
   done
 }

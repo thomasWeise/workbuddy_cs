@@ -15,16 +15,36 @@ parser.add_argument("--tool")
 parser.add_argument("--prompt")
 parser.add_argument("--resource")
 parser.add_argument("--args", default="{}")
+parser.add_argument("--tool-sequence", default=None)
 parser.add_argument("--list-tools", action="store_true")
 options = parser.parse_args()
 CONFIG = options.config
-SINGLE = bool(options.tool or options.prompt or options.resource)
+SINGLE = bool(options.tool or options.prompt or options.resource or options.tool_sequence)
 TIMEOUT = float(os.environ.get("MCP_VERIFY_TIMEOUT", "20"))
+RESULT_LIMIT = int(os.environ.get("MCP_VERIFY_RESULT_LIMIT", "8000"))
+STDERR_LIMIT = int(os.environ.get("MCP_VERIFY_STDERR_LIMIT", "40000"))
 VERSIONS = ["2026-07-28", "2025-06-18", "2024-11-05"]
+LAST_CALL_ERROR = ""
 try:
     SINGLE_ARGS = json.loads(options.args)
     if not isinstance(SINGLE_ARGS, dict):
         raise ValueError("--args must be a JSON object")
+except Exception as exc:
+    print(json.dumps({
+        "client": "python", "server": "unknown", "ok": False,
+        "failures": [{"stage": "arguments", "message": str(exc)}],
+        "toolErrors": [], "counts": {}, "notes": [], "resultText": "",
+    }))
+    sys.exit(0)
+
+try:
+    SEQUENCE = json.loads(options.tool_sequence) if options.tool_sequence else []
+    if not isinstance(SEQUENCE, list) or not all(
+        isinstance(item, dict) and isinstance(item.get("tool"), str)
+        and isinstance(item.get("args", {}), dict)
+        for item in SEQUENCE
+    ):
+        raise ValueError("--tool-sequence must be a JSON list of {tool, args} objects")
 except Exception as exc:
     print(json.dumps({
         "client": "python", "server": "unknown", "ok": False,
@@ -143,10 +163,13 @@ def request(method, params=None, timeout=TIMEOUT, notification=False):
 
 
 def call(method, params=None, timeout=TIMEOUT, fatal=True, stage=None, notification=False):
+    global LAST_CALL_ERROR
     label = stage or method
+    LAST_CALL_ERROR = ""
     try:
         answer = request(method, params, timeout=timeout, notification=notification)
     except Exception as exc:
+        LAST_CALL_ERROR = str(exc)
         if fatal:
             failures.append({"stage": label, "message": str(exc)})
         else:
@@ -154,6 +177,7 @@ def call(method, params=None, timeout=TIMEOUT, fatal=True, stage=None, notificat
         return None
     if "error" in answer:
         err = answer["error"]
+        LAST_CALL_ERROR = json.dumps(err, ensure_ascii=False)[:1000]
         if not fatal and isinstance(err, dict) and err.get("code") == -32601:
             note(f"optional {label} unsupported by server")
             return None
@@ -254,7 +278,7 @@ def result_text(result):
         pieces.append(json.dumps(result["structuredContent"], ensure_ascii=False, sort_keys=True))
     if not pieces:
         pieces.append(json.dumps(result, ensure_ascii=False, sort_keys=True))
-    return "\n".join(pieces)[:4000]
+    return "\n".join(pieces)[:RESULT_LIMIT]
 
 
 RESULT_TEXT = ""
@@ -282,19 +306,30 @@ if init_ok:
         counts["tools"] = len(tools)
         RESULT_TEXT = json.dumps(tools)
     elif SINGLE:
-        single_result = None
-        if options.tool:
-            single_result = call("tools/call", {"name": options.tool, "arguments": SINGLE_ARGS},
-                                 fatal=True, stage=f"tool:{options.tool}")
-            if isinstance(single_result, dict) and single_result.get("isError"):
-                failures.append({"stage": f"tool:{options.tool}", "message": "tool reported isError"})
-        elif options.prompt:
-            single_result = call("prompts/get", {"name": options.prompt, "arguments": SINGLE_ARGS},
-                                 fatal=True, stage=f"prompt:{options.prompt}")
-        elif options.resource:
-            single_result = call("resources/read", {"uri": options.resource},
-                                 fatal=True, stage=f"resource:{options.resource}")
-        RESULT_TEXT = result_text(single_result)
+        if SEQUENCE:
+            sequence_texts = []
+            for index, item in enumerate(SEQUENCE, 1):
+                tool_name = item["tool"]
+                result = call("tools/call", {"name": tool_name, "arguments": item.get("args", {})},
+                              fatal=True, stage=f"tool[{index}]:{tool_name}")
+                if isinstance(result, dict) and result.get("isError"):
+                    failures.append({"stage": f"tool[{index}]:{tool_name}", "message": "tool reported isError"})
+                sequence_texts.append(f"[{index}] {tool_name}: {result_text(result)}")
+            RESULT_TEXT = "\n".join(sequence_texts)
+        else:
+            single_result = None
+            if options.tool:
+                single_result = call("tools/call", {"name": options.tool, "arguments": SINGLE_ARGS},
+                                     fatal=True, stage=f"tool:{options.tool}")
+                if isinstance(single_result, dict) and single_result.get("isError"):
+                    failures.append({"stage": f"tool:{options.tool}", "message": "tool reported isError"})
+            elif options.prompt:
+                single_result = call("prompts/get", {"name": options.prompt, "arguments": SINGLE_ARGS},
+                                     fatal=True, stage=f"prompt:{options.prompt}")
+            elif options.resource:
+                single_result = call("resources/read", {"uri": options.resource},
+                                     fatal=True, stage=f"resource:{options.resource}")
+            RESULT_TEXT = result_text(single_result)
     else:
         tools = paginated("tools/list", "tools")
         counts["tools"] = len(tools)
@@ -303,11 +338,22 @@ if init_ok:
             if "camera" in name.lower():
                 note(f"skipping hardware-dependent tool {name}")
                 continue
-            result = call("tools/call", {"name": name, "arguments": tool_arguments(tool)}, fatal=False, stage=f"tool:{name}")
+            arguments = tool_arguments(tool)
+            result = call("tools/call", {"name": name, "arguments": arguments}, fatal=False, stage=f"tool:{name}")
             if result is None:
-                tool_errors.append({"tool": name, "message": "see client log"})
+                tool_errors.append({
+                    "tool": name,
+                    "message": LAST_CALL_ERROR or "protocol call returned no result",
+                    "args": arguments,
+                    "resultText": "",
+                })
             elif isinstance(result, dict) and result.get("isError"):
-                tool_errors.append({"tool": name, "message": "tool reported isError"})
+                tool_errors.append({
+                    "tool": name,
+                    "message": "tool reported isError",
+                    "args": arguments,
+                    "resultText": result_text(result),
+                })
 
         prompts = paginated("prompts/list", "prompts")
         counts["prompts"] = len(prompts)
@@ -354,8 +400,8 @@ except Exception:
 
 stderr_text = "".join(_stderr).strip()
 if stderr_text:
-    for line in stderr_text.splitlines()[:100]:
-        note(f"server stderr: {line[:300]}")
+    for line in stderr_text.splitlines()[:500]:
+        note(f"server stderr: {line[:500]}")
 
 print(json.dumps({
     "client": "python",
@@ -366,4 +412,6 @@ print(json.dumps({
     "counts": counts,
     "notes": notes,
     "resultText": RESULT_TEXT,
+    "stderrText": stderr_text[-STDERR_LIMIT:],
+    "diagnostic": True,
 }, separators=(",", ":")))
