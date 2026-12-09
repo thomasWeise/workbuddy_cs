@@ -376,8 +376,12 @@ if init_ok:
         counts["resources"] = len(resources)
         for resource in resources:
             uri = resource.get("uri", "") if isinstance(resource, dict) else ""
-            if uri:
-                call("resources/read", {"uri": uri}, fatal=False, stage=f"resource:{uri}")
+            if not uri:
+                continue
+            if uri.startswith("skill://"):
+                note(f"skipping network-backed skill resource {uri}")
+                continue
+            call("resources/read", {"uri": uri}, fatal=False, stage=f"resource:{uri}")
         call("resources/templates/list", {}, fatal=False, stage="resources/templates/list")
 else:
     failures.append({"stage": "initialize", "message": "no supported protocol version could be negotiated"})

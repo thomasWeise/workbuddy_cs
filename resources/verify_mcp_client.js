@@ -297,9 +297,12 @@ async function run() {
       const resources = await paginated('resources/list', 'resources');
       counts.resources = resources.length;
       for (const resource of resources) {
-        if (resource && resource.uri) {
-          await call('resources/read', { uri: resource.uri }, { fatal: false, stage: `resource:${resource.uri}` });
+        if (!resource || !resource.uri) continue;
+        if (String(resource.uri).startsWith('skill://')) {
+          note(`skipping network-backed skill resource ${resource.uri}`);
+          continue;
         }
+        await call('resources/read', { uri: resource.uri }, { fatal: false, stage: `resource:${resource.uri}` });
       }
       await call('resources/templates/list', {}, { fatal: false, stage: 'resources/templates/list' });
     }

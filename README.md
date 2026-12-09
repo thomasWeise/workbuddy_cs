@@ -154,12 +154,14 @@ Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and li
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
 Use [GNU tar](https://www.gnu.org/software/tar), `gzip`, and `xz` to unpack source archives and data sets.
 Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process PostScript and PDF files, and [qpdf](https://qpdf.sourceforge.io) for structural PDF operations such as splitting, merging, and checking PDFs.
+Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats, and [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts.
 
 
 ### 2.3. Python for Data, Numerical Work, and Machine Learning
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
 Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
+Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optimization, [PySAT](https://pysat.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
@@ -196,15 +198,17 @@ Use these servers when you want WorkBuddy to inspect a project, solve a constrai
 
 | Area | Server | Purpose |
 |---|---|---|
+| Literature | [find-research-papers-mcp](https://pypi.org/project/find-research-papers-mcp) | Search arXiv, PubMed, OpenAlex, CrossRef, and Semantic Scholar for papers and citations. |
 | Proofs | [lean-mcp](https://pypi.org/project/lean-mcp) | Work with Lean 4 and mathlib. |
 | LaTeX | [latex-server](https://github.com/RobertoDure/mcp-latex-server) | Inspect and compile TeX Live documents. |
-| C/C++ | [clangd-mcp](https://github.com/ibuildrun/clangd-mcp) | Navigate and analyze C/C++ code with clangd. |
-| Java/Maven | [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Maven projects and build files. |
-| Git | [mcp-server-git](https://pypi.org/project/mcp-server-git) | Read and manipulate git repositories. |
-| SMT | [z3smt-mcp](https://github.com/NewJerseyStyle/z3smt-mcp) | Solve SMT-LIB and Z3 constraint problems. |
 | Computer algebra | [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp), [sympy-mcp](https://github.com/sdiehl/sympy-mcp) | Symbolic computation and mathematical verification. |
+| C/C++ | [clangd-mcp](https://github.com/ibuildrun/clangd-mcp) | Navigate and analyze C/C++ code with clangd. |
 | Julia | [julia-mcp](https://github.com/aplavin/julia-mcp) | Persistent Julia sessions for code evaluation, restarts, and session inspection. |
+| SMT | [z3smt-mcp](https://github.com/NewJerseyStyle/z3smt-mcp) | Solve SMT-LIB and Z3 constraint problems. |
 | Images | [opencv-mcp-server](https://github.com/GongRzhe/opencv-mcp-server) | Image processing and computer-vision operations. |
+| Notebooks | [jupymcp](https://pypi.org/project/jupymcp) | Create, edit, and execute Jupyter notebooks in a workspace-fenced session. |
+| Git | [mcp-server-git](https://pypi.org/project/mcp-server-git) | Read and manipulate git repositories. |
+| Java/Maven | [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Maven projects and build files. |
 
 This should enable you to do lots of things out of the box.
 

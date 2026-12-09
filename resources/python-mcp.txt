@@ -6,3 +6,5 @@ mcp-server-git
 opencv-mcp-server
 sagemath-mcp[passagemath]
 z3smt-mcp
+find-research-papers-mcp
+jupymcp

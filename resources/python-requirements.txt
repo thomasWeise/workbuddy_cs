@@ -83,6 +83,14 @@ seaborn
 # scientific computing, machine learning, statistics
 scipy
 statsmodels
+# convex optimization with open-source solvers
+cvxpy
+# SAT solving and unified SMT interfaces
+python-sat
+pysmt
+# efficient graph algorithms and programmatic diagrams
+python-igraph
+graphviz
 scikit-learn
 scikit-image
 xgboost

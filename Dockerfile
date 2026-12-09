@@ -103,6 +103,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         ocrmypdf \
         opencv-data \
         openssh-client \
+        pandoc \
         patch \
         pkg-config \
         pngquant \
@@ -110,6 +111,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         qepcad \
         qpdf \
         rust-all \
+        shellcheck \
         tesseract-ocr \
         tesseract-ocr-chi-sim \
         tesseract-ocr-deu \

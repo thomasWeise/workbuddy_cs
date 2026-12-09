@@ -151,6 +151,11 @@ record_git_commit() {
 require_python_import "numpy"
 require_python_import "scipy"
 require_python_import "statsmodels"
+require_python_import "cvxpy"
+require_python_import "pysat"
+require_python_import "pysmt"
+require_python_import "igraph"
+require_python_import "graphviz"
 require_python_import "sympy"
 require_python_import "einsteinpy"
 require_python_import "flint"
@@ -213,6 +218,8 @@ record_cmd "tar" no tar --version
 record_cmd "xz" no xz --version
 record_cmd "gzip" no gzip --version
 record_cmd "gettext/envsubst" no envsubst --version
+record_cmd "Pandoc" no pandoc --version
+record_cmd "ShellCheck" no shellcheck --version
 record_cmd "pkg-config" no pkg-config --version
 record_cmd "ghostscript" no gs --version
 record_cmd "gnuplot" no gnuplot --version
@@ -236,6 +243,11 @@ record_pypi "Numba" "numba"
 record_pypi "mpmath" "mpmath"
 record_pypi "SciPy" "scipy"
 record_pypi "statsmodels" "statsmodels"
+record_pypi "CVXPY" "cvxpy"
+record_pypi "PySAT" "python-sat"
+record_pypi "PySMT" "pysmt"
+record_pypi "python-igraph" "python-igraph"
+record_pypi "Graphviz (Python)" "graphviz"
 record_pypi "scikit-learn" "scikit-learn"
 record_pypi "scikit-image" "scikit-image"
 record_pypi "XGBoost" "xgboost"
