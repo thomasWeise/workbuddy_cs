@@ -154,7 +154,7 @@ Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and li
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
 Use [GNU tar](https://www.gnu.org/software/tar), `gzip`, and `xz` to unpack source archives and data sets.
 Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process PostScript and PDF files, and [qpdf](https://qpdf.sourceforge.io) for structural PDF operations such as splitting, merging, and checking PDFs.
-Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats, and [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts.
+Use [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts.
 
 
 ### 2.3. Python for Data, Numerical Work, and Machine Learning
@@ -173,6 +173,7 @@ The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://
 ### 2.4. Documents, Graphics, and Text Recognition
 Use the full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, to write and compile LaTeX reports, papers, proof write-ups, and figures.
 Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies and [Ghostscript](https://www.ghostscript.com) plus [qpdf](https://qpdf.sourceforge.io) to inspect, transform, and repair PDF output.
+Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats.
 Use [LibreOffice](https://www.libreoffice.org) with Writer, Calc, and Impress filters to open and generate office-document formats.
 Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
 For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
