@@ -152,6 +152,10 @@ require_python_import "numpy"
 require_python_import "scipy"
 require_python_import "statsmodels"
 require_python_import "cvxpy"
+require_python_import "duckdb"
+require_python_import "hydra"
+require_python_import "omegaconf"
+require_python_import "optuna"
 require_python_import "pysat"
 require_python_import "pysmt"
 require_python_import "igraph"
@@ -179,7 +183,8 @@ if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; 
   exit 1
 fi
 
-for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make; do
+for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
+           fd hyperfine shfmt parallel just perf valgrind strace; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
     exit 1
@@ -213,6 +218,14 @@ record_cmd "git" no git --version
 record_cmd "Node.js" no node --version
 record_cmd "npm" no npm --version
 record_cmd "ripgrep" no rg --version
+record_cmd "fd" no fd --version
+record_cmd "hyperfine" no hyperfine --version
+record_cmd "shfmt" no shfmt --version
+record_cmd "GNU parallel" no parallel --version
+record_cmd "just" no just --version
+record_cmd "perf" no perf --version
+record_cmd "Valgrind" no valgrind --version
+record_cmd "strace" no strace --version
 record_cmd "bubblewrap" no bwrap --version
 record_cmd "tar" no tar --version
 record_cmd "xz" no xz --version
@@ -257,6 +270,10 @@ record_pypi "pandas" "pandas"
 record_pypi "openpyxl" "openpyxl"
 record_pypi "odfpy" "odfpy"
 record_pypi "polars" "polars"
+record_pypi "DuckDB" "duckdb"
+record_pypi "Hydra" "hydra-core"
+record_pypi "OmegaConf" "omegaconf"
+record_pypi "Optuna" "optuna"
 record_pypi "matplotlib" "matplotlib"
 record_pypi "seaborn" "seaborn"
 

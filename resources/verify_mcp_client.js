@@ -66,6 +66,18 @@ function note(message) {
   if (notes.length < 50) notes.push(text);
 }
 
+try {
+  const verifierCwd = process.cwd();
+  let cwdWritable = false;
+  try {
+    fs.accessSync(verifierCwd, fs.constants.W_OK);
+    cwdWritable = true;
+  } catch (_) {}
+  note(`verifier cwd: ${verifierCwd} (writable=${cwdWritable})`);
+} catch (exc) {
+  note(`verifier cwd unavailable: ${exc}`);
+}
+
 let proc;
 try {
   proc = spawn(cfg.command, cfg.args || [], { env, stdio: ['pipe', 'pipe', 'pipe'] });

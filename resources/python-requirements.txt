@@ -110,6 +110,13 @@ openpyxl
 odfpy
 polars
 
+# SQL analytics over local data files
+duckdb
+# experiment configuration and hyperparameter optimization
+hydra-core
+omegaconf
+optuna
+
 # our own packages
 pycommons[dev]
 moptipy[performance]

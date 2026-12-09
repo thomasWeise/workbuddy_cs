@@ -50,6 +50,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         curl \
         default-jdk-headless \
         default-jre-headless \
+        fd-find \
         fig2dev \
         fonts-tuffy \
         gcc \
@@ -60,9 +61,11 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         glpk-utils \
         gnuplot \
         highs \
+        hyperfine \
         imagemagick \
         inkscape \
         jbig2 \
+        just \
         latex-cjk-all \
         latex-cjk-chinese-arphic-bkai00mp \
         latex-cjk-chinese-arphic-bsmi00lp \
@@ -98,12 +101,15 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         libxerces-c-dev \
         libz3-dev \
         linux-headers-generic \
+        linux-tools-common \
+        linux-tools-generic \
         maven \
         musl-dev \
         ocrmypdf \
         opencv-data \
         openssh-client \
         pandoc \
+        parallel \
         patch \
         pkg-config \
         pngquant \
@@ -111,7 +117,9 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         qepcad \
         qpdf \
         rust-all \
+        shfmt \
         shellcheck \
+        strace \
         tesseract-ocr \
         tesseract-ocr-chi-sim \
         tesseract-ocr-deu \
@@ -123,8 +131,12 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         tk \
         uncrustify \
         unpaper \
+        valgrind \
         wget \
         z3 &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating fd compatibility symlink." &&\
+    fd_bin="$(command -v fdfind || command -v fd || true)" &&\
+    if [ -n "$fd_bin" ] && [ "$fd_bin" != /usr/local/bin/fd ]; then ln -sf "$fd_bin" /usr/local/bin/fd; fi &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning apt caches." &&\
     apt-get -y clean &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deleting useless cached files." &&\
@@ -240,6 +252,7 @@ RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): MCP configuration written to ${HOME}/.workbuddy/mcp.json and ${HOME}/workbuddy_cs_mcp.json."
 
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "${HOME}/mcp_fastmcp_compat_launcher.py"
+COPY --chown=user --chmod=0755 resources/run_jupymcp.sh "${HOME}/run_jupymcp.sh"
 
 # switching user to root and fixing GIMP's python dependencies.
 USER root

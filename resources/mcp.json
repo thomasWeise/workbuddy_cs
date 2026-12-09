@@ -120,7 +120,7 @@
       "disabled": false
     },
     "jupyter": {
-      "command": "${VIRTUAL_ENV}/bin/jupymcp",
+      "command": "${HOME}/run_jupymcp.sh",
       "args": [
         "--workspace-root",
         "${HOME}/workbuddy-data"

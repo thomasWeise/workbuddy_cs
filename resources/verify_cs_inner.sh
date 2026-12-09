@@ -32,11 +32,17 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VIRTUAL_ENV: $VIRTUAL_ENV"
 rc_record=0
 /bin/bash /tmp/record_versions.sh --verify-only || rc_record=$?
 
+research_tools="${MCP_VERIFY_RESOURCES:-/tmp/verify_resources_local}/verify_research_tools.sh"
+[ -f "$research_tools" ] \
+  || fail "verify_research_tools.sh was not found at $research_tools"
+rc_tools=0
+/bin/bash "$research_tools" || rc_tools=$?
+
 rc_mcp=0
 /bin/bash /tmp/verify_mcp_servers.sh || rc_mcp=$?
 
-if [ "$rc_record" -ne 0 ] || [ "$rc_mcp" -ne 0 ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: record_versions=$rc_record, mcp_servers=$rc_mcp" >&2
+if [ "$rc_record" -ne 0 ] || [ "$rc_tools" -ne 0 ] || [ "$rc_mcp" -ne 0 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: record_versions=$rc_record, research_tools=$rc_tools, mcp_servers=$rc_mcp" >&2
   exit 1
 fi
 exit 0

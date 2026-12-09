@@ -148,16 +148,21 @@ Use [curl](https://curl.se) for flexible HTTP/HTTPS requests and API calls, and 
 
 
 #### 2.2.8. System and Build Utilities
-The image also contains underlying tools that are useful when building software from source.
+The image also contains underlying tools that are useful when building software from source and when navigating large code and data collections.
+Use [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) for fast recursive text search and [fd](https://github.com/sharkdp/fd) (`fd`) for fast file discovery.
+Use [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts and [shfmt](https://github.com/mvdan/sh) to format them consistently.
+
+Use [hyperfine](https://github.com/sharkdp/hyperfine) to benchmark commands reliably, [GNU parallel](https://www.gnu.org/software/parallel) to run parameter sweeps from the shell, and [just](https://github.com/casey/just) to define reproducible project-specific command recipes.
+Use [perf](https://perf.wiki.kernel.org), [Valgrind](https://valgrind.org), and [strace](https://strace.io) for performance profiling, memory-error detection, and syscall tracing; full `perf` event collection may require matching host kernel tools and sufficient permissions.
+
 Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gnu.org/software/automake), and [Libtool](https://www.gnu.org/software/libtool) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
 Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
 Use [GNU tar](https://www.gnu.org/software/tar), `gzip`, and `xz` to unpack source archives and data sets.
 Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process PostScript and PDF files, and [qpdf](https://qpdf.sourceforge.io) for structural PDF operations such as splitting, merging, and checking PDFs.
-Use [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts.
 
 
-### 2.3. Python for Data, Numerical Work, and Machine Learning
+### 2.3. Python for Data, Experimentation, and Machine Learning
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
 Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
@@ -165,6 +170,9 @@ Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optim
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
+Use [DuckDB](https://duckdb.org) for SQL-style analytics directly over local CSV, Parquet, and JSON files without setting up a database server.
+For reproducible experiment configuration, use [Hydra](https://hydra.cc) with [OmegaConf](https://omegaconf.readthedocs.io) to compose structured configurations from YAML files and command-line overrides.
+For hyperparameter and black-box optimization, use [Optuna](https://optuna.org) to run parameter studies and inspect promising configurations.
 Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml) when XML from untrusted sources must be parsed safely.
 
 The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization experiments and reproducible research tooling.
@@ -223,7 +231,9 @@ It is generated at the end of the Docker build by [`resources/record_versions.sh
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
 These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
-The post-build pass also runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.
+
+The post-build pass also runs [`resources/verify_research_tools.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_research_tools.sh), which executes explicit smoke tests for the additional command-line and Python research utilities.
+It then runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.
 Servers with a matching module in [`resources/mcp_tests/`](https://thomasweise.github.io/workbuddy_cs/resources/mcp_tests/latex.sh) additionally receive focused tests, e.g. a small LaTeX project, a Lean theorem, a C++ file, or a temporary Git repository.
 This is especially useful because most Python packages are intentionally not version-pinned: a successful build should still come with a precise record of what was installed.
 

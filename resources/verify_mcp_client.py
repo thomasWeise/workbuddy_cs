@@ -77,6 +77,14 @@ def note(message):
         notes.append(text)
 
 
+try:
+    verifier_cwd = os.getcwd()
+    cwd_writable = os.access(verifier_cwd, os.W_OK)
+    note(f"verifier cwd: {verifier_cwd} (writable={cwd_writable})")
+except Exception as exc:
+    note(f"verifier cwd unavailable: {exc}")
+
+
 def read_line(deadline):
     while b"\n" not in _buffer:
         remaining = deadline - time.time()
