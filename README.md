@@ -3,7 +3,6 @@
 # A WorkBuddy Docker image for Computer Science work.
 
 ## Table of Contents
-
 - [1. Introduction](#1-introduction)
 - [2. Tools Provided by this Image](#2-tools-provided-by-this-image)
 - [3. Run the Image](#3-run-the-image)
@@ -13,12 +12,13 @@
 
 
 ## 1. Introduction
-This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent with many packages for computer science work installed.
-It is intended as a pipeline for using AI for computer science research.
-For example, we can use [Lean](https://lean-lang.org) for mathematical proofs,
-[TeX Live](https://tug.org/texlive) for writing papers in LaTeX, and
-[Python&nbsp;3](https://thomasweise.github.io/programmingWithPython) with many scientific packages pre-installed for experiments.
-More is explained in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
+This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent configured as a reproducible computer-science research workstation.
+It bundles the agent, a desktop session with Firefox, and a large toolchain so that WorkBuddy can carry out complete research tasks:
+[check a theorem](#21-formal-methods-proofs-and-verification) with Lean, [search constraint solutions](#213-smt-solving) with SMT solvers, [analyze a randomized protocol](#212-probabilistic-and-quantitative-model-checking-prism-storm) with PRISM/Storm, run experiments in [Python](#221-python) or [Julia](#225-julia), [digitize a figure](#25-figure-mining-and-natural-language-analysis) from a paper, and [compile the final report](#24-documents-graphics-and-text-recognition) with LaTeX.
+
+The image is intended as an end-to-end pipeline for AI-assisted computer science research rather than as a mere collection of packages.
+The tools are pre-installed, connected to the virtual environment, and, where useful, exposed as MCP servers so that the agent can invoke them directly in a conversation.
+This makes it practical to ask WorkBuddy to implement an algorithm, verify a property, run an experiment, inspect the output, and write up the result without switching environments or manually installing dependencies.
 
 **This project is not affiliated with or supported by Tencent or WorkBuddy.
 This is an unofficial Docker image.
@@ -28,6 +28,7 @@ The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
 It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
+The rationale behind our constructed Docker images is also described in this [blog post](https://thomasweise.github.io/posts/2026-11-30-workbuddy-docker-containers).
 
 WorkBuddy normally runs in a Chrome Sandbox. 
 However, here we put it *additionally* into a Docker container.
@@ -45,9 +46,29 @@ The image also inherits the WorkBuddy desktop environment and the Firefox browse
 A generated inventory of the actual installed versions is written to `/home/user/workbuddy_cs_versions.md` during the image build; see [Section&nbsp;2.7](#27-version-report-and-functionality-check).
 
 
+### 2.0. A Typical Research Workflow
+A researcher developing a new algorithm usually moves through several stages:
+implement the idea, establish what can be proved, validate the proof and the implementation experimentally, tune parameters, analyze the measurements statistically, compare with published results, and write everything up.
+The tools in this image are chosen to support that whole chain inside one  session.
+
+For example, WorkBuddy can implement the algorithm in [Python](#221-python) and [C++](#222-c-and-c),
+prove a basic invariant in Lean and search for counterexamples to bounded claims with [Z3](#21-formal-methods-proofs-and-verification),
+build a [PRISM/Storm](#212-probabilistic-and-quantitative-model-checking-prism-storm) model of the randomized variant to  compute failure probabilities and expected runtimes,
+run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-and-machine-learning) and [GNU parallel](#228-system-and-build-utilities),
+test a research hypothesis with [statsmodels and scikit-learn](#23-python-for-data-experimentation-and-machine-learning),
+digitize plots from related papers with [OpenCV/OCRmyPDF](#25-figure-mining-and-natural-language-analysis),
+and compile the proof, tables, figures, and discussion into a [LaTeX PDF](#24-documents-graphics-and-text-recognition). 
+The [MCP servers](#26-pre-configured-mcp-servers) let the agent invoke many of these tools while it is reasoning, rather than only producing shell commands for the user to run.
+
+
 ### 2.1. Formal Methods, Proofs, and Verification
-One of the main use cases of our image is to design algorithms, to verify algorithm properties, to develop proofs and theorems and to then actually prove and validate them rigorously.
-Therefore, we offer several tools for this purpose.
+**Typical scenarios.**
+Use this group when correctness matters:
+construct a proof, find a counterexample, verify a finite-state or probabilistic model, derive exact bounds, or choose optimal parameters under constraints.
+A researcher developing a new algorithm can ask WorkBuddy to prove an invariant in Lean and, if the full proof is too hard, ask Z3/cvc5 for a bounded counterexample and report the smallest input size that fails.
+
+**Tools in this group.**
+The subsections below describe the proof assistants, model checkers, solvers, computer-algebra systems, and optimization tools that support these tasks.
 
 
 #### 2.1.1. Lean and Mathlib
@@ -56,17 +77,30 @@ The image contains a cached and built copy of [mathlib4](https://github.com/lean
 This is the right tool when a mathematical claim must be verified down to the kernel rather than merely checked numerically.
 
 
-#### 2.1.2. Probabilistic Model Checking
+#### 2.1.2. Probabilistic and Quantitative Model Checking (PRISM, Storm)
+**Typical scenarios.**
+Use probabilistic model checking when a system contains randomness or scheduling choices and you need quantitative answers:
+the probability of failure, expected time or cost, long-run reward, or whether all schedules satisfy a safety property.
+
 [PRISM](https://prismmodelchecker.org) and [Storm](https://www.stormchecker.org) analyze discrete-time Markov chains, Markov decision processes, continuous-time Markov chains, and related quantitative models.
-They are useful for studying randomized algorithms, protocols, reliability, expected absorption times, and reward/cost properties.
 [PRISM](https://prismmodelchecker.org) is the right choice for writing a model in the PRISM language and checking temporal-logic properties such as reachability, expected cost, or long-run reward.
-[Storm](https://www.stormchecker.org) is a fast alternative for the same families of discrete-time Markov chains, Markov decision processes, and continuous-time Markov chains, with support for several advanced engines and model formats.
-Use them to study randomized algorithms, communication protocols, reliability, expected absorption times, and reward/cost properties.
-The [stormpy](https://stormchecker.github.io/stormpy) Python binding is installed as well: use it to build models programmatically, run model checking from Python experiments, and inspect results together with NumPy, pandas, and plotting tools.
+[Storm](https://www.stormchecker.org) is a fast alternative for the same model families, with support for several advanced engines and formats.
+The [stormpy](https://stormchecker.github.io/stormpy) Python binding lets you build models programmatically, run model checking from Python experiments, and inspect results together with NumPy, pandas, and plotting tools.
+
+**Ask WorkBuddy:**
+"Model the randomized variant of my algorithm as a DTMC in PRISM with failure probability `p`; query the probability of failure within 10 steps and the expected number of steps, then cross-check the numbers with Storm and `stormpy`."
+
 See the [PRISM manual](https://prismmodelchecker.org/manual) and the [Storm documentation](https://stormchecker.org/documentation) for detailed introductions.
 
 
 #### 2.1.3. SMT Solving
+**Typical scenarios.**
+Use SMT solving when the question is "does there exist an assignment satisfying these constraints?"
+Typical cases are bounded verification, counterexample search, parameter synthesis, and checking small encoded instances of a theorem.
+
+**Ask WorkBuddy:**
+"If the Lean proof of my invariant is too hard, encode the bounded version for `n <= 10` in SMT-LIB and ask Z3/cvc5 for a counterexample."
+
 SMT solvers are automated reasoning engines that decide whether a logical formula is satisfiable, where the formula's symbols carry real meaning from a background theory (integers, reals, arrays, bit-vectors, strings, etc.).
 SMT stands for *Satisfiability Modulo Theories*.
 *Satisfiability* searches for assignments of values that make a whole Boolean formula true.
@@ -78,6 +112,9 @@ The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input lang
 
 
 #### 2.1.4. Computer Algebra, Quantifier Elimination, and Rigorous Bounds
+**Typical scenarios.**
+Use computer algebra when expressions must be manipulated exactly, inequalities must hold over whole intervals, or polynomial constraints must be eliminated symbolically.
+
 Use [SymPy](https://www.sympy.org) for symbolic expressions, simplification, differentiation, integration, equation solving, and polynomial manipulation directly in Python.
 Use [python-flint](https://github.com/flintlib/python-flint) when the same kinds of computations need fast exact arithmetic or ball arithmetic from [FLINT/Arb](https://arblib.org).
 The system libraries [Arb](https://arblib.org) and [MPFI](https://gitlab.inria.fr/mpfi/mpfi) are useful for rigorous interval and ball arithmetic, for example when an inequality must hold for every value in an interval rather than only at floating-point samples.
@@ -87,13 +124,22 @@ Together, these tools support exact algebra, real-root analysis, polynomial ineq
 
 
 #### 2.1.5. Optimization and Mathematical Programming
+**Typical scenarios.**
+Use optimization when there is a concrete objective -- cost, error, runtime, or reward -- and a set of constraints that a good or provably optimal solution must satisfy.
+
 Use [GLPK](https://www.gnu.org/software/glpk) and its `glpsol` command for linear and mixed-integer programming, especially for small and medium optimization models that should be solved from a file or a script.
 Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer programming, and quadratic programming; the native `highs` command and the Python package [highspy](https://pypi.org/project/highspy) are both available.
 These solvers are also useful from SageMath and Python workflows when a proof or experiment needs an exact or high-quality numerical optimum.
 
 
 ### 2.2. Programming Languages and Software Engineering
-Our image offers several of the most important programming languages for algorithm design, data science, and software engineering.
+**Typical scenarios.**
+Use these language toolchains when the research artifact itself is software:
+an implementation, a compiler, a simulator, a build system, or a reproducible experiment runner.
+For example, a researcher can ask WorkBuddy to implement the same algorithm in Python and C++ under a directory`./impl` inside its working directory, run both on the instances in `./data`, verify that the outputs agree, and benchmark them with `hyperfine`.
+
+**Tools in this group.**
+The subsections below cover Python, C/C++, Rust, Java, Julia, JavaScript/Node.js, version control, and system/build utilities.
 
 
 #### 2.2.1. Python
@@ -163,6 +209,10 @@ Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process 
 
 
 ### 2.3. Python for Data, Experimentation, and Machine Learning
+**Typical scenarios.**
+Use this stack for data analysis, statistics, optimization, machine learning, and reproducible experiment configuration.
+A researcher can ask WorkBuddy to use Hydra to sweep parameters, Optuna to tune them, DuckDB/pandas to collect results, statsmodels to test a hypothesis, and seaborn to plot confidence intervals.
+
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
 Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
@@ -179,6 +229,10 @@ The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://
 
 
 ### 2.4. Documents, Graphics, and Text Recognition
+**Typical scenarios.**
+Use the document and graphics stack when results must become a paper, report, slide deck, spreadsheet, diagram, or searchable PDF.
+For example, ask WorkBuddy to write a LaTeX paper containing the theorem, proof, experiment tables, and figures, compile it with the LaTeX MCP server using Biber, fix any errors, and return the PDF.
+
 Use the full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, to write and compile LaTeX reports, papers, proof write-ups, and figures.
 Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies and [Ghostscript](https://www.ghostscript.com) plus [qpdf](https://qpdf.sourceforge.io) to inspect, transform, and repair PDF output.
 Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats.
@@ -189,6 +243,11 @@ Use [minify_html](https://pypi.org/project/minify_html) when generated HTML docu
 
 
 ### 2.5. Figure Mining and Natural-Language Analysis
+**Typical scenarios.**
+Use figure mining and NLP when the input is not yet structured data:
+a plot in a paper, a screenshot, a scanned page, or technical prose.
+Ask WorkBuddy to find related papers with `find-research-papers-mcp`, OCR the scanned figures, use OpenCV to digitize the curves, and save the extracted data as CSV.
+
 Use [OpenCV](https://opencv.org) with contrib modules, installed both as C++ headers and as a Python package, to read figures, detect axes and curves, segment plotted lines, digitize plotted data, and process screenshots.
 Use [gnuplot](http://www.gnuplot.info) for quick script-driven 2D and 3D plots, especially when a plot should be generated from a shell or C/C++ workflow.
 The Python NLP stack contains several complementary tools:
@@ -219,13 +278,17 @@ Use these servers when you want WorkBuddy to inspect a project, solve a constrai
 | Git | [mcp-server-git](https://pypi.org/project/mcp-server-git) | Read and manipulate git repositories. |
 | Java/Maven | [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Maven projects and build files. |
 
-This should enable you to do lots of things out of the box.
+Together, these servers let WorkBuddy prove a lemma in Lean, ask Z3 for a counterexample, run a Jupyter notebook, inspect a Git repository, and compile the write-up in LaTeX within one session.
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.
 If they disappear, just click "Experts &middot; Skills &middot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
 
 
 ### 2.7. Version Report and Functionality Check
+This section is of no direct use to the, well, user.
+Its artifacts are generated during the image build and post-build validation check.
+They tell you what is installed and that the image works in a consistent fashion.
+
 Use `/home/user/workbuddy_cs_versions.md` to see exactly which tool and package versions are present in a built image.
 It is generated at the end of the Docker build by [`resources/record_versions.sh`](https://thomasweise.github.io/workbuddy_cs/resources/record_versions.sh).
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
@@ -488,6 +551,31 @@ All the files are of surprisingly high quality.
 
 During creating these files, no additional tools needed to be installed.
 WorkBuddy found all the necessities on its system.
+
+
+### 4.4. Artificial Algorithm-Research Example
+Assume that a researcher has designed a new randomized algorithm and wants to study it from several angles. A typical sequence of requests could be:
+
+1. "Use `/home/user/workbuddy-data/myalgo` as working directory.
+   Create it if it does not exist.
+   Set all access rights in it to `777` and treat all further paths as relative to this directory."
+2. "Create `./alg` and implement algorithm `X` in both Python and C++.
+   Run both implementations on the instances in `./instances`, check that their outputs agree, and store a comparison table in `results.csv`."
+3. "Write a Lean specification of the deterministic core and prove the invariant `P`.
+   If the proof gets stuck, use Z3 to check the bounded version for `n <= 10` and report a counterexample if one exists."
+4. "Model the randomized variant as a DTMC in PRISM with failure probability `p`.
+   Query the probability of failure within 10 steps and the expected number of steps.
+   Cross-check the numbers with Storm and `stormpy`."
+5. "Use Hydra to sweep `p` and the restart interval, Optuna to tune the parameters, and GNU parallel to run the experiments.
+   Analyze the results with statsmodels:
+   test the hypothesis that the tuned version reduces the expected runtime by at least 10%, and plot confidence intervals."
+6. "Use the literature MCP server to find three recent papers on the same problem.
+   Download the open-access PDFs, OCR them if necessary, use OpenCV to digitize the main comparison figure, and add the extracted data to my analysis."
+7. "Write a LaTeX paper in `./paper` containing the proof, the PRISM/Storm results, the experiment tables, the plots, and the related-work comparison.
+   Compile it with Biber, fix compilation errors, and return the final PDF."
+
+This illustrates the main advantage of the image:
+the agent can move between  implementation, formal verification, simulation, statistical analysis,  literature mining, and publication without requiring the researcher to reconfigure the environment between steps.
 
 
 ## 5. License

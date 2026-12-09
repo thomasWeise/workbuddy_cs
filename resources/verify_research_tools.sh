@@ -75,6 +75,7 @@ assert study.best_value <= 1.0, study.best_value
 PY
 ok "Optuna study"
 
+command -v perf >/dev/null 2>&1 || fail "perf command is missing"
 if perf --version >/dev/null 2>&1; then
   ok "perf version"
 else
