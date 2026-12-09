@@ -199,7 +199,7 @@ Use [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) for fast recursive t
 Use [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts and [shfmt](https://github.com/mvdan/sh) to format them consistently.
 
 Use [hyperfine](https://github.com/sharkdp/hyperfine) to benchmark commands reliably, [GNU parallel](https://www.gnu.org/software/parallel) to run parameter sweeps from the shell, and [just](https://github.com/casey/just) to define reproducible project-specific command recipes.
-Use [perf](https://perf.wiki.kernel.org), [Valgrind](https://valgrind.org), and [strace](https://strace.io) for performance profiling, memory-error detection, and syscall tracing; full `perf` event collection may require matching host kernel tools and sufficient permissions.
+Use [Valgrind](https://valgrind.org), and [strace](https://strace.io) for performance profiling, memory-error detection, and syscall tracing.
 
 Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gnu.org/software/automake), and [Libtool](https://www.gnu.org/software/libtool) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
 Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.

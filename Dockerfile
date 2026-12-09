@@ -101,7 +101,6 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         libxerces-c-dev \
         libz3-dev \
         linux-headers-generic \
-        linux-perf \
         linux-tools-common \
         linux-tools-generic \
         maven \

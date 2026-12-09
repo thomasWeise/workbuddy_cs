@@ -184,7 +184,7 @@ if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; 
 fi
 
 for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
-           fd hyperfine shfmt parallel just perf valgrind strace; do
+           fd hyperfine shfmt parallel just valgrind strace; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
     exit 1
@@ -223,7 +223,6 @@ record_cmd "hyperfine" no hyperfine --version
 record_cmd "shfmt" no shfmt --version
 record_cmd "GNU parallel" no parallel --version
 record_cmd "just" no just --version
-record_cmd "perf" no perf --version
 record_cmd "Valgrind" no valgrind --version
 record_cmd "strace" no strace --version
 record_cmd "bubblewrap" no bwrap --version

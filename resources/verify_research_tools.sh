@@ -89,13 +89,6 @@ assert study.best_value <= 1.0, study.best_value
 PY
 ok "Optuna study"
 
-command -v perf >/dev/null 2>&1 || fail "perf command is missing"
-if perf --version >/dev/null 2>&1; then
-  ok "perf version"
-else
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: perf command is present; version query is unavailable in this container."
-fi
-
 valgrind --error-exitcode=99 /bin/true >/dev/null 2>&1 || fail "valgrind"
 ok "valgrind"
 
