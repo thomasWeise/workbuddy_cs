@@ -95,9 +95,14 @@ Hello from the MCP verifier.
 EOF
 SHIMS="$WORK/shims"
 mkdir -p "$SHIMS"
+MCP_VERIFY_XDG_OPEN_LOG="$WORK/xdg-open.calls"
+export MCP_VERIFY_XDG_OPEN_LOG
+: > "$MCP_VERIFY_XDG_OPEN_LOG"
 cat > "$SHIMS/xdg-open" <<'EOF'
 #!/bin/sh
-# No-op viewer for headless verification.
+# Canary, not a no-op: record every attempted GUI viewer launch. The OpenCV
+# MCP patch must keep this log empty for the whole verification run.
+printf '%s\n' "$*" >> "${MCP_VERIFY_XDG_OPEN_LOG:-/dev/null}"
 exit 0
 EOF
 chmod 0755 "$SHIMS/xdg-open"
@@ -304,6 +309,9 @@ shim = os.environ.get("MCP_VERIFY_SHIM_DIR", "")
 if shim:
     existing = env.get("PATH") or os.environ.get("PATH", "")
     env["PATH"] = shim + os.pathsep + existing
+viewer_log = os.environ.get("MCP_VERIFY_XDG_OPEN_LOG", "")
+if viewer_log:
+    env["MCP_VERIFY_XDG_OPEN_LOG"] = viewer_log
 if os.environ.get("MCP_VERIFY_CLEAR_DISPLAY", "1") == "1":
     env.pop("DISPLAY", None)
 print(json.dumps({"serverName": sys.argv[2], "command": entry.get("command", ""),
@@ -376,6 +384,10 @@ PY
     skip "no specific test module for '$name'"
   fi
 done < "$WORK/servers.tsv"
+
+if [ -s "$MCP_VERIFY_XDG_OPEN_LOG" ]; then
+  fail "xdg-open was invoked during MCP verification; viewer side effects are not disabled: $(tr '\n' ' ' < "$MCP_VERIFY_XDG_OPEN_LOG" | cut -c1-500)"
+fi
 
 log "Servers tested: $servers_tested; successful generic client runs: $clients_ok"
 log "===== MCP verification complete: $failures failure(s) ====="

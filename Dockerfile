@@ -11,7 +11,7 @@ ARG LEAN_VERSION="v4.37.0-rc2"
 ARG ELAN_VERSION="v4.5.0"
 ARG JULIA_VERSION="1.13.4"
 ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
-ARG CVC5_VERSION="cvc5-1.4.2"
+ARG CVC5_VERSION="cvc5-1.5.0"
 
 # HOME is intentionally declared after the root-only build step below, so that
 # step keeps the default /root. CARGO_HOME is needed by that step and is
@@ -119,7 +119,6 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         rust-all \
         shfmt \
         shellcheck \
-        strace \
         tesseract-ocr \
         tesseract-ocr-chi-sim \
         tesseract-ocr-deu \
@@ -194,8 +193,10 @@ COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml
 USER user
 
 RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
+    --mount=type=bind,source=resources/fix_hydra.sh,target=/tmp/fix_hydra.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
     --mount=type=bind,source=resources/fix_opencv_mcp.sh,target=/tmp/fix_opencv_mcp.sh \
+    --mount=type=bind,source=resources/fix_jupyter_mcp.sh,target=/tmp/fix_jupyter_mcp.sh \
     --mount=type=bind,source=resources/fix_sagemath_mcp.sh,target=/tmp/fix_sagemath_mcp.sh \
     --mount=type=bind,source=resources/fix_z3smt_mcp.sh,target=/tmp/fix_z3smt_mcp.sh \
     --mount=type=bind,source=resources/install_julia.sh,target=/tmp/install_julia.sh \

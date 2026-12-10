@@ -199,13 +199,12 @@ Use [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) for fast recursive t
 Use [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts and [shfmt](https://github.com/mvdan/sh) to format them consistently.
 
 Use [hyperfine](https://github.com/sharkdp/hyperfine) to benchmark commands reliably, [GNU parallel](https://www.gnu.org/software/parallel) to run parameter sweeps from the shell, and [just](https://github.com/casey/just) to define reproducible project-specific command recipes.
-Use [Valgrind](https://valgrind.org) and [strace](https://strace.io) for memory-error detection and syscall tracing.
+Use [Valgrind](https://valgrind.org) for memory-error detection.
 
 Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gnu.org/software/automake), and [Libtool](https://www.gnu.org/software/libtool) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
 Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
 Use [GNU tar](https://www.gnu.org/software/tar), `gzip`, and `xz` to unpack source archives and data sets.
-Use [Ghostscript](https://www.ghostscript.com) to inspect, convert, and process PostScript and PDF files, and [qpdf](https://qpdf.sourceforge.io) for structural PDF operations such as splitting, merging, and checking PDFs.
 
 
 ### 2.3. Python for Data, Experimentation, and Machine Learning
@@ -220,10 +219,10 @@ Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optim
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
-Use [DuckDB](https://duckdb.org) for SQL-style analytics directly over local CSV, Parquet, and JSON files without setting up a database server.
+[DuckDB](https://duckdb.org) provides SQL-style analytics directly over local CSV, Parquet, and JSON files without setting up a database server; no separate DuckDB CLI is installed.
 For reproducible experiment configuration, use [Hydra](https://hydra.cc) with [OmegaConf](https://omegaconf.readthedocs.io) to compose structured configurations from YAML files and command-line overrides.
 For hyperparameter and black-box optimization, use [Optuna](https://optuna.org) to run parameter studies and inspect promising configurations.
-Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifiio.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml) when XML from untrusted sources must be parsed safely.
+Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifi.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml) when XML from untrusted sources must be parsed safely.
 
 The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization experiments and reproducible research tooling.
 
@@ -239,7 +238,7 @@ Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and o
 Use [LibreOffice](https://www.libreoffice.org) with Writer, Calc, and Impress filters to open and generate office-document formats.
 Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
 For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
-Use [minify_html](https://pypi.org/project/minify_html) when generated HTML documentation should be compacted for distribution.
+Use the [minify_html](https://pypi.org/project/minify_html) Python package when generated HTML documentation should be compacted for distribution.
 
 
 ### 2.5. Figure Mining and Natural-Language Analysis

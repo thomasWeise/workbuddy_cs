@@ -41,6 +41,9 @@ export PIP_NO_CACHE_DIR=1
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing pip Packages."
 "${VIRTUAL_ENV}/bin/python3" -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements.txt
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the Hydra CLI fix."
+/bin/bash /tmp/fix_hydra.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 /bin/bash /tmp/install_python_mcps.sh
 

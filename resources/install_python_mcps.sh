@@ -32,6 +32,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the lean-mcp-fix."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the opencv-mcp-server fix."
 /bin/bash /tmp/fix_opencv_mcp.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the jupymcp fix."
+/bin/bash /tmp/fix_jupyter_mcp.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the sagemath-mcp-server fix."
 /bin/bash /tmp/fix_sagemath_mcp.sh
 

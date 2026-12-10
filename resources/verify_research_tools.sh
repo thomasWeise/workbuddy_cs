@@ -92,9 +92,5 @@ ok "Optuna study"
 valgrind --error-exitcode=99 /bin/true >/dev/null 2>&1 || fail "valgrind"
 ok "valgrind"
 
-strace -o "$WORK/strace.log" /bin/true >/dev/null 2>&1 || fail "strace"
-[ -s "$WORK/strace.log" ] || fail "strace empty log"
-ok "strace"
-
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all additional research tools smoke tests passed"
 exit 0

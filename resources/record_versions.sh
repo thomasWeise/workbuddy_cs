@@ -183,8 +183,40 @@ if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; 
   exit 1
 fi
 
+# Hydra's decorated CLI must work, not just its Python API. This catches the
+# Python 3.14 argparse incompatibility fixed by resources/fix_hydra.sh.
+HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create Hydra CLI check directory." >&2; exit 1; }
+cat > "$HYDRA_CLI_WORK/cli.py" <<'PY'
+import hydra
+from omegaconf import DictConfig
+
+
+@hydra.main(version_base=None, config_path=None, config_name=None)
+def main(cfg: DictConfig) -> None:
+    print("hydra-cli-ok", cfg.get("x", -1))
+
+
+if __name__ == "__main__":
+    main()
+PY
+if ! "$PYTHON" "$HYDRA_CLI_WORK/cli.py" +x=42 > "$HYDRA_CLI_WORK/run.out" 2>&1 \
+   || ! grep -q 'hydra-cli-ok 42' "$HYDRA_CLI_WORK/run.out"; then
+  cat "$HYDRA_CLI_WORK/run.out" >&2
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI override smoke test failed." >&2
+  rm -rf "$HYDRA_CLI_WORK"
+  exit 1
+fi
+if ! "$PYTHON" "$HYDRA_CLI_WORK/cli.py" --help > "$HYDRA_CLI_WORK/help.out" 2>&1; then
+  cat "$HYDRA_CLI_WORK/help.out" >&2
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI --help smoke test failed." >&2
+  rm -rf "$HYDRA_CLI_WORK"
+  exit 1
+fi
+rm -rf "$HYDRA_CLI_WORK"
+
 for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
-           fd hyperfine shfmt parallel just valgrind strace; do
+           fd hyperfine shfmt parallel just valgrind; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
     exit 1
@@ -224,7 +256,6 @@ record_cmd "shfmt" no shfmt --version
 record_cmd "GNU parallel" no parallel --version
 record_cmd "just" no just --version
 record_cmd "Valgrind" no valgrind --version
-record_cmd "strace" no strace --version
 record_cmd "bubblewrap" no bwrap --version
 record_cmd "tar" no tar --version
 record_cmd "xz" no xz --version

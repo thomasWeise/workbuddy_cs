@@ -5,7 +5,7 @@ set -o errtrace
 set -o nounset
 set -o errexit
 
-CVC5_VERSION="${CVC5_VERSION:-cvc5-1.4.2}"
+CVC5_VERSION="${CVC5_VERSION:-cvc5-1.5.0}"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing cvc5 '$CVC5_VERSION' from source."
 

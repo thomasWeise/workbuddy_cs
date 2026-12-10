@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Combined, fail-visible fix for opencv-mcp-server: B-03, B-04 and B-05.
+# Combined, fail-visible fix for opencv-mcp-server: B-03, B-04, B-05 and B-06.
 # If any expected pattern is missing, the build must fail so this fix is reviewed.
 set -o pipefail
 set -o errtrace
@@ -124,6 +124,97 @@ grep -Fq '"BGR_BGR": None' "$BASICS" \
   || fail "OpenCV BGR identity mapping patch did not land"
 grep -Fq '"BGR_GRAY": cv2.COLOR_BGR2GRAY' "$BASICS" \
   || fail "OpenCV BGR forward mapping patch did not land"
+
+# --- B-06: viewer launches block MCP tool responses -------------------------
+# The wrapper calls xdg-open synchronously after saving images and videos. In a
+# container this can hang the server and opens unwanted windows. There are two
+# viewer helpers: one in utils.py and a second, local copy in
+# video_processing.py. Disable both; the cv2 save operations remain unchanged.
+UTILS="$VENV_SITE/opencv_mcp_server/utils.py"
+echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching OpenCV viewer side effects (B-06)."
+[ -f "$UTILS" ] || fail "opencv utils.py not found at $UTILS"
+[ -f "$VIDEO" ] || fail "opencv video_processing.py not found at $VIDEO"
+
+${VIRTUAL_ENV}/bin/python3 - "$UTILS" "$VIDEO" <<'PY'
+import pathlib
+import re
+import sys
+
+utils_path = pathlib.Path(sys.argv[1])
+video_path = pathlib.Path(sys.argv[2])
+
+u = utils_path.read_text(encoding="utf-8")
+if "xdg-open" not in u and "Disabled for MCP" in u:
+    print("OK: utils.py viewer calls already disabled")
+else:
+    if "xdg-open" not in u:
+        raise SystemExit("FAIL: xdg-open absent in utils.py but patch marker missing")
+
+    image_pat = re.compile(
+        r"def open_image_with_system_viewer\(image_path: str\) -> None:.*?(?=\ndef open_video_with_system_viewer)",
+        re.S,
+    )
+    video_pat = re.compile(
+        r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\ndef get_video_output_folder)",
+        re.S,
+    )
+    image_new = '''def open_image_with_system_viewer(image_path: str) -> None:
+    """Disabled for MCP: do not launch a GUI image viewer."""
+    logger.debug("GUI image viewer launch disabled: %s", image_path)
+    return None
+
+'''
+    video_new = '''def open_video_with_system_viewer(video_path: str) -> None:
+    """Disabled for MCP: do not launch a GUI video player."""
+    logger.debug("GUI video player launch disabled: %s", video_path)
+    return None
+
+'''
+    u1, n1 = image_pat.subn(image_new, u, count=1)
+    if n1 != 1:
+        raise SystemExit(f"FAIL: utils.py image viewer replacement count={n1}")
+    u2, n2 = video_pat.subn(video_new, u1, count=1)
+    if n2 != 1:
+        raise SystemExit(f"FAIL: utils.py video viewer replacement count={n2}")
+    if "xdg-open" in u2:
+        raise SystemExit("FAIL: xdg-open remains in utils.py after patching")
+    utils_path.write_text(u2, encoding="utf-8")
+    print("OK: utils.py viewer calls disabled")
+
+v = video_path.read_text(encoding="utf-8")
+if "xdg-open" not in v and "Disabled for MCP" in v:
+    print("OK: video_processing.py viewer calls already disabled")
+else:
+    if "xdg-open" not in v:
+        raise SystemExit(
+            "FAIL: xdg-open absent in video_processing.py but patch marker missing"
+        )
+    local_video_pat = re.compile(
+        r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\n# Tool implementations)",
+        re.S,
+    )
+    local_video_new = '''def open_video_with_system_viewer(video_path: str) -> None:
+    """Disabled for MCP: do not launch a GUI video player."""
+    logger.debug("GUI video player launch disabled: %s", video_path)
+    return None
+
+'''
+    v2, n = local_video_pat.subn(local_video_new, v, count=1)
+    if n != 1:
+        raise SystemExit(f"FAIL: video_processing.py viewer replacement count={n}")
+    if "xdg-open" in v2:
+        raise SystemExit("FAIL: xdg-open remains in video_processing.py after patching")
+    video_path.write_text(v2, encoding="utf-8")
+    print("OK: video_processing.py viewer calls disabled")
+PY
+
+for f in "$UTILS" "$VIDEO"; do
+  grep -Fq 'Disabled for MCP' "$f" \
+    || fail "OpenCV viewer patch did not land in $f"
+  if grep -Fq 'xdg-open' "$f"; then
+    fail "OpenCV xdg-open calls still present in $f"
+  fi
+done
 
 MODEL_DIR="${HOME}/.local/share/opencv-mcp-models"
 mkdir -p "$MODEL_DIR"
