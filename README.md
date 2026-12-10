@@ -125,7 +125,7 @@ Together, these tools support exact algebra, real-root analysis, polynomial ineq
 
 #### 2.1.5. Optimization and Mathematical Programming
 **Typical scenarios.**
-Use optimization when there is a concrete objective -- cost, error, runtime, or reward -- and a set of constraints that a good or provably optimal solution must satisfy.
+Use optimization when there is a concrete objective &mdash; cost, error, runtime, or reward &mdash; and a set of constraints that a good or provably optimal solution must satisfy.
 
 Use [GLPK](https://www.gnu.org/software/glpk) and its `glpsol` command for linear and mixed-integer programming, especially for small and medium optimization models that should be solved from a file or a script.
 Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer programming, and quadratic programming; the native `highs` command and the Python package [highspy](https://pypi.org/project/highspy) are both available.

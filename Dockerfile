@@ -6,7 +6,6 @@ USER root
 # Build-time pins; override with --build-arg if needed.
 ARG GITHUB_PROXY="https://ghproxy.net/"
 ARG PRISM_VERSION="v4.12"
-ARG GLEAN_VERSION="v0.1.19"
 ARG LEAN_VERSION="v4.37.0-rc2"
 ARG ELAN_VERSION="v4.5.0"
 ARG JULIA_VERSION="1.13.4"

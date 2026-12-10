@@ -12,42 +12,55 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp directory."
 cd /tmp/
 
 
-GLEAN_ASSET="glean_Linux_x86_64.tar.gz"
-GLEAN_URLS=(
-  "${GITHUB_PROXY:-}https://github.com/alissa-tung/glean/releases/download/${GLEAN_VERSION}/${GLEAN_ASSET}"
-  "https://s3.jcloud.sjtu.edu.cn/899a892efef34b1b944a19981040f55b-oss01/elan/glean/releases/download/${GLEAN_VERSION}/${GLEAN_ASSET}"
+# Install elan directly from its pinned release instead of going through Glean.
+# Glean v0.1.19 runs an unconditional mirror-list lookup (GetLatestVersion)
+# before *any* command; a DNS timeout to s3.jcloud.sjtu.edu.cn makes it panic,
+# which is what failed the publish verification build. A direct curl download
+# treats the same timeout as an ordinary failure and falls through to the next
+# URL. Glean had no flag or environment variable to skip that lookup.
+#
+# The SJTU mirror is tried first so builds inside China never need GitHub.
+# The GitHub fallback uses ${GITHUB_PROXY} exactly like the other downloads in
+# this script; when the proxy is empty the URL is used directly.
+ELAN_ASSET="elan-x86_64-unknown-linux-gnu.tar.gz"
+ELAN_SHA256="797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4"
+ELAN_URLS=(
+  "https://mirror.sjtu.edu.cn/elan/elan/releases/download/${ELAN_VERSION}/${ELAN_ASSET}"
+  "${GITHUB_PROXY:-}https://github.com/leanprover/elan/releases/download/${ELAN_VERSION}/${ELAN_ASSET}"
 )
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading Glean ${GLEAN_VERSION}."
-glean_downloaded=no
-for glean_url in "${GLEAN_URLS[@]}"; do
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Trying '$glean_url'."
-  if curl -fsSL -o /tmp/glean.tar.gz "$glean_url"; then
-    glean_downloaded=yes
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading elan ${ELAN_VERSION}."
+elan_downloaded=no
+for elan_url in "${ELAN_URLS[@]}"; do
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Trying '$elan_url'."
+  if curl -fsSL --connect-timeout 20 --max-time 300 -o /tmp/elan.tar.gz "$elan_url"; then
+    elan_downloaded=yes
     break
   fi
 done
-if [ "$glean_downloaded" != "yes" ] || [ ! -s /tmp/glean.tar.gz ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: could not download Glean ${GLEAN_VERSION}." >&2
+if [ "$elan_downloaded" != "yes" ] || [ ! -s /tmp/elan.tar.gz ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: could not download elan ${ELAN_VERSION}." >&2
   exit 1
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now unpacking glean."
-tar -xf glean.tar.gz
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying the elan archive checksum."
+if ! echo "${ELAN_SHA256}  /tmp/elan.tar.gz" | sha256sum -c -; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: elan archive checksum mismatch." >&2
+  exit 1
+fi
 
-# Do not run 'glean -update' here. We intentionally use the Glean version pinned
-# in the Dockerfile. Glean's self-update can try to write a new binary to
-# $HOME/.elan/bin before elan has been installed and that directory exists,
-# which makes Glean panic with "no such file or directory".
-#
-## echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now updating glean."
-## ./glean -update
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now unpacking elan."
+tar -xzf /tmp/elan.tar.gz -C /tmp/
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating the elan bin directory."
 mkdir -p "${HOME}/.elan/bin"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing elan $ELAN_VERSION."
-./glean -install elan -version "$ELAN_VERSION"
+# elan-init is the multicall installer shipped in the pinned elan release; it
+# copies itself to ${HOME}/.elan/bin/elan. --default-toolchain none keeps this
+# step offline -- the Lean toolchain is installed explicitly just below.
+# --no-modify-path avoids editing shell profiles: the image sets PATH itself.
+/tmp/elan-init -y --no-modify-path --default-toolchain none
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Updating 'PATH'."
 export PATH="${HOME}/.elan/bin:${PATH}"
