@@ -281,6 +281,7 @@ Together, these servers let WorkBuddy prove a lemma in Lean, ask Z3 for a counte
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.
 If they disappear, just click "Experts &middot; Skills &middot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
+**This is likely necessary the first time you start the container.**
 
 
 ### 2.7. Version Report and Functionality Check
