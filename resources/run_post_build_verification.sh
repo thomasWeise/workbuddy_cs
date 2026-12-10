@@ -51,6 +51,7 @@ done
 
 set +e
 docker run --name "$container" \
+  --workdir /tmp \
   -v "$inner:/tmp/verify_cs_inner.src:ro" \
   -v "$checks:/tmp/record_versions.src:ro" \
   -v "$resources:/tmp/verify_resources:ro" \

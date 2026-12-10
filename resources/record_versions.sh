@@ -187,6 +187,10 @@ fi
 # Python 3.14 argparse incompatibility fixed by resources/fix_hydra.sh.
 HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
   || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create Hydra CLI check directory." >&2; exit 1; }
+# Extend the existing TMP cleanup instead of replacing it. Hydra writes
+# outputs/ relative to the current directory, so the CLI runs from this
+# private scratch directory and the whole directory is removed on exit.
+trap 'rm -f "$TMP"; [ -z "${HYDRA_CLI_WORK:-}" ] || rm -rf "$HYDRA_CLI_WORK"' EXIT
 cat > "$HYDRA_CLI_WORK/cli.py" <<'PY'
 import hydra
 from omegaconf import DictConfig
@@ -200,20 +204,21 @@ def main(cfg: DictConfig) -> None:
 if __name__ == "__main__":
     main()
 PY
-if ! "$PYTHON" "$HYDRA_CLI_WORK/cli.py" +x=42 > "$HYDRA_CLI_WORK/run.out" 2>&1 \
-   || ! grep -q 'hydra-cli-ok 42' "$HYDRA_CLI_WORK/run.out"; then
-  cat "$HYDRA_CLI_WORK/run.out" >&2
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI override smoke test failed." >&2
-  rm -rf "$HYDRA_CLI_WORK"
-  exit 1
-fi
-if ! "$PYTHON" "$HYDRA_CLI_WORK/cli.py" --help > "$HYDRA_CLI_WORK/help.out" 2>&1; then
-  cat "$HYDRA_CLI_WORK/help.out" >&2
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI --help smoke test failed." >&2
-  rm -rf "$HYDRA_CLI_WORK"
-  exit 1
-fi
-rm -rf "$HYDRA_CLI_WORK"
+(
+  cd "$HYDRA_CLI_WORK" || exit 1
+
+  if ! "$PYTHON" ./cli.py +x=42 > run.out 2>&1 \
+     || ! grep -q 'hydra-cli-ok 42' run.out; then
+    cat run.out >&2
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI override smoke test failed." >&2
+    exit 1
+  fi
+  if ! "$PYTHON" ./cli.py --help > help.out 2>&1; then
+    cat help.out >&2
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI --help smoke test failed." >&2
+    exit 1
+  fi
+)
 
 for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
            fd hyperfine shfmt parallel just valgrind; do

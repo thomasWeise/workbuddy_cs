@@ -69,16 +69,22 @@ if __name__ == "__main__":
     main()
 PY
 
-if ! "${VIRTUAL_ENV}/bin/python3" "$WORK/cli.py" +x=42 > "$WORK/run.out" 2>&1; then
-  cat "$WORK/run.out" >&2
-  fail "Hydra CLI override smoke test failed"
-fi
-grep -q 'hydra-cli-ok 42' "$WORK/run.out" \
-  || fail "Hydra CLI override smoke test produced unexpected output"
+# Hydra writes outputs/ relative to the current directory. Keep the smoke test
+# inside the temporary work directory so it cannot pollute the caller's cwd.
+(
+  cd "$WORK" || fail "cannot enter temp directory"
 
-if ! "${VIRTUAL_ENV}/bin/python3" "$WORK/cli.py" --help > "$WORK/help.out" 2>&1; then
-  cat "$WORK/help.out" >&2
-  fail "Hydra CLI --help smoke test failed"
-fi
+  if ! "${VIRTUAL_ENV}/bin/python3" ./cli.py +x=42 > run.out 2>&1; then
+    cat run.out >&2
+    fail "Hydra CLI override smoke test failed"
+  fi
+  grep -q 'hydra-cli-ok 42' run.out \
+    || fail "Hydra CLI override smoke test produced unexpected output"
+
+  if ! "${VIRTUAL_ENV}/bin/python3" ./cli.py --help > help.out 2>&1; then
+    cat help.out >&2
+    fail "Hydra CLI --help smoke test failed"
+  fi
+)
 
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching Hydra."
