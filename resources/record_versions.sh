@@ -1,0 +1,585 @@
+#!/bin/bash -
+
+# Turn on strict error handling, so that the script fails as soon as something goes wrong.
+set -o pipefail  # trace ERR through pipes
+set -o errtrace  # trace ERR through 'time command' and other functions
+set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
+set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+
+# Default mode records the version report after running the checks. The
+# --verify-only mode runs exactly the same functionality checks but does not
+# write a report; it is used by the build-time and post-build verifiers.
+case "${1:-report}" in
+  report|--report) VERIFY_ONLY=0 ;;
+  --verify-only) VERIFY_ONLY=1 ;;
+  *)
+    echo "usage: $0 [--report|--verify-only]" >&2
+    exit 2
+    ;;
+esac
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now recording tool versions."
+
+if [ "$(id -un)" != "user" ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: record_versions.sh must run as user 'user'." >&2
+  exit 1
+fi
+
+export HOME="/home/user"
+PYTHON="${VIRTUAL_ENV}/bin/python"
+SITE_DIR="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+JULIA="/home/user/.juliaup/bin/julia"
+MCP_CONFIG="/home/user/.workbuddy/mcp.json"
+OUT="/home/user/workbuddy_cs_versions.md"
+TMP="${OUT}.tmp.$$"
+trap 'rm -f "$TMP"' EXIT
+: > "$TMP"
+
+section() {
+  printf '\n# %s\n\n' "$1" >> "$TMP"
+}
+
+subsection() {
+  printf '\n## %s\n\n' "$1" >> "$TMP"
+}
+
+record_cmd() {
+  local label="$1"
+  local critical="$2"
+  local cmd="$3"
+  shift 3
+  local path version
+  if path="$(command -v "$cmd" 2>/dev/null)"; then
+    version="$("$cmd" "$@" 2>&1 | sed -n '1p' | tr -d '\r' | sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' | cut -c1-240 || true)"
+    if [ -z "$version" ]; then
+      version="version unavailable"
+    fi
+    printf -- '- %s, %s, %s\n' "$label" "$version" "$path" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+    if [ "$critical" = "yes" ]; then
+      echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing critical tool '$label' ($cmd)." >&2
+      exit 1
+    fi
+  fi
+}
+
+record_dpkg() {
+  local label="$1"
+  local pkg="$2"
+  local version
+  version="$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null || true)"
+  if [ -n "$version" ]; then
+    printf -- '- %s, %s\n' "$label" "$version" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+record_path() {
+  local label="$1"
+  local cmd="$2"
+  local path
+  if path="$(command -v "$cmd" 2>/dev/null)"; then
+    printf -- '- %s, installed, %s\n' "$label" "$path" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+record_file_path() {
+  local label="$1"
+  local path="$2"
+  if [ -s "$path" ]; then
+    printf -- '- %s, present, %s\n' "$label" "$path" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+record_pypi() {
+  local label="$1"
+  local dist="$2"
+  local version
+  version="$("$PYTHON" -c 'import sys, importlib.metadata as m; print(m.version(sys.argv[1]))' "$dist" 2>/dev/null || true)"
+  if [ -n "$version" ]; then
+    printf -- '- %s, %s\n' "$label" "$version" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+require_python_import() {
+  local module="$1"
+  if ! "$PYTHON" -c "import $module" >/dev/null 2>&1; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot import Python module '$module'." >&2
+    exit 1
+  fi
+}
+
+require_nltk_data() {
+  local resource="$1"
+  if ! "$PYTHON" -c 'import nltk, sys; nltk.data.find(sys.argv[1])' "$resource" >/dev/null 2>&1; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing NLTK resource '$resource'." >&2
+    exit 1
+  fi
+}
+
+record_file() {
+  local label="$1"
+  local file="$2"
+  local version
+  if [ -r "$file" ]; then
+    version="$(sed -n '1p' "$file" | tr -d '\r' || true)"
+    if [ -z "$version" ]; then
+      version="empty"
+    fi
+    printf -- '- %s, %s, %s\n' "$label" "$version" "$file" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+record_git_commit() {
+  local label="$1"
+  local dir="$2"
+  local commit
+  if [ -d "$dir/.git" ]; then
+    commit="$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)"
+    if [ -n "$commit" ]; then
+      printf -- '- %s, %s, %s\n' "$label" "$commit" "$dir" >> "$TMP"
+    else
+      printf -- '- %s, commit unavailable, %s\n' "$label" "$dir" >> "$TMP"
+    fi
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Functionality checks
+# ---------------------------------------------------------------------------
+require_python_import "numpy"
+require_python_import "scipy"
+require_python_import "statsmodels"
+require_python_import "cvxpy"
+require_python_import "duckdb"
+require_python_import "hydra"
+require_python_import "omegaconf"
+require_python_import "optuna"
+require_python_import "pysat"
+require_python_import "pysmt"
+require_python_import "igraph"
+require_python_import "graphviz"
+require_python_import "sympy"
+require_python_import "einsteinpy"
+require_python_import "flint"
+require_python_import "z3"
+require_python_import "cvc5"
+require_python_import "cv2"
+require_python_import "highspy"
+require_python_import "stormpy"
+require_python_import "sage.all"
+require_python_import "spacy"
+require_python_import "nltk"
+require_python_import "mcp"
+
+require_nltk_data "tokenizers/punkt_tab"
+require_nltk_data "corpora/wordnet"
+require_nltk_data "taggers/averaged_perceptron_tagger_eng"
+require_nltk_data "chunkers/maxent_ne_chunker_tab"
+
+if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: spaCy model en_core_web_sm is missing." >&2
+  exit 1
+fi
+
+# Hydra's decorated CLI must work, not just its Python API. This catches the
+# Python 3.14 argparse incompatibility fixed by resources/fix_hydra.sh.
+HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create Hydra CLI check directory." >&2; exit 1; }
+# Extend the existing TMP cleanup instead of replacing it. Hydra writes
+# outputs/ relative to the current directory, so the CLI runs from this
+# private scratch directory and the whole directory is removed on exit.
+POPPLER_WORK=""
+trap 'rm -f "$TMP"; [ -z "${HYDRA_CLI_WORK:-}" ] || rm -rf "$HYDRA_CLI_WORK"; [ -z "$POPPLER_WORK" ] || rm -rf "$POPPLER_WORK"' EXIT
+cat > "$HYDRA_CLI_WORK/cli.py" <<'PY'
+import hydra
+from omegaconf import DictConfig
+
+
+@hydra.main(version_base=None, config_path=None, config_name=None)
+def main(cfg: DictConfig) -> None:
+    print("hydra-cli-ok", cfg.get("x", -1))
+
+
+if __name__ == "__main__":
+    main()
+PY
+(
+  cd "$HYDRA_CLI_WORK" || exit 1
+
+  if ! "$PYTHON" ./cli.py +x=42 > run.out 2>&1 \
+     || ! grep -q 'hydra-cli-ok 42' run.out; then
+    cat run.out >&2
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI override smoke test failed." >&2
+    exit 1
+  fi
+  if ! "$PYTHON" ./cli.py --help > help.out 2>&1; then
+    cat help.out >&2
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI --help smoke test failed." >&2
+    exit 1
+  fi
+)
+
+# poppler-utils must be installed and able to render/extract a real PDF.
+for cmd in pdftoppm pdftotext pdfinfo gs; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
+    exit 1
+  fi
+done
+POPPLER_WORK="$(mktemp -d "${TMPDIR:-/tmp}/poppler_check.XXXXXX")" \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create poppler check directory." >&2; exit 1; }
+printf '%%!PS\n/Helvetica findfont 24 scalefont setfont\n72 700 moveto (poppler-ok) show\nshowpage\n' \
+  > "$POPPLER_WORK/smoke.ps"
+gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="$POPPLER_WORK/smoke.pdf" \
+  "$POPPLER_WORK/smoke.ps" >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: could not create poppler test PDF." >&2; exit 1; }
+pdftoppm -f 1 -l 1 -r 20 -png -singlefile "$POPPLER_WORK/smoke.pdf" \
+  "$POPPLER_WORK/page" >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftoppm could not render a PDF page." >&2; exit 1; }
+[ -s "$POPPLER_WORK/page.png" ] \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftoppm produced an empty image." >&2; exit 1; }
+pdftotext "$POPPLER_WORK/smoke.pdf" "$POPPLER_WORK/page.txt" >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftotext could not extract PDF text." >&2; exit 1; }
+grep -q 'poppler-ok' "$POPPLER_WORK/page.txt" \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftotext output is missing the test text." >&2; exit 1; }
+
+# Python compatibility shims and OpenCV 5 ONNX models.
+"$PYTHON" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Python compatibility shim check failed." >&2; exit 1; }
+import mpfi
+import passagemath
+
+product = mpfi.Interval(1.0, 2.0) * mpfi.Interval(-1.0, 3.0)
+assert product.low <= -2.0 and product.high >= 6.0, product
+assert passagemath.ZZ(2) + passagemath.ZZ(3) == 5
+print("OK: mpfi and passagemath shims")
+PY
+MODEL_DIR="${HOME}/.local/share/opencv-mcp-models"
+for model in yolov3-10.onnx face_detection_yunet_2023mar.onnx coco.names; do
+  if [ ! -s "$MODEL_DIR/$model" ]; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing OpenCV DNN model '$model'." >&2
+    exit 1
+  fi
+done
+
+for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
+           fd hyperfine shfmt parallel just valgrind; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
+    exit 1
+  fi
+done
+
+if [ ! -x /usr/local/bin/cvc5 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
+  exit 1
+fi
+
+if [ "$VERIFY_ONLY" -eq 1 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all workbuddy_cs functionality checks passed."
+  exit 0
+fi
+
+# ---------------------------------------------------------------------------
+# System
+# ---------------------------------------------------------------------------
+section "System"
+PRETTY_NAME="unknown"
+if [ -r /etc/os-release ]; then
+  PRETTY_NAME="$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-unknown}")"
+fi
+printf -- '- Linux distribution, %s, /etc/os-release\n' "$PRETTY_NAME" >> "$TMP"
+record_cmd "shell" no bash --version
+record_cmd "coreutils" no /usr/bin/env --version
+record_cmd "wget" no wget --version
+record_cmd "curl" no curl --version
+record_cmd "git" no git --version
+record_cmd "Node.js" no node --version
+record_cmd "npm" no npm --version
+record_cmd "ripgrep" no rg --version
+record_cmd "fd" no fd --version
+record_cmd "hyperfine" no hyperfine --version
+record_cmd "shfmt" no shfmt --version
+record_cmd "GNU parallel" no parallel --version
+record_cmd "just" no just --version
+record_cmd "Valgrind" no valgrind --version
+record_cmd "bubblewrap" no bwrap --version
+record_cmd "tar" no tar --version
+record_cmd "xz" no xz --version
+record_cmd "gzip" no gzip --version
+record_cmd "gettext/envsubst" no envsubst --version
+record_cmd "Pandoc" no pandoc --version
+record_cmd "ShellCheck" no shellcheck --version
+record_cmd "pkg-config" no pkg-config --version
+record_cmd "ghostscript" no gs --version
+record_cmd "gnuplot" no gnuplot --version
+record_cmd "qpdf" no qpdf --version
+record_cmd "Poppler pdftoppm" no pdftoppm -v
+record_cmd "Poppler pdftotext" no pdftotext -v
+record_cmd "Poppler pdfinfo" no pdfinfo -v
+record_dpkg "poppler-utils" "poppler-utils"
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+section "Python"
+subsection "Interpreter and Environment"
+record_cmd "Python interpreter" yes "$PYTHON" --version
+record_cmd "pip" no "$PYTHON" -m pip --version
+record_pypi "setuptools" "setuptools"
+record_pypi "wheel" "wheel"
+record_pypi "virtualenv" "virtualenv"
+record_pypi "psutil" "psutil"
+
+subsection "Scientific Computing and Data"
+record_pypi "NumPy" "numpy"
+record_pypi "Numba" "numba"
+record_pypi "mpmath" "mpmath"
+record_pypi "SciPy" "scipy"
+record_pypi "statsmodels" "statsmodels"
+record_pypi "CVXPY" "cvxpy"
+record_pypi "PySAT" "python-sat"
+record_pypi "PySMT" "pysmt"
+record_pypi "python-igraph" "python-igraph"
+record_pypi "Graphviz (Python)" "graphviz"
+record_pypi "scikit-learn" "scikit-learn"
+record_pypi "scikit-image" "scikit-image"
+record_pypi "XGBoost" "xgboost"
+record_pypi "TensorFlow CPU" "tensorflow-cpu"
+record_pypi "CMA-ES" "cmaes"
+record_pypi "pandas" "pandas"
+record_pypi "openpyxl" "openpyxl"
+record_pypi "odfpy" "odfpy"
+record_pypi "polars" "polars"
+record_pypi "DuckDB" "duckdb"
+record_pypi "Hydra" "hydra-core"
+record_pypi "OmegaConf" "omegaconf"
+record_pypi "Optuna" "optuna"
+record_pypi "matplotlib" "matplotlib"
+record_pypi "seaborn" "seaborn"
+
+subsection "Verification, SMT, and Algebra"
+record_pypi "Z3 Python" "z3-solver"
+record_pypi "cvc5 Python" "cvc5"
+record_pypi "stormpy" "stormpy"
+record_pypi "SymPy" "sympy"
+record_pypi "python-flint" "python-flint"
+record_pypi "SageMath runtime (passagemath-standard)" "passagemath-standard"
+record_cmd "SageMath command" no sage --version
+record_pypi "HiGHS Python" "highspy"
+record_dpkg "libflint-dev" "libflint-dev"
+record_dpkg "libmpfi-dev" "libmpfi-dev"
+record_dpkg "libgmp-dev" "libgmp-dev"
+record_dpkg "libmpfr-dev" "libmpfr-dev"
+record_dpkg "libglpk-dev" "libglpk-dev"
+record_dpkg "libhighs-dev" "libhighs-dev"
+record_dpkg "libz3-dev" "libz3-dev"
+
+subsection "Natural Language Processing"
+record_pypi "spaCy" "spacy"
+record_pypi "NLTK" "nltk"
+record_pypi "sense2vec" "sense2vec"
+"$PYTHON" - <<'PY' >> "$TMP" 2>/dev/null || true
+import spacy
+import spacy.util
+model = spacy.load("en_core_web_sm")
+print("- spaCy model en_core_web_sm, " + model.meta.get("version", "unknown") + ", " + str(spacy.util.get_package_path("en_core_web_sm")))
+PY
+printf -- '- NLTK data, present, /home/user/nltk_data\n' >> "$TMP"
+
+subsection "Documentation"
+record_pypi "Sphinx" "sphinx"
+record_pypi "sphinx-autodoc-typehints" "sphinx-autodoc-typehints"
+record_pypi "myst-parser" "myst-parser"
+record_pypi "Markdown" "markdown"
+record_pypi "minify_html" "minify_html"
+record_pypi "Pygments" "pygments"
+
+subsection "Software Development"
+for pkg in ruff mypy pylint bandit flake8 coverage pytest sphinx twine; do
+  record_pypi "$pkg" "$pkg"
+done
+
+subsection "Complete pip freeze"
+"$PYTHON" -m pip freeze --all 2>/dev/null \
+  | sed -e 's|^sympy-mcp @ file:///tmp/sympy-mcp$|sympy-mcp, local source removed after build|' \
+        -e 's/^[-]e /editable: /' -e 's/==/, /' -e 's/^/- /' >> "$TMP" || true
+
+# ---------------------------------------------------------------------------
+# MCP Servers
+# ---------------------------------------------------------------------------
+section "MCP Servers"
+record_pypi "MCP SDK" "mcp"
+record_pypi "lean-mcp" "lean-mcp"
+record_pypi "clangd-mcp" "clangd-mcp"
+record_pypi "jvm-mcp-server" "jvm-mcp-server"
+record_pypi "maven-decoder-mcp" "maven-decoder-mcp"
+record_pypi "mcp-server-git" "mcp-server-git"
+record_pypi "mcp-latex-server" "mcp-latex-server"
+record_pypi "z3smt-mcp" "z3smt-mcp"
+record_pypi "sagemath-mcp" "sagemath-mcp"
+record_pypi "sympy-mcp" "sympy-mcp"
+record_pypi "opencv-mcp-server" "opencv-mcp-server"
+record_pypi "FastMCP" "fastmcp"
+record_git_commit "julia-mcp" "/home/user/.local/share/julia-mcp"
+record_path "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
+record_file_path "MPFI Python compatibility binding" "${SITE_DIR}/mpfi.py"
+record_file_path "passagemath import alias" "${SITE_DIR}/passagemath.py"
+record_file_path "OpenCV 5 DNN compatibility module" "${SITE_DIR}/opencv_mcp_server/cv5_dnn_compat.py"
+record_file_path "YOLOv3 ONNX DNN model" "${HOME}/.local/share/opencv-mcp-models/yolov3-10.onnx"
+record_file_path "YuNet ONNX face model" "${HOME}/.local/share/opencv-mcp-models/face_detection_yunet_2023mar.onnx"
+"$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
+import json
+import sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        config = json.load(handle)
+except Exception as exc:  # pragma: no cover - build-time diagnostic
+    print("- MCP configuration, unreadable (" + str(exc) + ")")
+else:
+    for name, entry in sorted(config.get("mcpServers", {}).items()):
+        state = "disabled" if entry.get("disabled", False) else "enabled"
+        command = entry.get("command", "")
+        print("- " + name + ", " + state + ", " + command)
+PY
+
+# ---------------------------------------------------------------------------
+# Lean
+# ---------------------------------------------------------------------------
+section "Lean"
+record_cmd "Lean" yes lean --version
+record_cmd "Lake" yes lake --version
+record_cmd "elan" no elan --version
+record_git_commit "mathlib4" "/home/user/mathlib4"
+record_file "mathlib4 lean-toolchain" "/home/user/mathlib4/lean-toolchain"
+
+# ---------------------------------------------------------------------------
+# Julia
+# ---------------------------------------------------------------------------
+section "Julia"
+record_cmd "Julia" yes "$JULIA" --version
+record_cmd "juliaup" no /home/user/.juliaup/bin/juliaup --version
+"$JULIA" --startup-file=no -e 'using Pkg; Pkg.status()' 2>/dev/null \
+  | sed -n 's/^  \[[^]]*\] \([^ ]*\) \(v[^ ]*\).*$/- \1, \2/p' >> "$TMP" || true
+printf -- '- Julia depot, present, /home/user/.julia\n' >> "$TMP"
+
+# ---------------------------------------------------------------------------
+# Java
+# ---------------------------------------------------------------------------
+section "Java"
+record_cmd "Java runtime" yes java -version
+record_cmd "Java compiler" yes javac -version
+record_cmd "Apache Maven" yes mvn -version
+record_path "Maven settings" "/home/user/.m2/settings.xml"
+record_dpkg "OpenJDK headless" "default-jdk-headless"
+
+# ---------------------------------------------------------------------------
+# Rust
+# ---------------------------------------------------------------------------
+section "Rust"
+record_cmd "rustc" yes rustc --version
+record_cmd "cargo" yes cargo --version
+record_cmd "rustup" no rustup --version
+record_path "Cargo mirror configuration" "/home/user/.cargo/config.toml"
+
+# ---------------------------------------------------------------------------
+# C and C++
+# ---------------------------------------------------------------------------
+section "C and C++"
+record_cmd "GCC" yes gcc --version
+record_cmd "G++" yes g++ --version
+record_cmd "Clang" yes clang --version
+record_cmd "clangd" no clangd --version
+record_cmd "clang-format" no clang-format --version
+record_cmd "clang-tidy" no clang-tidy --version
+record_cmd "cppcheck" no cppcheck --version
+record_cmd "cpplint" no cpplint --version
+record_cmd "uncrustify" no uncrustify --version
+record_cmd "CMake" yes cmake --version
+record_cmd "make" yes make --version
+record_cmd "GNU ar" no ar --version
+record_dpkg "build-essential" "build-essential"
+record_dpkg "libboost-dev" "libboost-dev"
+record_dpkg "libopencv-dev" "libopencv-dev"
+record_dpkg "libssl-dev" "libssl-dev"
+record_dpkg "libarchive-dev" "libarchive-dev"
+
+# ---------------------------------------------------------------------------
+# Probabilistic Model Checking
+# ---------------------------------------------------------------------------
+section "Probabilistic Model Checking"
+record_cmd "PRISM" yes prism -version
+record_cmd "Storm" yes storm --version
+record_pypi "stormpy" "stormpy"
+
+# ---------------------------------------------------------------------------
+# SMT and Optimization
+# ---------------------------------------------------------------------------
+section "SMT and Optimization"
+record_cmd "Z3" no z3 -version
+record_cmd "cvc5" no cvc5 --version
+
+record_git_commit "cvc5 source" "/opt/cvc5"
+
+CVC5_CONFIG="$(find /usr/local -type f -name cvc5Config.cmake -print -quit 2>/dev/null || true)"
+if [ -n "$CVC5_CONFIG" ]; then
+  printf -- '- cvc5 CMake config, present, %s\n' "$CVC5_CONFIG" >> "$TMP"
+else
+  printf -- '- cvc5 CMake config, not installed\n' >> "$TMP"
+fi
+
+record_cmd "HiGHS" no highs --version
+record_cmd "GLPK" no glpsol --version
+record_path "QEPCAD" "qepcad"
+record_dpkg "qepcad" "qepcad"
+record_dpkg "libz3-dev" "libz3-dev"
+
+# ---------------------------------------------------------------------------
+# Documents, Graphics, and OCR
+# ---------------------------------------------------------------------------
+section "Documents, Graphics, and OCR"
+record_cmd "TeX" no tex --version
+record_cmd "pdfLaTeX" no pdflatex --version
+record_cmd "Biber" no biber --version
+
+LO_SMOKE="$(mktemp -d)"
+printf '%s\n' '<html><body><p>smoke</p></body></html>' > "$LO_SMOKE/in.html"
+if ! libreoffice \
+      -env:UserInstallation="file://$LO_SMOKE/profile" \
+      --headless --convert-to pdf --outdir "$LO_SMOKE" "$LO_SMOKE/in.html" \
+      >/dev/null 2>&1 || [ ! -s "$LO_SMOKE/in.pdf" ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: LibreOffice headless conversion failed." >&2
+  exit 1
+fi
+rm -rf "$LO_SMOKE"
+
+record_cmd "LibreOffice" no libreoffice --version
+record_cmd "Inkscape" no inkscape --version
+record_cmd "GIMP" no gimp --version
+record_cmd "ImageMagick" no magick --version
+record_cmd "ImageMagick convert" no convert --version
+record_cmd "Tesseract" no tesseract --version
+record_cmd "OCRmyPDF" no ocrmypdf --version
+record_cmd "QPDF" no qpdf --version
+record_dpkg "texlive-full" "texlive-full"
+record_dpkg "tesseract-ocr" "tesseract-ocr"
+record_dpkg "imagemagick" "imagemagick"
+record_dpkg "gimp" "gimp"
+
+mv "$TMP" "$OUT"
+chmod 0644 "$OUT"
+trap - EXIT
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Wrote '$OUT'."

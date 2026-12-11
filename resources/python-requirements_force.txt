@@ -1,0 +1,2 @@
+# A necessary fix due to conflices
+sphinx-autodoc-typehints==3.5.2

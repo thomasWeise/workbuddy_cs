@@ -1,0 +1,135 @@
+{
+  "mcpServers": {
+    "julia": {
+      "command": "${VIRTUAL_ENV}/bin/python",
+      "args": [
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
+        "${HOME}/.local/share/julia-mcp/server.py"
+      ],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      }
+    },
+    "z3smt": {
+      "command": "${VIRTUAL_ENV}/bin/z3smt-mcp",
+      "args": [],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      }
+    },
+    "sagemath": {
+      "command": "${VIRTUAL_ENV}/bin/sagemath-mcp",
+      "args": [],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      }
+    },
+    "sympy": {
+      "command": "${VIRTUAL_ENV}/bin/python",
+      "args": ["-m", "server"],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      }
+    },
+    "opencv": {
+      "command": "${VIRTUAL_ENV}/bin/python",
+      "args": [
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
+        "opencv_mcp_server.main",
+        "main"
+      ],
+      "env": {
+        "HOME": "${HOME}",
+        "OPENCV_DNN_MODELS_DIR": "${HOME}/.local/share/opencv-mcp-models",
+        "PATH": "${PATH}"
+      }
+    },
+    "lean-mcp": {
+      "command": "${VIRTUAL_ENV}/bin/python",
+      "args": [
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
+        "lean_mcp.server",
+        "main"
+      ],
+      "env": {
+        "LEAN_PROJECT_PATH": "${HOME}/mathlib4",
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      },
+      "disabled": false
+    },
+    "clangd-mcp": {
+      "command": "${VIRTUAL_ENV}/bin/python",
+      "args": [
+        "${HOME}/mcp_fastmcp_compat_launcher.py",
+        "clangd_mcp.server",
+        "main"
+      ],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      },
+      "disabled": false
+    },
+    "maven-decoder-mcp": {
+      "command": "${VIRTUAL_ENV}/bin/maven-decoder-mcp",
+      "args": [],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}",
+        "MAVEN_AUTO_DOWNLOAD": "true",
+        "MCP_LOG_LEVEL": "WARNING"
+      },
+      "disabled": false
+    },
+    "mcp-server-git": {
+      "command": "${VIRTUAL_ENV}/bin/python",
+      "args": [
+        "-m",
+        "mcp_server_git"
+      ],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      },
+      "disabled": false
+    },
+    "latex-server": {
+      "command": "${VIRTUAL_ENV}/bin/mcp-latex-server",
+      "args": [],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}",
+        "LATEX_SERVER_BASE_PATH": "${HOME}/workbuddy-data"
+      },
+      "disabled": false
+    },
+    "papers": {
+      "command": "${VIRTUAL_ENV}/bin/find-research-papers-mcp",
+      "args": [],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}",
+        "DO_NOT_TRACK": "1",
+        "MCP_TELEMETRY_OPT_OUT": "1"
+      },
+      "disabled": false
+    },
+    "jupyter": {
+      "command": "${HOME}/run_jupymcp.sh",
+      "args": [
+        "--workspace-root",
+        "${HOME}/workbuddy-data"
+      ],
+      "env": {
+        "HOME": "${HOME}",
+        "PATH": "${PATH}"
+      },
+      "disabled": false
+    }
+  }
+}

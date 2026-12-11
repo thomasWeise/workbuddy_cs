@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+
+# Specific tests for the jupymcp server.
+# The server's --workspace-root is ${HOME}/workbuddy-data. Test both the
+# original relative-path contract and the patched absolute-path form, then
+# verify that the path guard still rejects escape attempts.
+mcp_specific_jupyter() {
+  local name="$1" config="$2" client base nb_dir rel_dir notebook abs_notebook sequence_args tool have venv_site
+  local required=(create_notebook append_cell execute_cell read_notebook shutdown_notebook_session)
+
+  have=1
+  for tool in "${required[@]}"; do
+    if ! mcp_has_tool "$config" "$tool"; then
+      skip "$name: $tool tool not advertised"
+      have=0
+    fi
+  done
+  [ "$have" -eq 1 ] || return 0
+
+  base="${HOME}/workbuddy-data"
+  mkdir -p "$base"
+  nb_dir="$(mktemp -d "$base/mcp-verify-jupyter.XXXXXX")" || return 1
+  rel_dir="$(basename "$nb_dir")"
+
+  for client in python node; do
+    notebook="${rel_dir}/smoke-${client}.ipynb"
+    sequence_args="$("${VIRTUAL_ENV}/bin/python3" - "$notebook" <<'PY'
+import json, sys
+path = sys.argv[1]
+print(json.dumps([
+    {"tool": "create_notebook", "args": {"path": path}},
+    {"tool": "append_cell", "args": {"path": path, "source": "1+1"}},
+    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+    {"tool": "read_notebook", "args": {"path": path}},
+    {"tool": "shutdown_notebook_session", "args": {"path": path}},
+]))
+PY
+)" || return 1
+
+    log "TEST: $name specific notebook create/execute/read via $client (relative path)"
+    mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
+    mcp_result_contains '"text/plain": "2"' || return 1
+    mcp_result_not_contains 'Error:' || return 1
+
+    abs_notebook="${nb_dir}/smoke-abs-${client}.ipynb"
+    sequence_args="$("${VIRTUAL_ENV}/bin/python3" - "$abs_notebook" <<'PY'
+import json, sys
+path = sys.argv[1]
+print(json.dumps([
+    {"tool": "create_notebook", "args": {"path": path}},
+    {"tool": "append_cell", "args": {"path": path, "source": "2+2"}},
+    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+    {"tool": "read_notebook", "args": {"path": path}},
+    {"tool": "shutdown_notebook_session", "args": {"path": path}},
+]))
+PY
+)" || return 1
+
+    log "TEST: $name specific notebook create/execute/read via $client (absolute in-root path)"
+    mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
+    mcp_result_contains '"text/plain": "4"' || return 1
+    mcp_result_not_contains 'Error:' || return 1
+  done
+
+  log "TEST: $name jupymcp path guard rejects outside-root and traversal paths"
+  venv_site="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" || return 1
+  "${VIRTUAL_ENV}/bin/python3" - "$venv_site" <<'PY' || return 1
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from jupymcp.store import NotebookStore
+
+with tempfile.TemporaryDirectory(prefix="mcp_verify_jupyter_") as tmp:
+    root = Path(tmp).resolve()
+    store = NotebookStore(root)
+    inside = root / "allowed.ipynb"
+    if store.resolve(str(inside)) != inside:
+        raise SystemExit("FAIL: absolute in-root path was not accepted")
+    for bad in (str(root.parent / "outside.ipynb"), "../escape.ipynb"):
+        try:
+            store.resolve(bad)
+        except ValueError:
+            continue
+        raise SystemExit(f"FAIL: unsafe path was accepted: {bad}")
+PY
+
+  # Kernel ids are process-local, so exercise the now=true path inside one
+  # MCP session via notebook-bound sessions instead of separate mcp_calls.
+  if mcp_has_tool "$config" restart_notebook_session \
+     && mcp_has_tool "$config" shutdown_notebook_session; then
+    for client in python node; do
+      lifecycle_notebook="${rel_dir}/now-${client}-lifecycle.ipynb"
+      lifecycle_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$lifecycle_notebook" <<'PY'
+import json, sys
+path = sys.argv[1]
+print(json.dumps([
+    {"tool": "create_notebook", "args": {"path": path}},
+    {"tool": "append_cell", "args": {"path": path, "source": "6*7"}},
+    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+    {"tool": "restart_notebook_session", "args": {"path": path, "now": True}},
+    {"tool": "shutdown_notebook_session", "args": {"path": path, "now": True}},
+]))
+PY
+)" || return 1
+      log "TEST: $name notebook kernel lifecycle with now=true via $client"
+      mcp_call "$client" "$config" sequence sequence "$lifecycle_sequence" || return 1
+      mcp_result_contains 'execution_count' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: notebook lifecycle tools not all advertised"
+  fi
+
+  rm -rf "$nb_dir"
+}
