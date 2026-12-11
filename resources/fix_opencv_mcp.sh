@@ -289,35 +289,27 @@ cv = cv.replace(cv_import_old, cv_import_new, 1)
 video = video.replace(video_import_old, video_import_new, 1)
 
 # Default model files: ONNX rather than Darknet weights/config.
-cv_default_old = '''        if model_path is None:
-            model_path = os.path.join(model_dir, "yolov3.weights")
-
-        if config_path is None:
-            config_path = os.path.join(model_dir, "yolov3.cfg")
-
-'''
-cv_default_new = '''        if model_path is None:
+# The PyPI wheel has trailing whitespace on the otherwise blank lines in this
+# block, so match the blank lines with a whitespace-tolerant regex while still
+# requiring exact replacement counts.
+yolo_default_re = re.compile(
+    r'        if model_path is None:\n'
+    r'            model_path = os\.path\.join\(model_dir, "yolov3\.weights"\)\n'
+    r'[ \t]*\n'
+    r'        if config_path is None:\n'
+    r'            config_path = os\.path\.join\(model_dir, "yolov3\.cfg"\)\n'
+    r'[ \t]*\n'
+)
+yolo_default_new = '''        if model_path is None:
             model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model
 
 '''
-if cv.count(cv_default_old) != 1:
+cv, n = yolo_default_re.subn(yolo_default_new, cv, count=1)
+if n != 1:
     raise SystemExit("FAIL: computer_vision.py YOLO default block not found")
-cv = cv.replace(cv_default_old, cv_default_new, 1)
-
-video_default_old = '''        if model_path is None:
-            model_path = os.path.join(model_dir, "yolov3.weights")
-
-        if config_path is None:
-            config_path = os.path.join(model_dir, "yolov3.cfg")
-
-'''
-video_default_new = '''        if model_path is None:
-            model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model
-
-'''
-if video.count(video_default_old) != 2:
+video, n = yolo_default_re.subn(yolo_default_new, video, count=2)
+if n != 2:
     raise SystemExit("FAIL: video_processing.py YOLO default blocks not found twice")
-video = video.replace(video_default_old, video_default_new)
 
 # Existence checks: one ONNX file replaces weights+cfg.
 exists_old = "model_files_exist = os.path.exists(model_path) and os.path.exists(config_path)"
