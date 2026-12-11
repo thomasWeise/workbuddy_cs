@@ -112,6 +112,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         patch \
         pkg-config \
         pngquant \
+        poppler-utils \
         python3-dev \
         qepcad \
         qpdf \
@@ -191,7 +192,8 @@ COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml
 
 USER user
 
-RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
+RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_compat.py \
+    --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
     --mount=type=bind,source=resources/fix_hydra.sh,target=/tmp/fix_hydra.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
     --mount=type=bind,source=resources/fix_opencv_mcp.sh,target=/tmp/fix_opencv_mcp.sh \
@@ -207,6 +209,8 @@ RUN --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_
     --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
     --mount=type=bind,source=resources/install_sympy_mcp.sh,target=/tmp/install_sympy_mcp.sh \
     --mount=type=bind,source=resources/maven_settings.xml,target=/tmp/maven_settings.xml \
+    --mount=type=bind,source=resources/mpfi_compat.py,target=/tmp/mpfi_compat.py \
+    --mount=type=bind,source=resources/passagemath_compat.py,target=/tmp/passagemath_compat.py \
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \

@@ -53,6 +53,27 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing NLP packages."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Force-installing the right sphinx-autodoc-typehints package."
 "${VIRTUAL_ENV}/bin/python3" -m pip install --no-input --no-cache-dir --force-reinstall --no-deps --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements_force.txt
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing Python compatibility shims."
+COMPAT_DIR="${PYTHON_COMPAT_DIR:-/tmp}"
+for name in mpfi_compat.py passagemath_compat.py; do
+  [ -f "$COMPAT_DIR/$name" ] \
+    || fail "compatibility module $name not found at $COMPAT_DIR/$name"
+done
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+cp "$COMPAT_DIR/mpfi_compat.py" "$VENV_SITE/mpfi.py"
+cp "$COMPAT_DIR/passagemath_compat.py" "$VENV_SITE/passagemath.py"
+"${VIRTUAL_ENV}/bin/python3" - <<'PY' || fail "Python compatibility shim smoke test failed"
+import mpfi
+import passagemath
+
+a = mpfi.Interval(1.5, 1.5)
+b = mpfi.Interval(2.5, 2.5)
+c = a + b
+assert c.low == 4.0 and c.high == 4.0, c
+assert passagemath.ZZ(2) + passagemath.ZZ(3) == 5
+print("OK: mpfi and passagemath compatibility shims work")
+PY
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Removing pip caches."
 rm -rf "${HOME}/.cache/pip" "${HOME}/.cache/uv" "${HOME}/.cache/huggingface" "${HOME}/.cache/torch" "${HOME}/.cache/stanza" || true
 

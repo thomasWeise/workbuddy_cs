@@ -14,7 +14,8 @@ if [ -z "${VIRTUAL_ENV:-}" ] || [ ! -x "${VIRTUAL_ENV}/bin/python3" ]; then
 fi
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Getting virtual environment site."
-export VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+export VENV_SITE
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Virtual environment site is '$VENV_SITE'."
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP Packages: Resolving Github Proxy."

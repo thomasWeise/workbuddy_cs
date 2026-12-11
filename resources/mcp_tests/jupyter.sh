@@ -86,5 +86,32 @@ with tempfile.TemporaryDirectory(prefix="mcp_verify_jupyter_") as tmp:
         raise SystemExit(f"FAIL: unsafe path was accepted: {bad}")
 PY
 
+  # Kernel ids are process-local, so exercise the now=true path inside one
+  # MCP session via notebook-bound sessions instead of separate mcp_calls.
+  if mcp_has_tool "$config" restart_notebook_session \
+     && mcp_has_tool "$config" shutdown_notebook_session; then
+    for client in python node; do
+      lifecycle_notebook="${rel_dir}/now-${client}-lifecycle.ipynb"
+      lifecycle_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$lifecycle_notebook" <<'PY'
+import json, sys
+path = sys.argv[1]
+print(json.dumps([
+    {"tool": "create_notebook", "args": {"path": path}},
+    {"tool": "append_cell", "args": {"path": path, "source": "6*7"}},
+    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+    {"tool": "restart_notebook_session", "args": {"path": path, "now": True}},
+    {"tool": "shutdown_notebook_session", "args": {"path": path, "now": True}},
+]))
+PY
+)" || return 1
+      log "TEST: $name notebook kernel lifecycle with now=true via $client"
+      mcp_call "$client" "$config" sequence sequence "$lifecycle_sequence" || return 1
+      mcp_result_contains 'execution_count' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: notebook lifecycle tools not all advertised"
+  fi
+
   rm -rf "$nb_dir"
 }

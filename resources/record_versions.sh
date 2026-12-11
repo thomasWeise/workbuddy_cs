@@ -27,6 +27,7 @@ fi
 
 export HOME="/home/user"
 PYTHON="${VIRTUAL_ENV}/bin/python"
+SITE_DIR="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 JULIA="/home/user/.juliaup/bin/julia"
 MCP_CONFIG="/home/user/.workbuddy/mcp.json"
 OUT="/home/user/workbuddy_cs_versions.md"
@@ -81,6 +82,16 @@ record_path() {
   local path
   if path="$(command -v "$cmd" 2>/dev/null)"; then
     printf -- '- %s, installed, %s\n' "$label" "$path" >> "$TMP"
+  else
+    printf -- '- %s, not installed\n' "$label" >> "$TMP"
+  fi
+}
+
+record_file_path() {
+  local label="$1"
+  local path="$2"
+  if [ -s "$path" ]; then
+    printf -- '- %s, present, %s\n' "$label" "$path" >> "$TMP"
   else
     printf -- '- %s, not installed\n' "$label" >> "$TMP"
   fi
@@ -190,7 +201,8 @@ HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
 # Extend the existing TMP cleanup instead of replacing it. Hydra writes
 # outputs/ relative to the current directory, so the CLI runs from this
 # private scratch directory and the whole directory is removed on exit.
-trap 'rm -f "$TMP"; [ -z "${HYDRA_CLI_WORK:-}" ] || rm -rf "$HYDRA_CLI_WORK"' EXIT
+POPPLER_WORK=""
+trap 'rm -f "$TMP"; [ -z "${HYDRA_CLI_WORK:-}" ] || rm -rf "$HYDRA_CLI_WORK"; [ -z "$POPPLER_WORK" ] || rm -rf "$POPPLER_WORK"' EXIT
 cat > "$HYDRA_CLI_WORK/cli.py" <<'PY'
 import hydra
 from omegaconf import DictConfig
@@ -219,6 +231,48 @@ PY
     exit 1
   fi
 )
+
+# poppler-utils must be installed and able to render/extract a real PDF.
+for cmd in pdftoppm pdftotext pdfinfo gs; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
+    exit 1
+  fi
+done
+POPPLER_WORK="$(mktemp -d "${TMPDIR:-/tmp}/poppler_check.XXXXXX")" \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create poppler check directory." >&2; exit 1; }
+printf '%%!PS\n/Helvetica findfont 24 scalefont setfont\n72 700 moveto (poppler-ok) show\nshowpage\n' \
+  > "$POPPLER_WORK/smoke.ps"
+gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="$POPPLER_WORK/smoke.pdf" \
+  "$POPPLER_WORK/smoke.ps" >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: could not create poppler test PDF." >&2; exit 1; }
+pdftoppm -f 1 -l 1 -r 20 -png -singlefile "$POPPLER_WORK/smoke.pdf" \
+  "$POPPLER_WORK/page" >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftoppm could not render a PDF page." >&2; exit 1; }
+[ -s "$POPPLER_WORK/page.png" ] \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftoppm produced an empty image." >&2; exit 1; }
+pdftotext "$POPPLER_WORK/smoke.pdf" "$POPPLER_WORK/page.txt" >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftotext could not extract PDF text." >&2; exit 1; }
+grep -q 'poppler-ok' "$POPPLER_WORK/page.txt" \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftotext output is missing the test text." >&2; exit 1; }
+
+# Python compatibility shims and OpenCV 5 ONNX models.
+"$PYTHON" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Python compatibility shim check failed." >&2; exit 1; }
+import mpfi
+import passagemath
+
+product = mpfi.Interval(1.0, 2.0) * mpfi.Interval(-1.0, 3.0)
+assert product.low <= -2.0 and product.high >= 6.0, product
+assert passagemath.ZZ(2) + passagemath.ZZ(3) == 5
+print("OK: mpfi and passagemath shims")
+PY
+MODEL_DIR="${HOME}/.local/share/opencv-mcp-models"
+for model in yolov3-10.onnx face_detection_yunet_2023mar.onnx coco.names; do
+  if [ ! -s "$MODEL_DIR/$model" ]; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing OpenCV DNN model '$model'." >&2
+    exit 1
+  fi
+done
 
 for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
            fd hyperfine shfmt parallel just valgrind; do
@@ -272,6 +326,10 @@ record_cmd "pkg-config" no pkg-config --version
 record_cmd "ghostscript" no gs --version
 record_cmd "gnuplot" no gnuplot --version
 record_cmd "qpdf" no qpdf --version
+record_cmd "Poppler pdftoppm" no pdftoppm -v
+record_cmd "Poppler pdftotext" no pdftotext -v
+record_cmd "Poppler pdfinfo" no pdfinfo -v
+record_dpkg "poppler-utils" "poppler-utils"
 
 # ---------------------------------------------------------------------------
 # Python
@@ -377,6 +435,11 @@ record_pypi "opencv-mcp-server" "opencv-mcp-server"
 record_pypi "FastMCP" "fastmcp"
 record_git_commit "julia-mcp" "/home/user/.local/share/julia-mcp"
 record_path "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
+record_file_path "MPFI Python compatibility binding" "${SITE_DIR}/mpfi.py"
+record_file_path "passagemath import alias" "${SITE_DIR}/passagemath.py"
+record_file_path "OpenCV 5 DNN compatibility module" "${SITE_DIR}/opencv_mcp_server/cv5_dnn_compat.py"
+record_file_path "YOLOv3 ONNX DNN model" "${HOME}/.local/share/opencv-mcp-models/yolov3-10.onnx"
+record_file_path "YuNet ONNX face model" "${HOME}/.local/share/opencv-mcp-models/face_detection_yunet_2023mar.onnx"
 "$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
 import json
 import sys
