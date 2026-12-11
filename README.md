@@ -309,13 +309,17 @@ After that, you can use WorkBuddy as discussed in [Section&nbsp;4.2](#42-using-w
 
 **Connection Issues:**
 If your internet connection is unstable, it may take a few attempts to download the image.
-The image is not small.
-This download issue only occurs during the first launch of the image&nbsp;(or if you update it later on).
-If you experience connection issues, you can combine the [script-based execution](#31-run-it-via-provided-script) with our [`tryForever.sh`](https://thomasweise.github.io/posts/2026-03-09-repeating-until-success-linux) shell script.
+The image is not small, it is many gigabytes large due to all of the tools it contains.
+So the download will take some time.
+Then again, the download only happens during the first launch of the image&nbsp;(or if you update it later on).
+Our [script-based execution](#31-run-it-via-provided-script) automatically attempts a domestic chinese mirror if the first download fails.
+If you still experience connection issues, you can combine the [script-based execution](#31-run-it-via-provided-script) with our [`tryForever.sh`](https://thomasweise.github.io/posts/2026-03-09-repeating-until-success-linux) shell script.
 
 
 ### 3.1. Run it via provided Script
 Under Ubuntu Linux, you can run the container with script [`workbuddy_cs_run.sh`](https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_run.sh).
+If the container image is not yet downloaded to your machine, this script will automatically download it.
+Moreover, if the direct download from GitHub/GHCR fails, it will automatically attempt a domestic chinese mirror.
 This script will take three optional parameters:
 
 - The directory to mount into WorkBuddy, by default `"/tmp/workbuddy"`.
