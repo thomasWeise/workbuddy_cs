@@ -15,13 +15,13 @@ fail() {
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 STORE="$VENV_SITE/jupymcp/store.py"
 
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp notebook path handling."
 [ -f "$STORE" ] || fail "jupymcp store.py not found at $STORE"
 
-${VIRTUAL_ENV}/bin/python3 - "$STORE" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$STORE" <<'PY'
 import pathlib
 import sys
 
@@ -88,7 +88,7 @@ grep -Fq 'fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace 
   || fail "jupymcp absolute-path patch did not land"
 
 # Verify both the new acceptance rule and the unchanged security boundary.
-${VIRTUAL_ENV}/bin/python3 - "$VENV_SITE" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$VENV_SITE" <<'PY'
 import sys
 import tempfile
 from pathlib import Path

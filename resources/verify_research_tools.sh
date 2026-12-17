@@ -60,6 +60,7 @@ ok "just recipe"
 
 "$PY" - <<'PY' || fail "DuckDB SQL query"
 import duckdb
+
 rows = duckdb.sql("select 42").limit(1).fetchall()
 assert rows == [(42,)], rows
 PY
@@ -68,6 +69,7 @@ ok "DuckDB SQL query"
 printf 'answer: 42\n' > "$WORK/conf.yaml"
 "$PY" - "$WORK/conf.yaml" <<'PY' || fail "Hydra and OmegaConf config"
 import sys
+
 import hydra
 import omegaconf
 from omegaconf import OmegaConf

@@ -40,8 +40,8 @@ PY
   identity_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"image_path":sys.argv[1],"source_space":"BGR","target_space":"BGR"}))' "$image")"
 
   # OpenCV 5 compatibility check: the ONNX YOLO model must load and run through
-  # the MCP tools, not merely be present in the model directory. The image is
-  # generated above from plain shapes and contains no people.
+  # the MCP tools, not merely be present in the model directory.
+  # The image is generated above from plain shapes and contains no people.
   [ -f "$object_image" ] \
     || fail "$name: object detection test image missing at $object_image"
   object_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"image_path":sys.argv[1],"confidence_threshold":0.5,"draw":False}))' "$object_image")"
@@ -79,8 +79,9 @@ PY
       skip "$name: detect_objects_tool tool not advertised"
     fi
 
-    # These two tools open a viewer in the unpatched server. The verify_mcp_servers
-    # xdg-open canary fails the whole run if either viewer call still happens.
+    # These two tools open a viewer in the unpatched server.
+    # The verify_mcp_servers xdg-open canary fails the whole run if either
+    # viewer call still happens.
     if mcp_has_tool "$config" save_image_tool; then
       local save_args
       save_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"path_in":sys.argv[1],"path_out":sys.argv[2]}))' "$image" "$dir/saved-${client}.png")"

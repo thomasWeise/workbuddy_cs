@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
 # Host-side helper for the GitHub Actions post-build verification of
-# workbuddy_cs. It mirrors the workbuddy_plain helper: build an image, then
-# start it through the real start_session.sh path with fresh named volumes and
-# re-run the cs functionality checks inside the fully constructed container.
+# workbuddy_cs.
+# It mirrors the workbuddy_plain helper: build an image, then start it through
+# the real start_session.sh path with fresh named volumes and re-run the cs
+# functionality checks inside the fully constructed container.
 set -o pipefail
 set -o nounset
 set -o errexit
@@ -37,6 +38,8 @@ chmod 777 "$sharedDir"
 docker volume create "$configVol" >/dev/null
 docker volume create "$workspaceVol" >/dev/null
 
+# This cleanup function is invoked through the EXIT trap below.
+# shellcheck disable=SC2329
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   docker volume rm -f "$configVol" "$workspaceVol" >/dev/null 2>&1 || true

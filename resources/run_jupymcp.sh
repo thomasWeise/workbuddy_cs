@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
-# Launch jupymcp from a user-writable directory. jupymcp creates Jupyter
-# kernel connection files relative to its current working directory, so
-# inheriting a read-only cwd such as / makes kernel startup fail with EACCES.
+# Launch jupymcp from a user-writable directory.
+# jupymcp creates Jupyter kernel connection files relative to its current
+# working directory, so inheriting a read-only cwd such as / makes kernel
+# startup fail with EACCES.
 set -o pipefail
 set -o nounset
 set -o errexit

@@ -14,7 +14,7 @@ fail() {
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 
 VIDEO="$VENV_SITE/opencv_mcp_server/video_processing.py"
 BASICS="$VENV_SITE/opencv_mcp_server/image_basics.py"
@@ -40,7 +40,7 @@ if ! grep -Fq '"BGR": cv2.COLOR_BGR2BGR,  # Identity' "$BASICS"; then
     || fail "COLOR_BGR2BGR pattern missing; upstream changed, review/remove this fix"
   echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: COLOR_BGR2BGR already fixed upstream"
 else
-${VIRTUAL_ENV}/bin/python3 - "$BASICS" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$BASICS" <<'PY'
 import pathlib
 import sys
 
@@ -72,7 +72,7 @@ grep -Fq 'if conversion_code is not None' "$BASICS" \
 # OpenCV 5.x has no cv2.COLOR_HSL2BGR; the tool must use COLOR_HLS2BGR.
 # The generated reverse map also lacked all BGR_* forward keys, so conversions
 # with source_space="BGR" failed even after the crash was removed.
-${VIRTUAL_ENV}/bin/python3 - "$BASICS" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$BASICS" <<'PY'
 import pathlib
 import sys
 
@@ -84,8 +84,9 @@ old = '''    # Create reverse mappings
         if src != "BGR":
             color_space_map[src + "_BGR"] = eval(f"cv2.COLOR_{src}2BGR")
 '''
-new = '''    # Create explicit forward and reverse mappings. OpenCV 5.x does not expose
-    # cv2.COLOR_HSL2BGR; the HSL name maps to OpenCV's HLS constants.
+new = '''    # Create explicit forward and reverse mappings.
+    # OpenCV 5.x does not expose cv2.COLOR_HSL2BGR; the HSL name maps to
+    # OpenCV's HLS constants.
     color_space_map.update({
         "BGR_BGR": None,
         "BGR_RGB": cv2.COLOR_BGR2RGB,
@@ -137,16 +138,17 @@ grep -Fq '"BGR_GRAY": cv2.COLOR_BGR2GRAY' "$BASICS" \
   || fail "OpenCV BGR forward mapping patch did not land"
 
 # --- B-06: viewer launches block MCP tool responses -------------------------
-# The wrapper calls xdg-open synchronously after saving images and videos. In a
-# container this can hang the server and opens unwanted windows. There are two
-# viewer helpers: one in utils.py and a second, local copy in
-# video_processing.py. Disable both; the cv2 save operations remain unchanged.
+# The wrapper calls xdg-open synchronously after saving images and videos.
+# In a container this can hang the server and open unwanted windows.
+# There are two viewer helpers: one in utils.py and a second, local copy in
+# video_processing.py.
+# Disable both; the cv2 save operations remain unchanged.
 UTILS="$VENV_SITE/opencv_mcp_server/utils.py"
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching OpenCV viewer side effects (B-06)."
 [ -f "$UTILS" ] || fail "opencv utils.py not found at $UTILS"
 [ -f "$VIDEO" ] || fail "opencv video_processing.py not found at $VIDEO"
 
-${VIRTUAL_ENV}/bin/python3 - "$UTILS" "$VIDEO" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$UTILS" "$VIDEO" <<'PY'
 import pathlib
 import re
 import sys
@@ -161,11 +163,11 @@ else:
 
     image_pat = re.compile(
         r"def open_image_with_system_viewer\(image_path: str\) -> None:.*?(?=\ndef open_video_with_system_viewer)",
-        re.S,
+        re.DOTALL,
     )
     video_pat = re.compile(
         r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\ndef get_video_output_folder)",
-        re.S,
+        re.DOTALL,
     )
     image_new = '''def open_image_with_system_viewer(image_path: str) -> None:
     """Disabled for MCP: do not launch a GUI image viewer."""
@@ -196,7 +198,7 @@ if "xdg-open" not in v:
 else:
     local_video_pat = re.compile(
         r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\n# Tool implementations)",
-        re.S,
+        re.DOTALL,
     )
     local_video_new = '''def open_video_with_system_viewer(video_path: str) -> None:
     """Disabled for MCP: do not launch a GUI video player."""
@@ -224,8 +226,9 @@ done
 
 # --- B-07: OpenCV 5 removed the Darknet importer ---------------------------
 # OpenCV 5.1.0 has neither cv2.dnn.readNetFromDarknet nor a "darknet" mode in
-# cv2.dnn.readNet.  Use the ONNX version of YOLOv3 instead and keep the legacy
-# tool output format via a small compatibility module.
+# cv2.dnn.readNet.
+# Use the ONNX version of YOLOv3 instead and keep the legacy tool output format
+# via a small compatibility module.
 COMPAT_SRC="${COMPAT_SRC:-/tmp/cv5_dnn_compat.py}"
 [ -f "$COMPAT_SRC" ] \
   || fail "cv5_dnn_compat.py was not provided at $COMPAT_SRC (set COMPAT_SRC)"
@@ -244,7 +247,7 @@ VIDEO="$VENV_SITE/opencv_mcp_server/video_processing.py"
 [ -f "$CV" ] || fail "opencv computer_vision.py not found at $CV"
 [ -f "$VIDEO" ] || fail "opencv video_processing.py not found at $VIDEO"
 
-${VIRTUAL_ENV}/bin/python3 - "$CV" "$VIDEO" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$CV" "$VIDEO" <<'PY'
 import pathlib
 import re
 import sys
@@ -330,7 +333,7 @@ video = video.replace(loader_old, loader_new)
 # Image tool: replace output-layer discovery, blob, and legacy detection loop.
 cv_parse_re = re.compile(
     r"        # Get output layer names\n.*?(?=        # Apply non-maximum suppression)",
-    re.S,
+    re.DOTALL,
 )
 cv_parse_new = '''        # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
         boxes, confidences, class_ids = yolo_onnx_detections(
@@ -345,7 +348,7 @@ if n != 1:
 # Video tools: two copies of the per-frame blob + legacy detection loop.
 video_parse_re = re.compile(
     r"            # Create a blob from the frame\n.*?(?=            # Apply non-maximum suppression)",
-    re.S,
+    re.DOTALL,
 )
 video_parse_new = '''            # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
             boxes, confidences, class_ids = yolo_onnx_detections(
@@ -358,7 +361,8 @@ if n != 2:
     raise SystemExit(f"FAIL: video_processing.py detection loop replacement count={n}")
 
 # OpenCV 5's NMSBoxes returns numpy scalars; the legacy loop indexes them as
-# sequences. Normalize to plain Python integers before drawing results.
+# sequences.
+# Normalize to plain Python integers before drawing results.
 nms_re = re.compile(
     r"(?P<indent>[ \t]+)# Ensure indices is properly formatted "
     r"\(OpenCV 4\.5\.4\+ compatibility\)\n"
@@ -389,7 +393,7 @@ video = video.replace(idx_old, idx_new)
 # --- B-08: OpenCV 5 removed the Caffe importer (DNN face detection) --------
 face_re = re.compile(
     r"        elif method\.lower\(\) == 'dnn':\n.*?(?=        else:\n            raise ValueError\(f\"Unsupported face detection method)",
-    re.S,
+    re.DOTALL,
 )
 face_new = '''        elif method.lower() == 'dnn':
             # cv5_dnn_compat: OpenCV 5 has no readNetFromCaffe; use YuNet ONNX.
@@ -483,10 +487,9 @@ curl -fsSL --retry 3 -o "$MODEL_DIR/coco.names" \
 rm -f "$MODEL_DIR/yolov3.weights" "$MODEL_DIR/yolov3.cfg"
 
 # In-build smoke test: both ONNX models must actually load and run.
-OPENCV_DNN_MODELS_DIR="$MODEL_DIR" ${VIRTUAL_ENV}/bin/python3 - <<'PY'
+OPENCV_DNN_MODELS_DIR="$MODEL_DIR" "${VIRTUAL_ENV}/bin/python3" - <<'PY'
 import cv2
 import numpy as np
-
 from opencv_mcp_server.cv5_dnn_compat import (  # noqa: E402
     detect_faces_yunet,
     load_face_detector_yunet,

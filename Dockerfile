@@ -16,8 +16,9 @@ ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 ARG CVC5_VERSION="cvc5-1.5.0"
 
 # HOME is intentionally declared after the root-only build step below, so that
-# step keeps the default /root. CARGO_HOME is needed by that step and is
-# therefore pinned here; start_session.sh sets HOME to the same path at runtime.
+# step keeps the default /root.
+# CARGO_HOME is needed by that step and is therefore pinned here.
+# start_session.sh sets HOME to the same path at runtime.
 ENV CARGO_HOME=/home/user/.cargo
 ENV RUSTUP_DIST_SERVER=https://rsproxy.cn
 ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
@@ -186,7 +187,8 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
 
 
 # The root-only build step is complete; HOME can now be set before the COPY
-# below, which needs it. The later root-only GIMP step does not read HOME.
+# below, which needs it.
+# The later root-only GIMP step does not read HOME.
 ENV HOME=/home/user
 
 # configure Rust, cargo, etc. to use domestic mirrors
@@ -243,10 +245,11 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
 ENV PATH="${HOME}/.elan/bin:${HOME}/mathlib4:${HOME}/.juliaup/bin:${HOME}/.julia/bin:${HOME}/.local/bin:${PATH}"
 
 
-# Setting up the MCP files. The JSON is a template: expand the paths from the
-# image environment so that changing VIRTUAL_ENV or HOME cannot leave stale
-# hard-coded paths behind. PATH at this point already contains the venv and all
-# tool directories added above.
+# Setting up the MCP files.
+# The JSON is a template: expand the paths from the image environment so that
+# changing VIRTUAL_ENV or HOME cannot leave stale hard-coded paths behind.
+# PATH at this point already contains the venv and all tool directories added
+# above.
 # Keep a canonical copy outside .workbuddy: at runtime a config volume is
 # mounted there and would hide this file from the post-build verifier.
 RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \

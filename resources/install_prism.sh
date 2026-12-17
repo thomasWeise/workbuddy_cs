@@ -27,8 +27,9 @@ ln -sf /opt/prism/prism/bin/prism /usr/local/bin/prism
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing the PRISM version."
 prism -version
 
-# Functional smoke tests. PRISM's -pf switch takes an inline property string;
-# a properties file is supplied as a positional argument.
+# Functional smoke tests.
+# PRISM's -pf switch takes an inline property string; a properties file is
+# supplied as a positional argument.
 SMOKE_DIR="$(mktemp -d)"
 trap 'rm -rf "$SMOKE_DIR"' EXIT
 cat > "$SMOKE_DIR/smoke.pm" <<'EOF'

@@ -13,7 +13,7 @@ fail() {
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 
 SERVER="$VENV_SITE/z3smt_mcp/server.py"
 TRANSLATOR="$VENV_SITE/z3smt_mcp/translator.py"
@@ -24,7 +24,7 @@ echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching z3smt-mcp for MCP 2.x and logic pro
 [ -f "$SERVER" ] || exit 0
 [ -f "$SOLVER" ] || fail "z3smt solver.py not found at $SOLVER"
 
-${VIRTUAL_ENV}/bin/python3 - "$SERVER" "$TRANSLATOR" "$SOLVER" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$SERVER" "$TRANSLATOR" "$SOLVER" <<'PY'
 import inspect
 import pathlib
 import sys

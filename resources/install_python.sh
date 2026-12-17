@@ -34,8 +34,8 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Virtual environment ${VIRTUAL_ENV} is acti
 
 
 # Do not keep wheel archives: on a 20+ GiB image the pip cache alone can cost
-# several GiB of runner disk and final image size. This applies to child scripts
-# (MCP and NLP installs) as well.
+# several GiB of runner disk and final image size.
+# This applies to child scripts (MCP and NLP installs) as well.
 export PIP_NO_CACHE_DIR=1
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing pip Packages."

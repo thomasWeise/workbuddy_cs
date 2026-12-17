@@ -2,9 +2,11 @@
 
 # Build-time verification orchestrator for workbuddy_cs.
 # It runs as user 'user' at the very end of the cs Dockerfile, after the
-# version report has been generated. The actual functional checks are the ones
-# already maintained in record_versions.sh; this wrapper guards the build
-# preconditions and invokes that script in verify-only mode.
+# version report has been generated.
+# The actual functional checks are the ones already maintained in
+# record_versions.sh.
+# This wrapper guards the build preconditions and invokes that script in
+# verify-only mode.
 set -o pipefail
 set -o errtrace
 set -o nounset
@@ -29,7 +31,7 @@ VERSION_REPORT="${HOME}/workbuddy_cs_versions.md"
   || fail "version report '$VERSION_REPORT' is missing or empty"
 
 check_runtime_aliases() {
-  local venv_real pyver nodever dir exe prefix bin name
+  local venv_real pyver nodever exe prefix bin name
   venv_real="$(readlink -f /home/user/venv)"
   pyver="$(sed -n '1p' /home/user/.workbuddy/binaries/python/versions/current 2>/dev/null || true)"
   nodever="$(sed -n '1p' /home/user/.workbuddy/binaries/node/versions/current 2>/dev/null || true)"

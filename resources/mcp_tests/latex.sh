@@ -25,7 +25,9 @@ EOF
   figure_image="$texdir/mcp-verify-figure.png"
   "${VIRTUAL_ENV}/bin/python3" - "$figure_image" <<'PY' || return 1
 import sys
+
 from PIL import Image
+
 Image.new("RGB", (32, 32), (120, 160, 200)).save(sys.argv[1])
 PY
   figure_tex="$texdir/mcp-verify-figure.tex"
@@ -36,7 +38,9 @@ MCP figure smoke test.
 \end{document}
 EOF
   figure_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$figure_tex" "$figure_image" "$texdir/mcp-verify-figure.pdf" <<'PY'
-import json, sys
+import json
+import sys
+
 tex, image, pdf = sys.argv[1:]
 print(json.dumps([
     {"tool": "insert_figure", "args": {"file_path": tex, "image_path": image}},

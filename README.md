@@ -45,7 +45,7 @@ Do not use this image in a rootful Docker environment.
 
 **Typical use cases:**
 - Carry out an end-to-end computer-science research task inside one reproducible container.
-- Let WorkBuddy read and write a selected host folder through `/w` while its own configuration and sessions stay in separate volumes.
+- Let WorkBuddy read and write a selected host folder through `/workspace` or `/w` while its own configuration and sessions stay in separate volumes.
 - Prove an invariant in Lean, search for counterexamples with Z3 or cvc5, and check quantitative models with PRISM and Storm.
 - Implement and benchmark algorithms in Python, C++, Julia, or Rust, then analyze the results with the Python data stack.
 - Digitize figures from papers, run OCR, and compile the result into a LaTeX report with Biber.
@@ -147,6 +147,11 @@ Use optimization when there is a concrete objective &mdash; cost, error, runtime
 Use [GLPK](https://www.gnu.org/software/glpk) and its `glpsol` command for linear and mixed-integer programming, especially for small and medium optimization models that should be solved from a file or a script.
 Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer programming, and quadratic programming; the native `highs` command and the Python package [highspy](https://pypi.org/project/highspy) are both available.
 These solvers are also useful from SageMath and Python workflows when a proof or experiment needs an exact or high-quality numerical optimum.
+Use [OR-Tools](https://developers.google.com/optimization) for constraint programming, routing, scheduling, assignment, and linear and integer optimization.
+Use [PuLP](https://coin-or.github.io/pulp) to formulate linear and mixed-integer programs in Python and dispatch them to GLPK, HiGHS, SCIP, OR-Tools, or other configured solvers.
+Use [Pyomo](https://pyomo.readthedocs.io) to build solver-independent algebraic optimization models for linear, mixed-integer, nonlinear, and stochastic programming.
+Use [PySCIPOpt](https://pyscipopt.readthedocs.io) to formulate and solve mixed-integer programs through the SCIP Optimization Suite from Python.
+The PySCIPOpt wheel includes the SCIP library needed by its Python interface, so no separate `scip` command is required for Python use.
 
 
 ### 2.2. Programming Languages and Software Engineering
@@ -232,7 +237,8 @@ A researcher can ask WorkBuddy to use Hydra to sweep parameters, Optuna to tune 
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
 Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
-Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optimization, [PySAT](https://pysathq.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
+Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optimization and with [CBC](https://github.com/coin-or/Cbc) through [CyLP](https://github.com/coin-or/CyLP) for mixed-integer linear optimization, [PySAT](https://pysathq.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
+Use [NetworkX](https://networkx.org) alongside python-igraph for graph creation, traversal, centrality, shortest paths, matching, components, and community-detection algorithms.
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
@@ -354,7 +360,7 @@ If the container image is not yet downloaded to your machine, this script will a
 Moreover, if the direct download from GitHub/GHCR fails, it will automatically attempt a domestic Chinese mirror.
 This script will take three optional parameters:
 
-- The directory to [mount into WorkBuddy](#33-sharing-files-with-workbuddy), by default `"/tmp/workbuddy"`.
+- The directory to mount into WorkBuddy, by default `"/tmp/workbuddy"`.
   This folder will be created if it does not exist.
   You can point this to some folder with data in it that you want to share.
   The default setting just uses a temporary folder, where nothing important should be stored.
@@ -399,35 +405,6 @@ docker run -it --rm \
 These data are stored in the writable layer of the container.
 If you move to another version of our images, that data will be lost.
 The scripts should be able to save the data.
-
-
-### 3.3. Sharing files with WorkBuddy
-The directory supplied as the first parameter to the script&mdash;or the host path used in the manual `docker run` command&mdash;is bind-mounted at `/workspace` inside the container.
-The image also provides the shortcut `/w` and the legacy `/home/user/workbuddy-data` as symlinks to `/workspace`.
-This directory is meant for exchanging files with the host.
-It is not WorkBuddy's internal session directory:
-WorkBuddy still keeps configuration under `/home/user/.workbuddy` and session workspaces under `/home/user/WorkBuddy`, which are separate named volumes in the script-based launch.
-
-To let WorkBuddy read your files, refer to absolute paths under `/workspace` (or `/w`) in your prompt.
-To make generated files appear in the mounted host folder, explicitly instruct WorkBuddy to write there, e.g., "save the result as `/w/result.txt`".
-If no path is given, WorkBuddy writes into its own session workspace under `/home/user/WorkBuddy`, and those files will not appear on the host.
-Likewise, tools that accept file paths should be given absolute `/w/...` paths when their output should be shared.
-The launcher does not change WorkBuddy's internal project directory.
-
-Permissions are handled inside the container.
-An internal filesystem watchdog script recursively grants `a+rwx` to `/workspace` and logs every path whose mode actually changes to the session output.
-It then watches for `create`, `moved_to`, `close_write`, and `attrib` events and repeats the grant for new or modified paths.
-Symbolic links are skipped so that a link inside the workspace cannot be used to change a target outside it.
-No host-side `chmod` is required, and no global `umask` is changed, so WorkBuddy's internal files keep their normal permissions.
-
-If files created later by another host user remain inaccessible, then that user's UID is probably outside the UID range mapped into the rootless container.
-The watchdog logs such failures instead of hiding them.
-In that case, create the files as the user who launched the container, adjust their ownership/permissions on the host, or use a host-side ACL for that one directory.
-
-Check the session log for `inotifywait is not installed` or `filesystem watchdog not found or not executable`: in either case, only the initial permission pass may run, or none at all.
-
-Hard links are a final edge case:
-Changing the mode of a hard-linked file inside `/workspace` also changes the same inode under any other name on the host.
 
 
 ## 4. Usage

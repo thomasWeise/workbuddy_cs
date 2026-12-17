@@ -159,7 +159,7 @@ docker run -it --rm \
   --name workbuddy_cs \
   --network host \
   --shm-size=1g \
-  -e DISPLAY=$DISPLAY \
+  -e DISPLAY="$DISPLAY" \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v "$sharedDir":/workspace \
   -v "$configVol":/home/user/.workbuddy \

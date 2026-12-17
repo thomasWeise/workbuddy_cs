@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Small ctypes binding for the system MPFI interval library.
 
 There is no maintained Python binding for MPFI on PyPI (the ``mpfi`` package

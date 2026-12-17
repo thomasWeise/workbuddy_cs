@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 # Specific tests for the jupymcp server.
-# The server's --workspace-root is /workspace. Test both the
-# original relative-path contract and the patched absolute-path form, then
-# verify that the path guard still rejects escape attempts.
+# The server's --workspace-root is /workspace.
+# Test both the original relative-path contract and the patched absolute-path
+# form, then verify that the path guard still rejects escape attempts.
 mcp_specific_jupyter() {
   local name="$1" config="$2" client base nb_dir rel_dir notebook abs_notebook sequence_args tool have venv_site
   local required=(create_notebook append_cell execute_cell read_notebook shutdown_notebook_session)
@@ -25,7 +25,9 @@ mcp_specific_jupyter() {
   for client in python node; do
     notebook="${rel_dir}/smoke-${client}.ipynb"
     sequence_args="$("${VIRTUAL_ENV}/bin/python3" - "$notebook" <<'PY'
-import json, sys
+import json
+import sys
+
 path = sys.argv[1]
 print(json.dumps([
     {"tool": "create_notebook", "args": {"path": path}},
@@ -44,7 +46,9 @@ PY
 
     abs_notebook="${nb_dir}/smoke-abs-${client}.ipynb"
     sequence_args="$("${VIRTUAL_ENV}/bin/python3" - "$abs_notebook" <<'PY'
-import json, sys
+import json
+import sys
+
 path = sys.argv[1]
 print(json.dumps([
     {"tool": "create_notebook", "args": {"path": path}},
@@ -93,7 +97,9 @@ PY
     for client in python node; do
       lifecycle_notebook="${rel_dir}/now-${client}-lifecycle.ipynb"
       lifecycle_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$lifecycle_notebook" <<'PY'
-import json, sys
+import json
+import sys
+
 path = sys.argv[1]
 print(json.dumps([
     {"tool": "create_notebook", "args": {"path": path}},

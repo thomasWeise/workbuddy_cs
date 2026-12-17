@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Replace the clangd --check invocation in clangd_mcp/server.py with the
-# attached-value form required by clangd 22. No-ops if the file or the
-# original line is absent. If the file is not writable, owner write
-# permission is temporarily added and the original mode is restored.
+# attached-value form required by clangd 22.
+# No-ops if the file or the original line is absent.
+# If the file is not writable, owner write permission is temporarily added and
+# the original mode is restored.
 
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
 set -o pipefail  # trace ERR through pipes
@@ -20,7 +21,7 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the clangd MCP server fixer scr
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
 TARGET="$VENV_SITE/clangd_mcp/server.py"
 OLD='cmd = [clangd, "--check", file_path]'

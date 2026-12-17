@@ -6,9 +6,10 @@ set -o errtrace  # trace ERR through 'time command' and other functions
 set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
 set -o errexit   # set -e : exit the script if any statement returns a non-true return value
 
-# Default mode records the version report after running the checks. The
-# --verify-only mode runs exactly the same functionality checks but does not
-# write a report; it is used by the build-time and post-build verifiers.
+# Default mode records the version report after running the checks.
+# The --verify-only mode runs exactly the same functionality checks but does not
+# write a report.
+# It is used by the build-time and post-build verifiers.
 case "${1:-report}" in
   report|--report) VERIFY_ONLY=0 ;;
   --verify-only) VERIFY_ONLY=1 ;;
@@ -163,6 +164,11 @@ require_python_import "numpy"
 require_python_import "scipy"
 require_python_import "statsmodels"
 require_python_import "cvxpy"
+require_python_import "cylp"
+require_python_import "ortools"
+require_python_import "pulp"
+require_python_import "pyomo"
+require_python_import "pyscipopt"
 require_python_import "duckdb"
 require_python_import "hydra"
 require_python_import "omegaconf"
@@ -171,6 +177,7 @@ require_python_import "pysat"
 require_python_import "pysmt"
 require_python_import "igraph"
 require_python_import "graphviz"
+require_python_import "networkx"
 require_python_import "sympy"
 require_python_import "einsteinpy"
 require_python_import "flint"
@@ -194,13 +201,14 @@ if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; 
   exit 1
 fi
 
-# Hydra's decorated CLI must work, not just its Python API. This catches the
-# Python 3.14 argparse incompatibility fixed by resources/fix_hydra.sh.
+# Hydra's decorated CLI must work, not just its Python API.
+# This catches the Python 3.14 argparse incompatibility fixed by
+# resources/fix_hydra.sh.
 HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
   || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create Hydra CLI check directory." >&2; exit 1; }
-# Extend the existing TMP cleanup instead of replacing it. Hydra writes
-# outputs/ relative to the current directory, so the CLI runs from this
-# private scratch directory and the whole directory is removed on exit.
+# Extend the existing TMP cleanup instead of replacing it.
+# Hydra writes outputs/ relative to the current directory, so the CLI runs from
+# this private scratch directory and the whole directory is removed on exit.
 POPPLER_WORK=""
 trap 'rm -f "$TMP"; [ -z "${HYDRA_CLI_WORK:-}" ] || rm -rf "$HYDRA_CLI_WORK"; [ -z "$POPPLER_WORK" ] || rm -rf "$POPPLER_WORK"' EXIT
 cat > "$HYDRA_CLI_WORK/cli.py" <<'PY'
@@ -350,10 +358,16 @@ record_pypi "mpmath" "mpmath"
 record_pypi "SciPy" "scipy"
 record_pypi "statsmodels" "statsmodels"
 record_pypi "CVXPY" "cvxpy"
+record_pypi "CyLP" "cylp"
+record_pypi "OR-Tools" "ortools"
+record_pypi "PuLP" "pulp"
+record_pypi "Pyomo" "pyomo"
+record_pypi "PySCIPOpt" "pyscipopt"
 record_pypi "PySAT" "python-sat"
 record_pypi "PySMT" "pysmt"
 record_pypi "python-igraph" "python-igraph"
 record_pypi "Graphviz (Python)" "graphviz"
+record_pypi "NetworkX" "networkx"
 record_pypi "scikit-learn" "scikit-learn"
 record_pypi "scikit-image" "scikit-image"
 record_pypi "XGBoost" "xgboost"
@@ -394,6 +408,7 @@ record_pypi "sense2vec" "sense2vec"
 "$PYTHON" - <<'PY' >> "$TMP" 2>/dev/null || true
 import spacy
 import spacy.util
+
 model = spacy.load("en_core_web_sm")
 print("- spaCy model en_core_web_sm, " + model.meta.get("version", "unknown") + ", " + str(spacy.util.get_package_path("en_core_web_sm")))
 PY
@@ -443,6 +458,7 @@ record_file_path "YuNet ONNX face model" "${HOME}/.local/share/opencv-mcp-models
 "$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
 import json
 import sys
+
 try:
     with open(sys.argv[1], encoding="utf-8") as handle:
         config = json.load(handle)

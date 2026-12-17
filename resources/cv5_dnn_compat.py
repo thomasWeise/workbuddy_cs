@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """OpenCV 5 compatibility helpers for opencv-mcp-server.
 
 OpenCV 5 removed the Darknet and Caffe importers.  This module loads the
@@ -123,7 +124,7 @@ def detect_faces_yunet(
     if rows is None:
         return faces
     for index, row in enumerate(np.asarray(rows).reshape(-1, 15)):
-        x, y, fw, fh = (int(round(float(v))) for v in row[:4])
+        x, y, fw, fh = (round(float(v)) for v in row[:4])
         faces.append(
             {
                 "index": index,

@@ -15,9 +15,10 @@ cd /tmp/
 # Install elan directly from its pinned release instead of going through Glean.
 # Glean v0.1.19 runs an unconditional mirror-list lookup (GetLatestVersion)
 # before *any* command; a DNS timeout to s3.jcloud.sjtu.edu.cn makes it panic,
-# which is what failed the publish verification build. A direct curl download
-# treats the same timeout as an ordinary failure and falls through to the next
-# URL. Glean had no flag or environment variable to skip that lookup.
+# which is what failed the publish verification build.
+# A direct curl download treats the same timeout as an ordinary failure and
+# falls through to the next URL.
+# Glean had no flag or environment variable to skip that lookup.
 #
 # The SJTU mirror is tried first so builds inside China never need GitHub.
 # The GitHub fallback uses ${GITHUB_PROXY} exactly like the other downloads in
@@ -66,8 +67,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Updating 'PATH'."
 export PATH="${HOME}/.elan/bin:${PATH}"
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): PATH is now '$PATH'."
 
-# We do not run 'elan self update' either. The elan version is pinned in the
-# Dockerfile, so another external self-update during the build is unnecessary.
+# We do not run 'elan self update' either.
+# The elan version is pinned in the Dockerfile, so another external self-update
+# during the build is unnecessary.
 ## echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now updating elan."
 ## elan self update
 
@@ -92,8 +94,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Loading cached mathlib4."
 lake exe cache get
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Building mathlib4."
-# Lake 5 (Lean 4.37) removed -j/--jobs. The mathlib cache was just fetched,
-# so use the default scheduler; no forced single-job build is possible.
+# Lake 5 (Lean 4.37) removed -j/--jobs.
+# The mathlib cache was just fetched, so use the default scheduler.
+# No forced single-job build is possible.
 lake build
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing Lean."

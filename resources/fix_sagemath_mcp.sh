@@ -13,7 +13,7 @@ fail() {
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 
 TARGET="$VENV_SITE/sagemath_mcp/tools/session.py"
 
@@ -21,7 +21,7 @@ echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching sagemath-mcp docs resource."
 
 [ -f "$TARGET" ] || fail "sagemath_mcp/tools/session.py not found at $TARGET"
 
-${VIRTUAL_ENV}/bin/python3 - "$TARGET" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$TARGET" <<'PY'
 import pathlib
 import sys
 

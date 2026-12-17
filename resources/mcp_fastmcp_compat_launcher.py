@@ -88,15 +88,15 @@ import types
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from mcp.server.mcpserver import Context, MCPServer
+    from mcp.server.mcpserver import Context
 
 __all__ = ["install", "is_installed", "main"]
 
 _MARKER = "_mcp_fastmcp_compat_installed"
 
-# 1.x FastMCP positional order after ``name``. In 2.x the second positional
-# argument is ``title``, so a bare positional remap is required to avoid a
-# silent mis-assignment of ``instructions`` -> ``title``.
+# 1.x FastMCP positional order after ``name``.
+# In 2.x the second positional argument is ``title``, so a bare positional remap
+# is required to avoid a silent mis-assignment of ``instructions`` -> ``title``.
 _V1_POSITIONAL_AFTER_NAME = ("instructions", "website_url", "icons")
 
 # Constructor arguments that 2.x moved to run()/app factories. 1.x code
@@ -346,9 +346,10 @@ def install() -> None:
     root.MCPServerError = exceptions.MCPServerError
     root.get_context = _get_context
     sys.modules[root.__name__] = root
-    setattr(server_pkg, "fastmcp", root)
+    server_pkg.fastmcp = root
 
-    # Submodule aliases. All of these lived under mcp.server.fastmcp in 1.x.
+    # Submodule aliases.
+    # All of these lived under mcp.server.fastmcp in 1.x.
     # Direct sys.modules aliasing keeps exception/class identity intact.
     submodules = (
         "context",
@@ -377,8 +378,9 @@ def install() -> None:
         if parent is not None:
             setattr(parent, attr, alias)
 
-    # Exception module needs the 1.x base-class name as well. Equivalence of
-    # ToolError/ResourceError is preserved because they are the same objects.
+    # Exception module needs the 1.x base-class name as well.
+    # Equivalence of ToolError/ResourceError is preserved because they are the
+    # same objects.
     compat_exceptions = sys.modules["mcp.server.fastmcp.exceptions"]
     compat_exceptions.FastMCPError = exceptions.MCPServerError
 
@@ -388,8 +390,9 @@ def install() -> None:
         compat_server.FastMCP = FastMCP
         compat_server.MCPServer = mcpserver.MCPServer
 
-    # Context.fastmcp -> Context.mcp_server. Context is a Pydantic model, but a
-    # plain property on the class is safe (it is not a model field).
+    # Context.fastmcp -> Context.mcp_server.
+    # Context is a Pydantic model, but a plain property on the class is safe
+    # because it is not a model field.
     context_cls = mcpserver.Context
     if not hasattr(context_cls, "fastmcp"):
         context_cls.fastmcp = property(  # type: ignore[attr-defined]

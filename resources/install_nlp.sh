@@ -14,6 +14,7 @@ python -m spacy download en_core_web_sm
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading more packages."
 python - <<'PY'
 import sys
+
 import nltk
 
 packages = [

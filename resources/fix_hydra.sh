@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail-fast patch for Hydra 1.3.8 on Python 3.14: argparse requires a string
-# for help=, but Hydra passes a LazyCompletionHelp object. Keep the lazy help
-# text by stringifying it when the parser is built.
+# for help=, but Hydra passes a LazyCompletionHelp object.
+# Keep the lazy help text by stringifying it when the parser is built.
 # If the expected source is not found, the build must fail so this fix is reviewed.
 set -o pipefail
 set -o errtrace
@@ -16,15 +16,15 @@ fail() {
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$(${VIRTUAL_ENV}/bin/python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 UTILS="$VENV_SITE/hydra/_internal/utils.py"
 
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching Hydra argparse help compatibility."
 [ -f "$UTILS" ] || fail "hydra/_internal/utils.py not found at $UTILS"
-${VIRTUAL_ENV}/bin/python3 -c 'import hydra' >/dev/null 2>&1 \
+"${VIRTUAL_ENV}/bin/python3" -c 'import hydra' >/dev/null 2>&1 \
   || fail "hydra is not importable in ${VIRTUAL_ENV}"
 
-${VIRTUAL_ENV}/bin/python3 - "$UTILS" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$UTILS" <<'PY'
 import pathlib
 import sys
 
@@ -69,8 +69,9 @@ if __name__ == "__main__":
     main()
 PY
 
-# Hydra writes outputs/ relative to the current directory. Keep the smoke test
-# inside the temporary work directory so it cannot pollute the caller's cwd.
+# Hydra writes outputs/ relative to the current directory.
+# Keep the smoke test inside the temporary work directory so it cannot pollute
+# the caller's cwd.
 (
   cd "$WORK" || fail "cannot enter temp directory"
 

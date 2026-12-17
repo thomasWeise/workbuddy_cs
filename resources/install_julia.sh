@@ -15,8 +15,9 @@ fi
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): We explicitly set PATH."
 export PATH="${HOME}/.juliaup/bin:${PATH}"
 
-# juliaup is the official Julia installer and version manager. With
-# --add-to-path=no it does not edit shell startup files; the image ENV handles PATH.
+# juliaup is the official Julia installer and version manager.
+# With --add-to-path=no it does not edit shell startup files.
+# The image ENV handles PATH.
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading and executing the Julia setup."
 curl -fsSL https://install.julialang.org \
   | sh -s -- --yes --add-to-path=no
@@ -25,9 +26,9 @@ curl -fsSL https://install.julialang.org \
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Make the shims visible in this shell."
 hash -r
 
-# The installer currently defaults to the "release" channel. JULIA_VERSION is
-# supplied by the Dockerfile so that builds are reproducible, so explicitly add
-# and select that exact version.
+# The installer currently defaults to the "release" channel.
+# JULIA_VERSION is supplied by the Dockerfile so that builds are reproducible.
+# Explicitly add and select that exact version.
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Julia Channel."
 JULIA_CHANNEL="${JULIA_VERSION:-release}"
 if [ "$JULIA_CHANNEL" != "release" ]; then
@@ -44,8 +45,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing Julia verification packages."
 julia -e 'using Pkg; Pkg.add(["IntervalArithmetic", "Nemo", "JuMP", "Revise", "TestEnv"])'
 
 # Install the lightweight Python MCP server that manages persistent Julia
-# sessions. Clone it to a user-owned, stable location and launch it with the
-# compatibility launcher, because it imports the mcp 1.x FastMCP API.
+# sessions.
+# Clone it to a user-owned, stable location and launch it with the compatibility
+# launcher, because it imports the mcp 1.x FastMCP API.
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now we install a Julia MCP server."
 JULIA_MCP_DIR="${HOME}/.local/share/julia-mcp"
 mkdir -p "${HOME}/.local/share"

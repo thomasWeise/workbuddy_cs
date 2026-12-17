@@ -2,7 +2,7 @@
 
 # Specific tests for the clangd MCP server.
 mcp_specific_clangd_mcp() {
-  local name="$1" config="$2" dir file args includes symbol
+  local name="$1" config="$2" dir file includes symbol
   dir="$WORK/clangd-specific"
   mkdir -p "$dir"
   file="$dir/sample.cpp"

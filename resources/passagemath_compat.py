@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Compatibility alias for the passagemath wheel family.
 
 The passagemath distributions deliberately expose their APIs through the

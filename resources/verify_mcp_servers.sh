@@ -3,10 +3,13 @@
 # Verify the MCP servers configured for workbuddy_cs.
 #
 # Every enabled server is tested with both a Python and a Node.js stdio MCP
-# client. Generic API tests are followed by optional server-specific tests
-# from resources/mcp_tests/. Generic tool errors are logged with full
-# arguments, result text and server stderr, but are nonfatal by default because
-# the generic sweep uses placeholder inputs. Specific tests are authoritative.
+# client.
+# Generic API tests are followed by optional server-specific tests from
+# resources/mcp_tests/.
+# Generic tool errors are logged with full arguments, result text and server
+# stderr, but are nonfatal by default because the generic sweep uses placeholder
+# inputs.
+# Specific tests are authoritative.
 # This script never aborts early: all errors are logged with context and the
 # final exit code is computed only at the end.
 
@@ -21,7 +24,8 @@ TESTS_DIR="$RESOURCES_DIR/mcp_tests"
 TIMEOUT="${MCP_VERIFY_TIMEOUT:-20}"
 # Generic tool errors are logged in full but are not fatal by default: the
 # generic sweep uses placeholder arguments and is a protocol smoke test, not a
-# semantic test. Server-specific tests use curated inputs and are authoritative.
+# semantic test.
+# Server-specific tests use curated inputs and are authoritative.
 # Set MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS=1 for a stricter diagnostic run.
 MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS="${MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS:-0}"
 
@@ -48,8 +52,9 @@ log "Configuration: $MCP_CONFIG"
 log "Resources: $RESOURCES_DIR"
 log "Per-request timeout: ${TIMEOUT}s"
 
-# Generate safe sample inputs once. Path-like tool arguments from the generic
-# sweep will be mapped to these by the clients via MCP_VERIFY_* variables.
+# Generate safe sample inputs once.
+# Path-like tool arguments from the generic sweep will be mapped to these by the
+# clients via MCP_VERIFY_* variables.
 SAMPLES="$WORK/samples"
 mkdir -p "$SAMPLES"
 REPO="$SAMPLES/repo"
@@ -68,6 +73,7 @@ EOF
 IMAGE_VALUE="$SAMPLES/sample.png"
 "${VIRTUAL_ENV}/bin/python3" - "$IMAGE_VALUE" <<'PY' || true
 import sys
+
 try:
     from PIL import Image
     Image.new('RGB', (16, 16), (30, 60, 90)).save(sys.argv[1])
@@ -100,8 +106,8 @@ export MCP_VERIFY_XDG_OPEN_LOG
 : > "$MCP_VERIFY_XDG_OPEN_LOG"
 cat > "$SHIMS/xdg-open" <<'EOF'
 #!/bin/sh
-# Canary, not a no-op: record every attempted GUI viewer launch. The OpenCV
-# MCP patch must keep this log empty for the whole verification run.
+# Canary, not a no-op: record every attempted GUI viewer launch.
+# The OpenCV MCP patch must keep this log empty for the whole verification run.
 printf '%s\n' "$*" >> "${MCP_VERIFY_XDG_OPEN_LOG:-/dev/null}"
 exit 0
 EOF
@@ -124,7 +130,10 @@ client_runner() {
 }
 
 # mcp_call <python|node> <config> <tool|prompt|resource> <name> <json-args>
-# Sets MCP_LAST_RESULT and MCP_LAST_SUMMARY. Returns 0 on success.
+# Sets MCP_LAST_RESULT and MCP_LAST_SUMMARY.
+# Returns 0 on success.
+# This function is invoked by sourced server-specific test files.
+# shellcheck disable=SC2329
 mcp_call() {
   local kind="$1" config="$2" method="$3" target="$4" json_args="{}"
   local runner out err rc ok
@@ -148,7 +157,9 @@ mcp_call() {
     return 1
   fi
   MCP_LAST_SUMMARY="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY'
-import json, sys
+import json
+import sys
+
 try:
     with open(sys.argv[1], encoding="utf-8") as handle:
         data = json.load(handle)
@@ -178,6 +189,8 @@ PY
   return 0
 }
 
+# This function is invoked by sourced server-specific test files.
+# shellcheck disable=SC2329
 mcp_result_contains() {
   local fragment="$1"
   case "$MCP_LAST_RESULT" in
@@ -186,6 +199,8 @@ mcp_result_contains() {
   esac
 }
 
+# This function is invoked by sourced server-specific test files.
+# shellcheck disable=SC2329
 mcp_result_not_contains() {
   local fragment="$1"
   case "$MCP_LAST_RESULT" in
@@ -194,6 +209,8 @@ mcp_result_not_contains() {
   esac
 }
 
+# This function is invoked by sourced server-specific test files.
+# shellcheck disable=SC2329
 mcp_has_tool() {
   local config="$1" tool="$2" key="$1:$2" out err runner
   if [ -n "${MCP_TOOL_CACHE[$key]+set}" ]; then
@@ -205,7 +222,9 @@ mcp_has_tool() {
   # shellcheck disable=SC2086
   $runner "$config" --list-tools > "$out" 2> "$err" || true
   if "${VIRTUAL_ENV}/bin/python3" - "$out" "$tool" <<'PY' >/dev/null 2>&1
-import json, sys
+import json
+import sys
+
 with open(sys.argv[1], encoding="utf-8") as handle:
     data = json.load(handle)
 tools = json.loads(data.get("resultText", "[]"))
@@ -241,7 +260,9 @@ if [ ! -f "$MCP_CONFIG" ]; then
 fi
 
 if ! "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" <<'PY' >/dev/null 2>&1
-import json, sys
+import json
+import sys
+
 with open(sys.argv[1], encoding="utf-8") as handle:
     config = json.load(handle)
 assert isinstance(config, dict)
@@ -254,7 +275,9 @@ then
 fi
 
 "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" > "$WORK/servers.tsv" <<'PY'
-import json, sys
+import json
+import sys
+
 with open(sys.argv[1], encoding="utf-8") as handle:
     config = json.load(handle)
 for name, entry in sorted(config.get("mcpServers", {}).items()):
@@ -299,7 +322,10 @@ while IFS=$'\t' read -r name disabled command args_joined; do
 
   server_env="$WORK/${name}.env.json"
   "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" "$name" > "$server_env" <<'PY'
-import json, os, sys
+import json
+import os
+import sys
+
 with open(sys.argv[1], encoding="utf-8") as handle:
     config = json.load(handle)
 entry = config.get("mcpServers", {}).get(sys.argv[2], {})
@@ -340,7 +366,9 @@ PY
       continue
     fi
     summary="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY' 2>&1 || true
-import json, sys
+import json
+import sys
+
 with open(sys.argv[1], encoding="utf-8") as handle:
     data = json.load(handle)
 c = data.get("counts", {})
