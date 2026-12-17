@@ -45,7 +45,7 @@ Do not use this image in a rootful Docker environment.
 
 **Typical use cases:**
 - Carry out an end-to-end computer-science research task inside one reproducible container.
-- Let WorkBuddy read and write a selected host folder through `/workspace` or `/w` while its own configuration and sessions stay in separate volumes.
+- Let WorkBuddy read and write a [selected host folder through `/w`](#33-sharing-files-with-workbuddy) while its own configuration and sessions stay in separate volumes.
 - Prove an invariant in Lean, search for counterexamples with Z3 or cvc5, and check quantitative models with PRISM and Storm.
 - Implement and benchmark algorithms in Python, C++, Julia, or Rust, then analyze the results with the Python data stack.
 - Digitize figures from papers, run OCR, and compile the result into a LaTeX report with Biber.
@@ -340,7 +340,7 @@ chmod +x workbuddy_cs_run.sh
 ```
 
 The script downloads the image, enables X11 access, creates the shared folder if needed, and starts WorkBuddy.
-The host folder is mounted at `/workspace` inside the container.
+The [host folder is mounted](#33-sharing-files-with-workbuddy) at `/workspace` inside the container.
 The shortcut `/w` points to the same place.
 WorkBuddy keeps its own configuration and sessions in separate named volumes, so use `/workspace` or `/w` when you want a file to appear on the host.
 
@@ -360,7 +360,7 @@ If the container image is not yet downloaded to your machine, this script will a
 Moreover, if the direct download from GitHub/GHCR fails, it will automatically attempt a domestic Chinese mirror.
 This script will take three optional parameters:
 
-- The directory to mount into WorkBuddy, by default `"/tmp/workbuddy"`.
+- The directory to [mount into WorkBuddy](#33-sharing-files-with-workbuddy), by default `"/tmp/workbuddy"`.
   This folder will be created if it does not exist.
   You can point this to some folder with data in it that you want to share.
   The default setting just uses a temporary folder, where nothing important should be stored.
@@ -405,6 +405,35 @@ docker run -it --rm \
 These data are stored in the writable layer of the container.
 If you move to another version of our images, that data will be lost.
 The scripts should be able to save the data.
+
+
+### 3.3. Sharing files with WorkBuddy
+The directory supplied as the first parameter to the script&mdash;or the host path used in the manual `docker run` command&mdash;is bind-mounted at `/workspace` inside the container.
+The image also provides the shortcut `/w` and the legacy `/home/user/workbuddy-data` as symlinks to `/workspace`.
+This directory is meant for exchanging files with the host.
+It is not WorkBuddy's internal session directory:
+WorkBuddy still keeps configuration under `/home/user/.workbuddy` and session workspaces under `/home/user/WorkBuddy`, which are separate named volumes in the script-based launch.
+
+To let WorkBuddy read your files, refer to absolute paths under `/workspace` (or `/w`) in your prompt.
+To make generated files appear in the mounted host folder, explicitly instruct WorkBuddy to write there, e.g., "save the result as `/w/result.txt`".
+If no path is given, WorkBuddy writes into its own session workspace under `/home/user/WorkBuddy`, and those files will not appear on the host.
+Likewise, tools that accept file paths should be given absolute `/w/...` paths when their output should be shared.
+The launcher does not change WorkBuddy's internal project directory.
+
+Permissions are handled inside the container.
+An internal filesystem watchdog script recursively grants `a+rwx` to `/workspace` and logs every path whose mode actually changes to the session output.
+It then watches for `create`, `moved_to`, `close_write`, and `attrib` events and repeats the grant for new or modified paths.
+Symbolic links are skipped so that a link inside the workspace cannot be used to change a target outside it.
+No host-side `chmod` is required, and no global `umask` is changed, so WorkBuddy's internal files keep their normal permissions.
+
+If files created later by another host user remain inaccessible, then that user's UID is probably outside the UID range mapped into the rootless container.
+The watchdog logs such failures instead of hiding them.
+In that case, create the files as the user who launched the container, adjust their ownership/permissions on the host, or use a host-side ACL for that one directory.
+
+Check the session log for `inotifywait is not installed` or `filesystem watchdog not found or not executable`: in either case, only the initial permission pass may run, or none at all.
+
+Hard links are a final edge case:
+Changing the mode of a hard-linked file inside `/workspace` also changes the same inode under any other name on the host.
 
 
 ## 4. Usage
