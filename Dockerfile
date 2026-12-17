@@ -1,14 +1,17 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.10
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.17
+
+# Restore the working directory to root.
+WORKDIR /
 
 USER root
 
 # Build-time pins; override with --build-arg if needed.
 ARG GITHUB_PROXY="https://ghproxy.net/"
 ARG PRISM_VERSION="v4.12"
-ARG LEAN_VERSION="v4.37.0-rc2"
+ARG LEAN_VERSION="v4.37.0"
 ARG ELAN_VERSION="v4.5.0"
-ARG JULIA_VERSION="1.13.4"
+ARG JULIA_VERSION="1.13.5"
 ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 ARG CVC5_VERSION="cvc5-1.5.0"
 
@@ -281,3 +284,6 @@ RUN --mount=type=bind,source=resources/record_versions.sh,target=/tmp/record_ver
 
 # Switching back to root.
 USER root
+
+# Set the working directory to the shared workbuddy workspace.
+WORKDIR /workspace

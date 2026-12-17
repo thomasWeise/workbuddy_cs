@@ -57,7 +57,7 @@ docker run --name "$container" \
   -v "$resources:/tmp/verify_resources:ro" \
   -v "$configVol:/home/user/.workbuddy" \
   -v "$workspaceVol:/home/user/WorkBuddy" \
-  -v "$sharedDir:/home/user/workbuddy-data" \
+  -v "$sharedDir:/workspace" \
   "$image" \
   /bin/bash -c 'cp -R /tmp/verify_resources /tmp/verify_resources_local && export MCP_VERIFY_RESOURCES=/tmp/verify_resources_local && install -m 0755 /tmp/verify_cs_inner.src /tmp/verify_cs_inner.sh && install -m 0755 /tmp/record_versions.src /tmp/record_versions.sh && install -m 0755 /tmp/verify_resources_local/verify_mcp_servers.sh /tmp/verify_mcp_servers.sh && exec /usr/local/bin/start_session.sh /tmp/verify_cs_inner.sh'
 status=$?

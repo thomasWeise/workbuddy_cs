@@ -7,7 +7,7 @@ set -o pipefail
 set -o nounset
 set -o errexit
 
-workspace="${HOME}/workbuddy-data"
+workspace="/workspace"
 mkdir -p "$workspace"
 if [ ! -d "$workspace" ] || [ ! -w "$workspace" ]; then
   echo "ERROR: jupymcp workspace is not writable: $workspace" >&2

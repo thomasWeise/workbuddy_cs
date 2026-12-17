@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Specific tests for the jupymcp server.
-# The server's --workspace-root is ${HOME}/workbuddy-data. Test both the
+# The server's --workspace-root is /workspace. Test both the
 # original relative-path contract and the patched absolute-path form, then
 # verify that the path guard still rejects escape attempts.
 mcp_specific_jupyter() {
@@ -17,7 +17,7 @@ mcp_specific_jupyter() {
   done
   [ "$have" -eq 1 ] || return 0
 
-  base="${HOME}/workbuddy-data"
+  base="/workspace"
   mkdir -p "$base"
   nb_dir="$(mktemp -d "$base/mcp-verify-jupyter.XXXXXX")" || return 1
   rel_dir="$(basename "$nb_dir")"

@@ -6,7 +6,7 @@ mcp_specific_latex_server() {
   if [ -n "${MCP_VERIFY_LATEX_FILE:-}" ] && [ -f "${MCP_VERIFY_LATEX_FILE}" ]; then
     texfile="${MCP_VERIFY_LATEX_FILE}"
   else
-    texdir="${LATEX_SERVER_BASE_PATH:-${HOME}/workbuddy-data}/mcp-verify-latex"
+    texdir="${LATEX_SERVER_BASE_PATH:-/workspace}/mcp-verify-latex"
     mkdir -p "$texdir"
     texfile="$texdir/sample.tex"
     cat > "$texfile" <<'EOF'

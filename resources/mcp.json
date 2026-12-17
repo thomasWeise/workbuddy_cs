@@ -104,7 +104,7 @@
       "env": {
         "HOME": "${HOME}",
         "PATH": "${PATH}",
-        "LATEX_SERVER_BASE_PATH": "${HOME}/workbuddy-data"
+        "LATEX_SERVER_BASE_PATH": "/workspace"
       },
       "disabled": false
     },
@@ -123,7 +123,7 @@
       "command": "${HOME}/run_jupymcp.sh",
       "args": [
         "--workspace-root",
-        "${HOME}/workbuddy-data"
+        "/workspace"
       ],
       "env": {
         "HOME": "${HOME}",

@@ -2,6 +2,7 @@
 
 # A WorkBuddy Docker image for Computer Science work.
 
+
 ## Table of Contents
 - [1. Introduction](#1-introduction)
 - [2. Tools Provided by this Image](#2-tools-provided-by-this-image)
@@ -24,7 +25,7 @@ This makes it practical to ask WorkBuddy to implement an algorithm, verify a pro
 This is an unofficial Docker image.
 It is not endorsed or supported by Tencent or WorkBuddy.**
 
-The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.10`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
+The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.17`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
 It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
@@ -34,6 +35,22 @@ Putting WorkBuddy into a [Docker](https://www.docker.com) container has two adva
 *(1)*&nbsp;we can have consistent installations of several tools directly contained in the image and
 *(2)*&nbsp;we are less likely to make errors that could mess up with our local data or systems configuration.
 We did have to weaken the normal WorkBuddy sandboxing to make this work, though, as explained in the [`workbuddy_plain` documentation](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
+
+**Before you start:**
+You need an Ubuntu Linux host with working [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) and an X11 desktop session.
+You need a WeChat account for the WorkBuddy login.
+You need enough disk space for this image and its toolchain, which is several gigabytes large.
+You also need network access for the first download and for any package installation during a local build.
+Do not use this image in a rootful Docker environment.
+
+**Typical use cases:**
+- Carry out an end-to-end computer-science research task inside one reproducible container.
+- Let WorkBuddy read and write a selected host folder through `/w` while its own configuration and sessions stay in separate volumes.
+- Prove an invariant in Lean, search for counterexamples with Z3 or cvc5, and check quantitative models with PRISM and Storm.
+- Implement and benchmark algorithms in Python, C++, Julia, or Rust, then analyze the results with the Python data stack.
+- Digitize figures from papers, run OCR, and compile the result into a LaTeX report with Biber.
+- Use the pre-configured MCP servers so that WorkBuddy can invoke proof, solver, algebra, notebook, LaTeX, Git, and literature tools directly during a conversation.
+- Do not treat this image as a strong sandbox for untrusted code or as a multi-user isolation boundary.
 
 
 ## 2. Tools Provided by this Image
@@ -303,33 +320,48 @@ This is especially useful because most Python packages are intentionally not ver
 
 
 ## 3. Run the Image
-You can either run this image via the provided script or manually.
+You can either run this image via the [provided script](#31-run-it-via-provided-script) or [manually](#32-run-it-by-hand-from-the-shell).
+The former has several advantages.
 Either way, after starting the container, you can log in as described in [Section&nbsp;4.1](#41-logging-in).
 After that, you can use WorkBuddy as discussed in [Section&nbsp;4.2](#42-using-workbuddy).
 
+**Quick start:**
+
+```bash
+curl -fsSLO https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_run.sh
+chmod +x workbuddy_cs_run.sh
+./workbuddy_cs_run.sh /path/to/shared/folder
+```
+
+The script downloads the image, enables X11 access, creates the shared folder if needed, and starts WorkBuddy.
+The host folder is mounted at `/workspace` inside the container.
+The shortcut `/w` points to the same place.
+WorkBuddy keeps its own configuration and sessions in separate named volumes, so use `/workspace` or `/w` when you want a file to appear on the host.
+
 **Connection Issues:**
 If your internet connection is unstable, it may take a few attempts to download the image.
-The image is not small, it is many gigabytes large due to all of the tools it contains.
-So the download will take some time.
-Then again, the download only happens during the first launch of the image&nbsp;(or if you update it later on).
-Our [script-based execution](#31-run-it-via-provided-script) automatically attempts a domestic chinese mirror if the first download fails.
+The image is not small.
+It is many gigabytes large due to all of the tools it contains.
+The download will take some time.
+The download only happens during the first launch of the image&nbsp;(or if you update it later on).
+Our [script-based execution](#31-run-it-via-provided-script) automatically attempts a domestic Chinese mirror if the first download fails.
 If you still experience connection issues, you can combine the [script-based execution](#31-run-it-via-provided-script) with our [`tryForever.sh`](https://thomasweise.github.io/posts/2026-03-09-repeating-until-success-linux) shell script.
 
 
 ### 3.1. Run it via provided Script
 Under Ubuntu Linux, you can run the container with script [`workbuddy_cs_run.sh`](https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_run.sh).
 If the container image is not yet downloaded to your machine, this script will automatically download it.
-Moreover, if the direct download from GitHub/GHCR fails, it will automatically attempt a domestic chinese mirror.
+Moreover, if the direct download from GitHub/GHCR fails, it will automatically attempt a domestic Chinese mirror.
 This script will take three optional parameters:
 
-- The directory to mount into WorkBuddy, by default `"/tmp/workbuddy"`.
+- The directory to [mount into WorkBuddy](#33-sharing-files-with-workbuddy), by default `"/tmp/workbuddy"`.
   This folder will be created if it does not exist.
   You can point this to some folder with data in it that you want to share.
   The default setting just uses a temporary folder, where nothing important should be stored.
   But you may also choose to mount a folder of a permanent nature.
-  This directory should have reading and writing permissions for the container.
-  The easiest way to do this is to `chmod 777 directory`.
-  The files created by WorkBuddy will have read permissions for you only, so you can tell it to give all files read/write permissions for everyone.
+  No host-side `chmod` is required.
+  The container-side filesystem watchdog grants access inside the mounted workspace after startup and keeps doing so for new or changed paths.
+  WorkBuddy keeps its own configuration and sessions in separate named volumes.
 - The version of the image to run, by default `"latest"`
 - The mode of the image to use.
   By default, this uses the image [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs) from the GitHub package repository.
@@ -357,7 +389,7 @@ docker run -it --rm \
   --shm-size=1g \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
-  -v /path/to/folder/you/want/to/mount/into/image:/home/user/workbuddy-data \
+  -v /path/to/folder/you/want/to/mount/into/image:/workspace \
   -v /etc/localtime:/etc/localtime:ro \
   -v /etc/timezone:/etc/timezone:ro \
   "ghcr.io/thomasweise/workbuddy_cs:latest"
@@ -369,8 +401,38 @@ If you move to another version of our images, that data will be lost.
 The scripts should be able to save the data.
 
 
+### 3.3. Sharing files with WorkBuddy
+The directory supplied as the first parameter to the script&mdash;or the host path used in the manual `docker run` command&mdash;is bind-mounted at `/workspace` inside the container.
+The image also provides the shortcut `/w` and the legacy `/home/user/workbuddy-data` as symlinks to `/workspace`.
+This directory is meant for exchanging files with the host.
+It is not WorkBuddy's internal session directory:
+WorkBuddy still keeps configuration under `/home/user/.workbuddy` and session workspaces under `/home/user/WorkBuddy`, which are separate named volumes in the script-based launch.
+
+To let WorkBuddy read your files, refer to absolute paths under `/workspace` (or `/w`) in your prompt.
+To make generated files appear in the mounted host folder, explicitly instruct WorkBuddy to write there, e.g., "save the result as `/w/result.txt`".
+If no path is given, WorkBuddy writes into its own session workspace under `/home/user/WorkBuddy`, and those files will not appear on the host.
+Likewise, tools that accept file paths should be given absolute `/w/...` paths when their output should be shared.
+The launcher does not change WorkBuddy's internal project directory.
+
+Permissions are handled inside the container.
+An internal filesystem watchdog script recursively grants `a+rwx` to `/workspace` and logs every path whose mode actually changes to the session output.
+It then watches for `create`, `moved_to`, `close_write`, and `attrib` events and repeats the grant for new or modified paths.
+Symbolic links are skipped so that a link inside the workspace cannot be used to change a target outside it.
+No host-side `chmod` is required, and no global `umask` is changed, so WorkBuddy's internal files keep their normal permissions.
+
+If files created later by another host user remain inaccessible, then that user's UID is probably outside the UID range mapped into the rootless container.
+The watchdog logs such failures instead of hiding them.
+In that case, create the files as the user who launched the container, adjust their ownership/permissions on the host, or use a host-side ACL for that one directory.
+
+Check the session log for `inotifywait is not installed` or `filesystem watchdog not found or not executable`: in either case, only the initial permission pass may run, or none at all.
+
+Hard links are a final edge case:
+Changing the mode of a hard-linked file inside `/workspace` also changes the same inode under any other name on the host.
+
+
 ## 4. Usage
 After you have started the container as described above, a WorkBuddy window will pop up.
+
 
 ### 4.1. Logging In
 When you start the container, you first need to log in.
@@ -559,9 +621,10 @@ WorkBuddy found all the necessities on its system.
 
 
 ### 4.4. Illustrative Algorithm-Research Example
-Assume that a researcher has designed a new randomized algorithm and wants to study it from several angles. A typical sequence of requests could be:
+Assume that a researcher has designed a new randomized algorithm and wants to study it from several angles.
+A typical sequence of requests could be:
 
-1. "Use `/home/user/workbuddy-data/myalgo` as working directory.
+1. "Use `/workspace/myalgo` as working directory.
    Create it if it does not exist.
    Set all permissions and access rights of all files and subdirectories that you will create in it to `777` and treat all further paths as relative to this directory."
 2. "Create `./alg` and implement algorithm `X` in both Python and C++.
@@ -594,7 +657,8 @@ It obviously does NOT apply to the WorkBuddy software, Docker itself, or anythin
 These are obviously under the copyright of their copyright holders.**
 
 All scripts here are free software: you can redistribute them and/or modify them under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-All scripts and programs here are distributed in the hope that they will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+All scripts and programs here are distributed in the hope that they will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the GNU General Public License for more details.
 You should have received a copy of the GNU General Public License along with them.
 If not, see <https://www.gnu.org/licenses/>.
 

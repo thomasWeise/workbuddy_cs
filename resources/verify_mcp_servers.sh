@@ -78,7 +78,7 @@ if [ ! -s "$IMAGE_VALUE" ]; then
   printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' \
     | base64 -d > "$IMAGE_VALUE" 2>/dev/null || true
 fi
-LATEX_BASE="${LATEX_SERVER_BASE_PATH:-${HOME}/workbuddy-data}"
+LATEX_BASE="${LATEX_SERVER_BASE_PATH:-/workspace}"
 mkdir -p "$LATEX_BASE" 2>/dev/null || true
 TEX_DIR="$(mktemp -d "$LATEX_BASE/mcp-verify-latex.XXXXXX" 2>/dev/null || true)"
 if [ -z "$TEX_DIR" ] || [ ! -d "$TEX_DIR" ]; then
