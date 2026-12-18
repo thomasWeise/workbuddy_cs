@@ -77,7 +77,7 @@ EOF
       mcp_call "$client" "$config" tool format_latex "$fmt_args" || return 1
       mcp_result_contains 'Formatted content written' || return 1
       mcp_result_not_contains 'No formatting changes' || return 1
-      grep -q $'\t\\item one' "$fmt_tex" || return 1
+      grep -Fq $'\t\\item one' "$fmt_tex" || return 1
     done
   else
     skip "$name: format_latex tool not advertised"
