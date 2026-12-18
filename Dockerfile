@@ -26,6 +26,7 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 # LibreOffice: install the GUI family only.
 # Do not add libreoffice-core-nogui; it breaks libreoffice-calc, libreoffice-impress and libreoffice-writer.
 RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
+    --mount=type=bind,source=resources/fix_sandbox_tools.sh,target=/tmp/fix_sandbox_tools.sh \
     --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
     --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
     --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
@@ -158,6 +159,8 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
     fc-cache -fv &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing TeX Life version." &&\
     tex --version &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral qpdf and Ghostscript launchers." &&\
+    /bin/bash /tmp/fix_sandbox_tools.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing Python version." &&\
     python3 --version &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up PRISM." &&\
@@ -204,6 +207,7 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     --mount=type=bind,source=resources/fix_hydra.sh,target=/tmp/fix_hydra.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
     --mount=type=bind,source=resources/fix_opencv_mcp.sh,target=/tmp/fix_opencv_mcp.sh \
+    --mount=type=bind,source=resources/fix_pulp_cylp.sh,target=/tmp/fix_pulp_cylp.sh \
     --mount=type=bind,source=resources/fix_jupyter_mcp.sh,target=/tmp/fix_jupyter_mcp.sh \
     --mount=type=bind,source=resources/fix_sagemath_mcp.sh,target=/tmp/fix_sagemath_mcp.sh \
     --mount=type=bind,source=resources/fix_z3smt_mcp.sh,target=/tmp/fix_z3smt_mcp.sh \

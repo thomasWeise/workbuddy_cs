@@ -55,6 +55,8 @@ grep -Fq '[chktex, "-q", "-v0", path.name]' "$QUALITY" \
   || fail "chktex -v0 pattern missing; upstream fixed or changed it, review/remove this patch"
 grep -Fq 'message=f"chktex exited with code {returncode}",' "$QUALITY" \
   || fail "chktex message pattern missing; upstream changed"
+grep -Fq '[latexindent, "-s", path.name]' "$QUALITY" \
+  || fail "format_latex silent-mode pattern missing; upstream changed"
 grep -Fq 'logger = logging.getLogger(__name__)' "$SERVER_SRC" \
   || fail "latex server logger setup missing; upstream changed"
 [ "$(grep -c 'await ctx.info(' "$SERVER_SRC")" -ge 2 ] \
@@ -88,12 +90,25 @@ if old_message not in q:
     raise SystemExit("FAIL: chktex message pattern not found")
 q = q.replace(old_chktex, new_chktex, 1)
 q = q.replace(old_message, new_message, 1)
+old_format = '[latexindent, "-s", path.name]'
+new_format = '[latexindent, path.name]'
+if q.count(old_format) != 1:
+    raise SystemExit("FAIL: format_latex silent-mode anchor is not unique")
+q = q.replace(old_format, new_format, 1)
 quality_path.write_text(q, encoding="utf-8")
 
 s = server_path.read_text(encoding="utf-8")
 replacements = {
-    'await ctx.info(f"Compiling {path.name} with {engine}...")': 'logger.info(f"Compiling {path.name} with {engine}...")',
-    'await ctx.info(f"Compiling project {file_path} with {engine}...")': 'logger.info(f"Compiling project {file_path} with {engine}...")',
+    (
+        'await ctx.info(f"Compiling {path.name} with {engine}...")'
+    ): (
+        'logger.info(f"Compiling {path.name} with {engine}...")'
+    ),
+    (
+        'await ctx.info(f"Compiling project {file_path} with {engine}...")'
+    ): (
+        'logger.info(f"Compiling project {file_path} with {engine}...")'
+    ),
 }
 for old, new in replacements.items():
     if old not in s:
@@ -273,6 +288,11 @@ grep -Fq 'message=(' "$QUALITY" \
 if grep -Fq '[chktex, "-q", "-v0", path.name]' "$QUALITY"; then
   fail "old chktex call still present"
 fi
+grep -Fq '[latexindent, path.name]' "$QUALITY" \
+  || fail "format_latex stdout patch did not land"
+if grep -Fq '[latexindent, "-s", path.name]' "$QUALITY"; then
+  fail "old silent format_latex call still present"
+fi
 grep -Fq 'logger.info(f"Compiling {path.name} with {engine}...")' "$SERVER_SRC" \
   || fail "file compilation logging patch did not land"
 grep -Fq 'logger.info(f"Compiling project {file_path} with {engine}...")' "$SERVER_SRC" \
@@ -308,6 +328,11 @@ TPL_INSTALLED="$INSTALLED_SRC/src/mcp_latex_server/resources/templates"
 [ -f "$TPL_INSTALLED/beamer_template.tex" ] || fail "installed beamer template not found"
 grep -Fq '[chktex, "-q", path.name]' "$QUALITY_INSTALLED" \
   || fail "chktex patch missing in installed copy"
+grep -Fq '[latexindent, path.name]' "$QUALITY_INSTALLED" \
+  || fail "format_latex patch missing in installed copy"
+if grep -Fq '[latexindent, "-s", path.name]' "$QUALITY_INSTALLED"; then
+  fail "old silent format_latex call still present in installed copy"
+fi
 grep -Fq 'logger.info(f"Compiling {path.name} with {engine}...")' "$SERVER_SRC_INSTALLED" \
   || fail "logging patch missing in installed copy"
 grep -Fq "$GRAPHICX_MARKER" "$AUTHORING_INSTALLED" \
@@ -353,6 +378,45 @@ for _ in range(2):
     if "\\includegraphics[width=0.8\\textwidth]{image.png}" not in content:
         raise SystemExit("FAIL: includegraphics line missing")
 print("OK: patched insert_figure adds graphicx exactly once")
+PY
+
+# Functional check for format_latex.
+# The silent mode of latexindent produces no stdout.
+# The patch must return and write the formatted document.
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying patched format_latex."
+LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TMP" <<'PY'
+import asyncio
+import pathlib
+import sys
+
+from mcp_latex_server.quality import format_latex
+
+root = pathlib.Path(sys.argv[1])
+tex = root / "format.tex"
+tex.write_text(
+    "\\documentclass{article}\n"
+    "\\begin{document}\n"
+    "\\begin{itemize}\n"
+    "\\item one\n"
+    "\\item two\n"
+    "\\end{itemize}\n"
+    "\\end{document}\n",
+    encoding="utf-8",
+)
+original = tex.read_text(encoding="utf-8")
+result = asyncio.run(format_latex("format.tex", in_place=True, snapshot=False))
+if not result.available:
+    raise SystemExit("FAIL: latexindent is unavailable to format_latex")
+if not result.changed:
+    raise SystemExit("FAIL: format_latex did not change unformatted content")
+if "\t\\item one" not in result.content:
+    raise SystemExit("FAIL: formatted content was not returned by format_latex")
+if tex.read_text(encoding="utf-8") != result.content:
+    raise SystemExit("FAIL: format_latex did not write formatted content in place")
+second = asyncio.run(format_latex("format.tex", in_place=False, snapshot=False))
+if second.changed or second.content != original.replace("\\item", "\t\\item"):
+    raise SystemExit("FAIL: format_latex is not idempotent on formatted content")
+print("OK: patched format_latex returns and writes formatted content")
 PY
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying built-in template variables."

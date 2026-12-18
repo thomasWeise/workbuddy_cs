@@ -21,7 +21,8 @@ PY="${VIRTUAL_ENV}/bin/python3"
 [ -x "$PY" ] || fail "venv python3 not found at $PY"
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+PDF_WORK=""
+trap 'rm -rf "$WORK"; [ -z "${PDF_WORK:-}" ] || rm -rf "$PDF_WORK"' EXIT
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ===== Additional research tools smoke tests ====="
 
@@ -99,6 +100,23 @@ if ! octave-cli --quiet --eval 'assert(2 + 3 == 5); disp("octave-ok")' > "$WORK/
 fi
 grep -q 'octave-ok' "$WORK/octave.out" || fail "octave-cli output: $(cat "$WORK/octave.out")"
 ok "octave-cli arithmetic"
+
+for cmd in qpdf gs; do
+  launcher="${HOME}/.local/bin/${cmd}"
+  [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
+    || fail "'$cmd' does not resolve to neutral launcher '$launcher'"
+done
+PDF_BASE="${LATEX_SERVER_BASE_PATH:-/workspace}"
+[ -d "$PDF_BASE" ] || fail "PDF workspace '$PDF_BASE' does not exist"
+PDF_WORK="$(mktemp -d "$PDF_BASE/wb-pdf-check.XXXXXX")" \
+  || fail "cannot create PDF check directory under '$PDF_BASE'"
+gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite \
+  -sOutputFile="$PDF_WORK/smoke.pdf" -c showpage > "$WORK/gs.out" 2>&1 \
+  || fail "Ghostscript could not write into '$PDF_BASE': $(cat "$WORK/gs.out")"
+[ -s "$PDF_WORK/smoke.pdf" ] || fail "Ghostscript produced an empty PDF"
+qpdf --check "$PDF_WORK/smoke.pdf" > "$WORK/qpdf.out" 2>&1 \
+  || fail "qpdf could not read a PDF in '$PDF_BASE': $(cat "$WORK/qpdf.out")"
+ok "qpdf and Ghostscript in the shared workspace"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all additional research tools smoke tests passed"
 exit 0

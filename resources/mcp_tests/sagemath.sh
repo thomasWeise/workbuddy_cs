@@ -33,6 +33,23 @@ mcp_specific_sagemath() {
       mcp_result_not_contains '83.0' || return 1
     done
   fi
+  if mcp_has_tool "$config" matrix_operation; then
+    for client in python node; do
+      log "TEST: $name matrix_operation exact rational via $client"
+      mcp_call "$client" "$config" tool matrix_operation \
+        '{"matrix":[[2,0],[0,2]],"operation":"inverse"}' || return 1
+      mcp_result_contains '1/2' || return 1
+      mcp_result_not_contains '0.5' || return 1
+    done
+  fi
+  if mcp_has_tool "$config" matrix_multiply; then
+    for client in python node; do
+      log "TEST: $name matrix_multiply large decimal string via $client"
+      mcp_call "$client" "$config" tool matrix_multiply \
+        '{"matrix_a":[["9007199254740993"]],"matrix_b":[[1]]}' || return 1
+      mcp_result_contains '9007199254740993' || return 1
+    done
+  fi
   if mcp_has_tool "$config" simplify_expression; then
     for client in python node; do
       log "TEST: $name simplify_expression trig identity via $client"

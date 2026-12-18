@@ -60,6 +60,29 @@ PY
     log "  $client: validate_latex returned a result"
   done
 
+  if mcp_has_tool "$config" format_latex; then
+    fmt_tex="$texdir/mcp-verify-format.tex"
+    for client in python node; do
+      cat > "$fmt_tex" <<'EOF'
+\documentclass{article}
+\begin{document}
+\begin{itemize}
+\item one
+\item two
+\end{itemize}
+\end{document}
+EOF
+      fmt_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"file_path":sys.argv[1],"in_place":True,"snapshot":False}))' "$fmt_tex")" || return 1
+      log "TEST: $name format_latex writes formatted content via $client"
+      mcp_call "$client" "$config" tool format_latex "$fmt_args" || return 1
+      mcp_result_contains 'Formatted content written' || return 1
+      mcp_result_not_contains 'No formatting changes' || return 1
+      grep -q $'\t\\item one' "$fmt_tex" || return 1
+    done
+  else
+    skip "$name: format_latex tool not advertised"
+  fi
+
   if mcp_has_tool "$config" count_words; then
     log "TEST: $name specific count_words via python"
     mcp_call python "$config" tool count_words "$args" || return 1

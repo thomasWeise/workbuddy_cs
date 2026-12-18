@@ -167,6 +167,32 @@ require_python_import "cvxpy"
 require_python_import "cylp"
 require_python_import "ortools"
 require_python_import "pulp"
+
+# PuLP 4.x removed the old LpProblem.add_var and no longer bundles CBC.
+# The image patches COIN_CMD to use CBC from cylp, so verify the current
+# formulation API and an actual COIN_CMD solve together.
+"${PYTHON}" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: PuLP COIN_CMD and CyLP CBC verification failed." >&2; exit 1; }
+import pulp
+
+if not hasattr(pulp.LpProblem, "add_variable"):
+    raise SystemExit("ERROR: pulp.LpProblem.add_variable is missing")
+solver = pulp.COIN_CMD(msg=False)
+if not solver.available():
+    raise SystemExit("ERROR: PuLP COIN_CMD is not available")
+problem = pulp.LpProblem("workbuddy_cs_smoke", pulp.LpMaximize)
+x = problem.add_variable("x", lowBound=0, cat="Integer")
+y = problem.add_variable("y", lowBound=0)
+problem += x + 2 * y
+problem += x <= 5.1
+problem += y <= 2.5
+stats = problem.solve(solver)
+if stats.status != pulp.LpSolveStatus.Optimal or not stats.has_solution:
+    raise SystemExit(f"ERROR: PuLP COIN_CMD status was {stats.status}")
+if abs(x.value() - 5.0) > 1e-7 or abs(y.value() - 2.5) > 1e-7:
+    raise SystemExit(f"ERROR: PuLP COIN_CMD solution was {x.value()}, {y.value()}")
+print("OK: PuLP COIN_CMD solves through CyLP CBC")
+PY
+
 require_python_import "pyomo"
 require_python_import "pyscipopt"
 require_python_import "duckdb"
@@ -239,6 +265,20 @@ PY
     exit 1
   fi
 )
+
+# The neutral launchers must be first on PATH for qpdf and Ghostscript.
+# Their canonical /usr/bin paths are subject to a sandbox executable rule.
+for cmd in qpdf gs; do
+  launcher="${HOME}/.local/bin/${cmd}"
+  if [ "$(command -v "$cmd" 2>/dev/null || true)" != "$launcher" ]; then
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: '$cmd' does not resolve to '$launcher'." >&2
+    exit 1
+  fi
+  [ -x "$launcher" ] \
+    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: launcher '$launcher' is missing." >&2; exit 1; }
+  grep -Fq 'fix_sandbox_tools.sh: neutral launcher' "$launcher" \
+    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: launcher '$launcher' has no sandbox marker." >&2; exit 1; }
+done
 
 # poppler-utils must be installed and able to render/extract a real PDF.
 for cmd in pdftoppm pdftotext pdfinfo gs; do
@@ -323,9 +363,24 @@ check(
     "SymPy MCP unit simplification patch",
 )
 check(
+    "server.py",
+    "for name, unit in units_dict.items():",
+    "SymPy MCP full unit registry patch",
+)
+check(
     "sagemath_mcp/tools/algebra.py",
     "hasattr(_v, 'is_integer')",
     "SageMath MCP exact-integer patch",
+)
+check(
+    "sagemath_mcp/tools/algebra.py",
+    "str(_v) if _v in QQ",
+    "SageMath MCP exact-rational patch",
+)
+check(
+    "latex_server/src/mcp_latex_server/quality.py",
+    "[latexindent, path.name]",
+    "LaTeX MCP format_latex stdout patch",
 )
 check(
     "sagemath_mcp/tools/core.py",
@@ -367,6 +422,7 @@ fi
 section "System"
 PRETTY_NAME="unknown"
 if [ -r /etc/os-release ]; then
+  # shellcheck disable=SC1091
   PRETTY_NAME="$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-unknown}")"
 fi
 printf -- '- Linux distribution, %s, /etc/os-release\n' "$PRETTY_NAME" >> "$TMP"
@@ -474,7 +530,9 @@ import spacy
 import spacy.util
 
 model = spacy.load("en_core_web_sm")
-print("- spaCy model en_core_web_sm, " + model.meta.get("version", "unknown") + ", " + str(spacy.util.get_package_path("en_core_web_sm")))
+version = model.meta.get("version", "unknown")
+location = spacy.util.get_package_path("en_core_web_sm")
+print(f"- spaCy model en_core_web_sm, {version}, {location}")
 PY
 printf -- '- NLTK data, present, /home/user/nltk_data\n' >> "$TMP"
 

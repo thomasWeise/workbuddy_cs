@@ -44,6 +44,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing pip Packages."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the Hydra CLI fix."
 /bin/bash /tmp/fix_hydra.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching PuLP COIN_CMD to use CyLP's CBC."
+/bin/bash /tmp/fix_pulp_cylp.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 /bin/bash /tmp/install_python_mcps.sh
 

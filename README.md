@@ -151,6 +151,7 @@ Use [HiGHS](https://highs.dev) for large-scale linear programming, mixed-integer
 These solvers are also useful from SageMath and Python workflows when a proof or experiment needs an exact or high-quality numerical optimum.
 Use [OR-Tools](https://developers.google.com/optimization) for constraint programming, routing, scheduling, assignment, and linear and integer optimization.
 Use [PuLP](https://coin-or.github.io/pulp) to formulate linear and mixed-integer programs in Python and dispatch them to GLPK, HiGHS, SCIP, OR-Tools, or other configured solvers.
+Use CBC through [CyLP](https://github.com/coin-or/CyLP); the image patches PuLP's `COIN_CMD` to call the CBC library embedded in `cylp`, so no separate CBC executable, `cbcbox`, or `pulp[cbc]` extra is needed.
 Use [Pyomo](https://pyomo.readthedocs.io) to build solver-independent algebraic optimization models for linear, mixed-integer, nonlinear, and stochastic programming.
 Use [PySCIPOpt](https://pyscipopt.readthedocs.io) to formulate and solve mixed-integer programs through the SCIP Optimization Suite from Python.
 The PySCIPOpt wheel includes the SCIP library needed by its Python interface, so no separate `scip` command is required for Python use.

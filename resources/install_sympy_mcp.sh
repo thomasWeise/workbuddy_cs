@@ -36,6 +36,10 @@ grep -Fq 'logger = logging.getLogger(__name__)' "$SERVER" \
   || fail "sympy-mcp logger setup missing; upstream changed"
 grep -Fq 'print("Starting MCP server with stdio transport")' "$SERVER" \
   || fail "stdout print pattern missing; upstream fixed or changed it, review/remove this patch"
+grep -Fq 'from sympy.physics.units import __dict__ as units_dict' "$SERVER" \
+  || fail "SymPy unit registry import missing; upstream changed it"
+grep -Fq '    # Add common units to local_vars' "$SERVER" \
+  || fail "SymPy unit initialization anchor missing; upstream changed it"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching SymPy MCP (stdout + vector calculus + units)."
 "$PYTHON" - "$SERVER" <<'PY'
@@ -100,6 +104,63 @@ text = replace_once(
     text, old_unit, new_unit, "quantity_simplify_units uses quantity_simplify"
 )
 
+old_units = """    # Add common units to local_vars
+    unit_vars = {
+        "meter": meter,
+        "second": second,
+        "kilogram": kilogram,
+        "ampere": ampere,
+        "kelvin": kelvin,
+        "mole": mole,
+        "candela": candela,
+        "kilometer": kilometer,
+        "millimeter": millimeter,
+        "gram": gram,
+        "joule": joule,
+        "newton": newton,
+        "pascal": pascal,
+        "watt": watt,
+        "coulomb": coulomb,
+        "volt": volt,
+        "ohm": ohm,
+        "farad": farad,
+        "henry": henry,
+        "speed_of_light": speed_of_light,
+        "gravitational_constant": gravitational_constant,
+        "planck": planck,
+        "day": day,
+        "year": year,
+        "minute": minute,
+        "hour": hour,
+    }
+
+    # Add to local_vars
+    for name, unit in unit_vars.items():
+        if unit is not None:
+            local_vars[name] = unit
+"""
+new_units = """    # Register all named units exported by SymPy and their identifier-safe
+    # abbreviations.
+    # Exported names take priority when an abbreviation is ambiguous, such as
+    # g for gram and for acceleration_due_to_gravity.
+    import keyword
+
+    from sympy.physics.units import Quantity
+
+    for name, unit in units_dict.items():
+        if name.startswith("_") or not isinstance(unit, Quantity):
+            continue
+        if name.isidentifier() and not keyword.iskeyword(name):
+            local_vars[name] = unit
+        abbreviation = getattr(unit, "abbrev", None)
+        if abbreviation is not None:
+            abbreviation = str(abbreviation)
+            if abbreviation.isidentifier() and not keyword.iskeyword(abbreviation):
+                if abbreviation not in local_vars:
+                    local_vars[abbreviation] = unit
+"""
+text = replace_once(text, old_units, new_units, "full SymPy unit registry")
+
 path.write_text(text, encoding="utf-8")
 PY
 
@@ -117,6 +178,13 @@ grep -Fq 'quantity_simplify(expr, across_dimensions=True, unit_system="SI")' "$S
   || fail "quantity_simplify patch did not land in source"
 if grep -Fq 'result = expr.simplify()' "$SERVER"; then
   fail "old Expr.simplify() still present in source"
+fi
+grep -Fq 'for name, unit in units_dict.items():' "$SERVER" \
+  || fail "full SymPy unit registry patch did not land in source"
+grep -Fq 'from sympy.physics.units import Quantity' "$SERVER" \
+  || fail "Quantity import patch did not land in source"
+if grep -Fq '"kg": kilogram' "$SERVER"; then
+  fail "manual SI abbreviation subset is still present in source"
 fi
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it."
@@ -140,13 +208,47 @@ grep -Fq 'quantity_simplify(expr, across_dimensions=True, unit_system="SI")' "$I
 if grep -Fq 'result = expr.simplify()' "$INSTALLED_SERVER"; then
   fail "old Expr.simplify() still present in installed server.py"
 fi
+grep -Fq 'for name, unit in units_dict.items():' "$INSTALLED_SERVER" \
+  || fail "full SymPy unit registry patch missing in installed server.py"
+grep -Fq 'from sympy.physics.units import Quantity' "$INSTALLED_SERVER" \
+  || fail "Quantity import patch missing in installed server.py"
+if grep -Fq '"kg": kilogram' "$INSTALLED_SERVER"; then
+  fail "manual SI abbreviation subset is still present in installed server.py"
+fi
 
 # Fail fast on result-correctness regressions, not just patch text.
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying SymPy MCP vector calculus and unit results."
 "$PYTHON" - <<'PY' || fail "SymPy MCP vector/unit result smoke test failed"
+import keyword
+
 import server as s
+from sympy.physics.units import Quantity
+from sympy.physics.units import __dict__ as units_dict
 
 s.initialize_units()
+
+expected_names = set()
+expected_abbreviations = set()
+for unit_name, unit in units_dict.items():
+    if unit_name.startswith("_") or not isinstance(unit, Quantity):
+        continue
+    if unit_name.isidentifier() and not keyword.iskeyword(unit_name):
+        expected_names.add(unit_name)
+    abbreviation = getattr(unit, "abbrev", None)
+    if abbreviation is None:
+        continue
+    abbreviation = str(abbreviation)
+    if abbreviation.isidentifier() and not keyword.iskeyword(abbreviation):
+        expected_abbreviations.add(abbreviation)
+expected_abbreviations.difference_update(expected_names)
+missing_names = sorted(expected_names - set(s.local_vars))
+if missing_names:
+    raise SystemExit(f"FAIL: SymPy unit names missing from local_vars: {missing_names}")
+missing_abbreviations = sorted(expected_abbreviations - set(s.local_vars))
+if missing_abbreviations:
+    raise SystemExit(
+        f"FAIL: SymPy unit abbreviations missing from local_vars: {missing_abbreviations}"
+    )
 s.create_coordinate_system("R")
 
 vf = s.create_vector_field("R", "R_y", "-R_x", "0")
@@ -163,7 +265,19 @@ assert str(s.expressions[s.calculate_gradient(sf)]) == (
 
 qf = s.quantity_simplify_units(s.introduce_expression("kilogram*meter/second**2"))
 assert str(s.expressions[qf]) == "newton"
-print("OK: SymPy MCP vector calculus and unit simplification smoke test")
+
+qf_abbrev = s.quantity_simplify_units(s.introduce_expression("kg*m/s**2"))
+assert str(s.expressions[qf_abbrev]) == "newton", s.expressions[qf_abbrev]
+
+extra_units = (
+    ("N*m", "joule"),
+    ("Hz", "hertz"),
+    ("eV", "electronvolt"),
+)
+for expression, expected in extra_units:
+    key = s.quantity_simplify_units(s.introduce_expression(expression))
+    assert str(s.expressions[key]) == expected, s.expressions[key]
+print("OK: SymPy MCP vector calculus and full unit registry smoke test")
 PY
 
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"
