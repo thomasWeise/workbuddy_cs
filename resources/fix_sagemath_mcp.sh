@@ -29,52 +29,29 @@ echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching sagemath-mcp docs, exact scalars, a
 [ -f "$ALGEBRA_TARGET" ] || fail "sagemath_mcp/tools/algebra.py not found at $ALGEBRA_TARGET"
 [ -f "$CORE_TARGET" ] || fail "sagemath_mcp/tools/core.py not found at $CORE_TARGET"
 
-"${VIRTUAL_ENV}/bin/python3" - "$TARGET" <<'PY'
+"${VIRTUAL_ENV}/bin/python3" - "$TARGET" "$ALGEBRA_TARGET" "$CORE_TARGET" <<'PY'
+"""Patch sagemath-mcp sources with exact, fail-fast anchors."""
+
 import pathlib
 import sys
 
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-old = """@mcp.resource("resource://sagemath/docs/{scope}")
+session_path = pathlib.Path(sys.argv[1])
+algebra_path = pathlib.Path(sys.argv[2])
+core_path = pathlib.Path(sys.argv[3])
+
+RAW_DOC_RESOURCE = r"""@mcp.resource("resource://sagemath/docs/{scope}")
 async def documentation_resource(scope: str, ctx: Context | None = None) -> list[DocumentationLink]:
     del ctx
     if scope == "all":
         return DOC_LINKS
     return [link for link in DOC_LINKS if link.slug == scope]"""
-new = """@mcp.resource("resource://sagemath/docs/{scope}")
+PATCHED_DOC_RESOURCE = r"""@mcp.resource("resource://sagemath/docs/{scope}")
 async def documentation_resource(scope: str, ctx: Context | None = None) -> str:
     del ctx
     links = DOC_LINKS if scope == "all" else [
         link for link in DOC_LINKS if link.slug == scope
     ]
-    return "\\n".join(link.model_dump_json() for link in links)"""
-if "model_dump_json()" in text:
-    if old in text:
-        raise SystemExit(
-            "FAIL: sagemath docs resource is in an ambiguous mixed state"
-        )
-    if new not in text:
-        raise SystemExit(
-            "FAIL: sagemath docs resource patch marker is inconsistent"
-        )
-    print("OK: sagemath docs resource already patched")
-else:
-    if text.count(old) != 1:
-        raise SystemExit(
-            "FAIL: sagemath docs resource pattern missing; upstream changed, review/remove this fix"
-        )
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    if "model_dump_json()" not in path.read_text(encoding="utf-8"):
-        raise SystemExit("FAIL: sagemath docs serialization patch did not land")
-    print("OK: sagemath docs resource patched")
-PY
-
-"${VIRTUAL_ENV}/bin/python3" - "$ALGEBRA_TARGET" "$CORE_TARGET" <<'PY'
-import pathlib
-import sys
-
-algebra_path = pathlib.Path(sys.argv[1])
-core_path = pathlib.Path(sys.argv[2])
+    return "\n".join(link.model_dump_json() for link in links)"""
 
 RAW_SCALAR = (
     '"(lambda _v: int(_v) if (_v in ZZ and abs(_v) > 9007199254740991) "\n'
@@ -91,6 +68,7 @@ EXACT_RATIONAL_SCALAR = (
 
 
 def apply_or_verify(path, old, new, label):
+    """Apply one exact patch or verify that it is already present."""
     text = path.read_text(encoding="utf-8")
     if new in text:
         if old in text:
@@ -100,7 +78,7 @@ def apply_or_verify(path, old, new, label):
     count = text.count(old)
     if count == 0:
         raise SystemExit(
-            f"FAIL: {label}: exact patch anchor not found; upstream changed"
+            f"FAIL: {label}: exact patch anchor not found; upstream changed",
         )
     if count != 1:
         raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
@@ -110,6 +88,13 @@ def apply_or_verify(path, old, new, label):
         raise SystemExit(f"FAIL: {label}: patch did not land cleanly")
     print(f"OK: {label}")
 
+
+apply_or_verify(
+    session_path,
+    RAW_DOC_RESOURCE,
+    PATCHED_DOC_RESOURCE,
+    "sagemath docs resource",
+)
 
 algebra_text = algebra_path.read_text(encoding="utf-8")
 if EXACT_RATIONAL_SCALAR in algebra_text:
@@ -139,6 +124,8 @@ apply_or_verify(
 PY
 
 "${VIRTUAL_ENV}/bin/python3" - "$ALGEBRA_TARGET" <<'PY'
+"""Verify exact scalar behavior from the patched sagemath-mcp source."""
+
 import ast
 import pathlib
 import re
@@ -151,9 +138,11 @@ text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 match = re.search(r"_EXACT_SCALAR = \(\n(.*?)\n\)", text, flags=re.DOTALL)
 if match is None:
     raise SystemExit("FAIL: _EXACT_SCALAR definition not found")
-expression = "".join(line.strip() for line in match.group(1).splitlines())
-scalar = eval(
-    ast.literal_eval(expression),
+EXPRESSION = "".join(line.strip() for line in match.group(1).splitlines())
+# The lambda source is a verified literal from the patched module.
+# pylint: disable-next=eval-used
+scalar = eval(  # noqa: DUO104
+    ast.literal_eval(EXPRESSION),
     {"QQ": QQ, "RR": RR, "SR": SR, "ZZ": ZZ},
 )
 if scalar(SR(2)) != 2 or isinstance(scalar(SR(2)), float):
