@@ -13,6 +13,10 @@ theorem mcp_verifier_add_zero (n : Nat) : n + 0 = n := by
   for client in python node; do
     log "TEST: $name specific verify_lean_theorem via $client"
     mcp_call "$client" "$config" tool verify_lean_theorem "$args" || return 1
+    mcp_result_contains '[QED] Compilation successful.' || return 1
+    mcp_result_not_contains 'Compilacao' || return 1
+    mcp_result_not_contains 'FEEDBACK DO COMPILADOR' || return 1
+    mcp_result_not_contains 'ERRO_SISTEMA' || return 1
     log "  $client: theorem verification returned a result"
   done
 }

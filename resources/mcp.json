@@ -82,6 +82,10 @@
         "HOME": "${HOME}",
         "PATH": "${PATH}",
         "MAVEN_AUTO_DOWNLOAD": "true",
+        "MAVEN_SEARCH_URL": "https://central.sonatype.com/solrsearch/select",
+        "MAVEN_HTTP_TIMEOUT": "10",
+        "MAVEN_HTTP_RETRIES": "1",
+        "MAVEN_REMOTE_REPOS": "https://maven.aliyun.com/repository/public",
         "MCP_LOG_LEVEL": "WARNING"
       },
       "disabled": false

@@ -16,6 +16,7 @@
 This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent configured as a reproducible computer-science research workstation.
 It bundles the agent, a desktop session with Firefox, and a large toolchain so that WorkBuddy can carry out complete research tasks:
 [check a theorem](#21-formal-methods-proofs-and-verification) with Lean, [search constraint solutions](#213-smt-solving) with SMT solvers, [analyze a randomized protocol](#212-probabilistic-and-quantitative-model-checking-prism-storm) with PRISM/Storm, run experiments in [Python](#221-python) or [Julia](#225-julia), [digitize a figure](#25-figure-mining-and-natural-language-analysis) from a paper, and [compile the final report](#24-documents-graphics-and-text-recognition) with LaTeX.
+*[Jump to "quick start"](#3-run-the-image).*
 
 The image is intended as an end-to-end pipeline for AI-assisted computer science research rather than as a mere collection of packages.
 The tools are pre-installed, connected to the virtual environment, and, where useful, exposed as MCP servers so that the agent can invoke them directly in a conversation.
@@ -71,7 +72,7 @@ The tools in this image are chosen to support that whole chain inside one sessio
 For example, WorkBuddy can implement the algorithm in [Python](#221-python) and [C++](#222-c-and-c),
 prove a basic invariant in Lean and search for counterexamples to bounded claims with [Z3](#21-formal-methods-proofs-and-verification),
 build a [PRISM/Storm](#212-probabilistic-and-quantitative-model-checking-prism-storm) model of the randomized variant to compute failure probabilities and expected runtimes,
-run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-and-machine-learning) and [GNU parallel](#228-system-and-build-utilities),
+run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-and-machine-learning) and [GNU parallel](#229-system-and-build-utilities),
 test a research hypothesis with [statsmodels and scikit-learn](#23-python-for-data-experimentation-and-machine-learning),
 digitize plots from related papers with [OpenCV/OCRmyPDF](#25-figure-mining-and-natural-language-analysis),
 and compile the proof, tables, figures, and discussion into a [LaTeX PDF](#24-documents-graphics-and-text-recognition).
@@ -137,6 +138,7 @@ Use [python-flint](https://github.com/flintlib/python-flint) when the same kinds
 The system libraries [Arb](https://arblib.org) and [MPFI](https://gitlab.inria.fr/mpfi/mpfi) are useful for rigorous interval and ball arithmetic, for example when an inequality must hold for every value in an interval rather than only at floating-point samples.
 Use [SageMath](https://www.sagemath.org), installed through the pip-based [passagemath](https://passagemath.org) distribution, as a broad computer-algebra system for algebra, number theory, combinatorics, and symbolic computation.
 Use [QEPCAD B](https://github.com/chriswestbrown/qepcad) for quantifier elimination by partial cylindrical algebraic decomposition, which is useful for deciding real-closed-field formulas and eliminating variables from polynomial constraints.
+Use [GNU Octave](#227-gnu-octave) for MATLAB-compatible numerical scripts, linear algebra, and batch computations.
 Together, these tools support exact algebra, real-root analysis, polynomial inequalities, and numerically verified estimates.
 
 
@@ -161,7 +163,7 @@ an implementation, a compiler, a simulator, a build system, or a reproducible ex
 For example, a researcher can ask WorkBuddy to implement the same algorithm in Python and C++ in `./impl` inside its working directory, run both on the instances in `./data`, verify that the outputs agree, and benchmark them with `hyperfine`.
 
 **Tools in this group.**
-The subsections below cover Python, C/C++, Rust, Java, Julia, JavaScript/Node.js, version control, and system/build utilities.
+The subsections below cover Python, C/C++, Rust, Java, Julia, GNU Octave, JavaScript/Node.js, version control, and system/build utilities.
 
 
 #### 2.2.1. Python
@@ -174,7 +176,7 @@ Use [Sphinx](https://www.sphinx-doc.org) to generate API documentation, [setupto
 #### 2.2.2. C and C++
 Use the [GNU Compiler Collection](https://gcc.gnu.org) (`gcc`, `g++`) or [Clang](https://clang.llvm.org) (`clang`, `clang++`) to compile C and C++ programs.
 Use [CMake](https://cmake.org) and [GNU make](https://www.gnu.org/software/make) to configure and drive portable builds.
-For projects using the Autotools build system, see [Section 2.2.8](#228-system-and-build-utilities).
+For projects using the Autotools build system, see [Section 2.2.9](#229-system-and-build-utilities).
 
 Use [clang-format](https://clang.llvm.org/docs/ClangFormatStyleOptions.html) and [uncrustify](https://github.com/uncrustify/uncrustify) to enforce formatting, [clang-tidy](https://clang.llvm.org/extra/clang-tidy) and [cppcheck](https://cppcheck.sourceforge.io) to find defects, and [cpplint](https://github.com/cpplint/cpplint) to check Google-style conventions.
 Use [clangd](https://clangd.llvm.org) for editor-level code navigation and diagnostics; it is also exposed through the `clangd-mcp` server below.
@@ -210,12 +212,19 @@ TypeScript, frontend frameworks, and browser-automation frameworks are not preco
 but can be installed per project with npm.
 
 
-#### 2.2.7. Version Control and Web Loading
+#### 2.2.7. GNU Octave
+[GNU Octave](https://www.octave.org) is a free and open-source numerical programming environment whose language is largely compatible with [MATLAB](https://www.mathworks.com/products/matlab.html).
+It can serve as a drop-in replacement for many MATLAB numerical scripts, especially for linear algebra, signal processing, and batch computations.
+The image installs the `octave` package, which provides `octave-cli` for running `.m` files and scripts without a GUI.
+`octave-common` supplies the architecture-independent runtime.
+
+
+#### 2.2.8. Version Control and Web Loading
 Use [Git](https://git-scm.com) to clone repositories, manage source history, and inspect changes; the `mcp-server-git` server below exposes common Git operations to WorkBuddy.
 Use [curl](https://curl.se) for flexible HTTP/HTTPS requests and API calls, and [wget](https://www.gnu.org/software/wget) for straightforward recursive downloads and source archives.
 
 
-#### 2.2.8. System and Build Utilities
+#### 2.2.9. System and Build Utilities
 The image also contains underlying tools that are useful when building software from source and when navigating large code and data collections.
 Use [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) for fast recursive text search and [fd](https://github.com/sharkdp/fd) (`fd`) for fast file discovery.
 Use [ShellCheck](https://www.shellcheck.net) to find bugs in shell scripts and [shfmt](https://github.com/mvdan/sh) to format them consistently.
@@ -226,7 +235,7 @@ Use [Valgrind](https://valgrind.org) for memory-error detection.
 Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gnu.org/software/automake), and [Libtool](https://www.gnu.org/software/libtool) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
 Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
-Use [GNU tar](https://www.gnu.org/software/tar), `gzip`, and `xz` to unpack source archives and data sets.
+Use [GNU tar](https://www.gnu.org/software/tar), `tar`, `xz`, `gzip`, `7z`, `7za`, `7zr`, `zip`, and `unzip`. to unpack source archives and data sets.
 
 
 ### 2.3. Python for Data, Experimentation, and Machine Learning
@@ -258,10 +267,14 @@ For example, ask WorkBuddy to write a LaTeX paper containing the theorem, proof,
 Use the full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, to write and compile LaTeX reports, papers, proof write-ups, and figures.
 Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies.
 Use [Poppler](https://poppler.freedesktop.org) (`pdftoppm`, `pdftotext`, `pdfinfo`), [Ghostscript](https://www.ghostscript.com), and [qpdf](https://qpdf.sourceforge.io) to inspect, render, extract text from, transform, and repair PDF output.
+
 Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats.
 Use [LibreOffice](https://www.libreoffice.org) with Writer, Calc, and Impress filters to open and generate office-document formats.
 Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
+
 For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
+Additionally, we have packaged several more advanced figure- and language-mining tools, as discussed in [Section&nbsp;2.5](#25-figure-mining-and-natural-language-analysis).
+
 Use the [minify_html](https://pypi.org/project/minify_html) Python package when generated HTML documentation should be compacted for distribution.
 
 
@@ -277,6 +290,7 @@ The Python NLP stack contains several complementary tools:
 Use [spaCy](https://spacy.io) with the pre-downloaded `en_core_web_sm` model for fast tokenization, part-of-speech tagging, named entities, and dependency parsing.
 Use [NLTK](https://www.nltk.org) with its pre-downloaded corpora and models for classic NLP experiments, tokenization, stemming, tagging, and chunking.
 Use [sense2vec](https://github.com/explosion/sense2vec) for word-sense and phrase-level similarity work, which is helpful when mining ambiguity in technical text.
+Additional document processing and OCR tools are listed in [Section&nbsp;2.4](#24-documents-graphics-and-text-recognition).
 
 `stanza`, `transformers`, `sentencepiece`, and `coreferee` are intentionally not installed.
 Stanza would pull in a CUDA-linked PyTorch plus several GB of NVIDIA libraries, which exhausted the disk space of the GitHub runner; `coreferee` has no Python&nbsp;3.14-compatible release that also supports a modern spaCy stack.
@@ -292,7 +306,7 @@ Use these servers when you want WorkBuddy to inspect a project, solve a constrai
 | Literature | [find-research-papers-mcp](https://pypi.org/project/find-research-papers-mcp) | Search arXiv, PubMed, OpenAlex, CrossRef, and Semantic Scholar for papers and citations. |
 | Proofs | [lean-mcp](https://pypi.org/project/lean-mcp) | Work with Lean 4 and mathlib. |
 | LaTeX | [latex-server](https://github.com/RobertoDure/mcp-latex-server) | Inspect and compile TeX Live documents. |
-| Computer algebra | [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp), [sympy-mcp](https://github.com/sdiehl/sympy-mcp) | Symbolic computation and mathematical verification. |
+| Computer algebra | [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp), [sympy-mcp](https://github.com/sdiehl/sympy-mcp) | Symbolic computation and mathematical verification, with build-time patches that keep SageMath integer results exact, apply full simplification, bind SymPy vector components to coordinate scalars, and fold derived SI units. |
 | C/C++ | [clangd-mcp](https://github.com/ibuildrun/clangd-mcp) | Navigate and analyze C/C++ code with clangd. |
 | Julia | [julia-mcp](https://github.com/aplavin/julia-mcp) | Persistent Julia sessions for code evaluation, restarts, and session inspection. |
 | SMT | [z3smt-mcp](https://github.com/NewJerseyStyle/z3smt-mcp) | Solve SMT-LIB and Z3 constraint problems. |
@@ -301,10 +315,17 @@ Use these servers when you want WorkBuddy to inspect a project, solve a constrai
 | Git | [mcp-server-git](https://pypi.org/project/mcp-server-git) | Read and manipulate git repositories. |
 | Java/Maven | [maven-decoder-mcp](https://pypi.org/project/maven-decoder-mcp) | Inspect Maven projects and build files. |
 
+We applied some container-internal fixes to these servers, including the following:
+Jupyter absolute paths are accepted only when they resolve inside `/workspace`, and raw-kernel lifecycle tools return confirmation data.
+The built-in LaTeX templates expose title, author, date, and abstract placeholders with defaults that preserve their original rendering.
+`lean-mcp` reports English result markers while retaining the legacy Portuguese marker strings for compatibility.
+The build exposes `z3smt`'s `delete_session` tool for explicit session removal, without deleting the default session implicitly.
+OpenCV image tools return the generated path, write derived images beside the input unless an explicit output path is accepted, return full histograms, and expose SIFT `octave` as an OpenCV-internal packed integer.
+`maven-decoder-mcp` uses the Central Solr search endpoint configured in `resources/mcp.json` because Maven mirror settings do not govern that search API.
 Together, these servers let WorkBuddy prove a lemma in Lean, ask Z3 for a counterexample, run a Jupyter notebook, inspect a Git repository, and compile the write-up in LaTeX within one session.
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.
-If they disappear, just click "Experts &middot; Skills &middot; Connectors," open "Connectors", then the "Custom Connectors", and trust/enable the servers again.
+If they disappear, then click "Experts &middot; Skills &middot; Connectors" on the left side of the WorkBuddy window, open "Connectors", then click at the top-right "Custom Connectors," and trust/enable the servers.
 **This is likely necessary the first time you start the container.**
 
 
@@ -343,6 +364,10 @@ The script downloads the image, enables X11 access, creates the shared folder if
 The [host folder is mounted](#33-sharing-files-with-workbuddy) at `/workspace` inside the container.
 The shortcut `/w` points to the same place.
 WorkBuddy keeps its own configuration and sessions in separate named volumes, so use `/workspace` or `/w` when you want a file to appear on the host.
+
+**First Start:**
+During the first start, you may need to trust/activate the [pre-configured MCP servers](#26-pre-configured-mcp-servers).
+On the left side of the WorkBuddy window, after login, click "Experts &middot; Skills &middot; Connectors," open "Connectors", then click at the top-right "Custom Connectors," and trust/enable the servers.
 
 **Connection Issues:**
 If your internet connection is unstable, it may take a few attempts to download the image.
@@ -393,7 +418,7 @@ docker run -it --rm \
   --name workbuddy_cs \
   --network host \
   --shm-size=1g \
-  -e DISPLAY=$DISPLAY \
+  -e DISPLAY="$DISPLAY" \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v /path/to/folder/you/want/to/mount/into/image:/workspace \
   -v /etc/localtime:/etc/localtime:ro \

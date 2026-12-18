@@ -37,24 +37,86 @@ grep -Fq 'logger = logging.getLogger(__name__)' "$SERVER" \
 grep -Fq 'print("Starting MCP server with stdio transport")' "$SERVER" \
   || fail "stdout print pattern missing; upstream fixed or changed it, review/remove this patch"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Routing SymPy MCP diagnostics away from stdout."
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching SymPy MCP (stdout + vector calculus + units)."
 "$PYTHON" - "$SERVER" <<'PY'
 import pathlib
 import sys
 
 path = pathlib.Path(sys.argv[1])
 text = path.read_text(encoding="utf-8")
-old = '        print("Starting MCP server with stdio transport")'
-new = '        logger.info("Starting MCP server with stdio transport")'
-if old not in text:
-    raise SystemExit("FAIL: exact stdout print pattern not found in source")
-path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def replace_once(text, old, new, label):
+    count = text.count(old)
+    if count == 0:
+        raise SystemExit(
+            f"FAIL: {label}: exact patch anchor not found; upstream changed"
+        )
+    if count != 1:
+        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
+    print(f"OK: {label}")
+    return text.replace(old, new, 1)
+
+
+# 1) Keep stdio transport clean (existing patch).
+text = replace_once(
+    text,
+    '        print("Starting MCP server with stdio transport")',
+    '        logger.info("Starting MCP server with stdio transport")',
+    "stdout print -> logger",
+)
+
+# 2) Bind coordinate names to base SCALARS, not base vectors.
+old_vec = """        # Add the coordinate variables to local_vars for easier access
+        for i, base_vector in enumerate(cs.base_vectors()):
+            vector_name = (
+                f"{name}_{['x', 'y', 'z'][i]}"
+                if not coord_names
+                else f"{name}_{coord_names[i]}"
+            )
+            local_vars[vector_name] = base_vector
+"""
+new_vec = """        # Bind coordinate names to the coordinate system's SCALAR variables
+        # (R.x, R.y, R.z), not its base vectors (R.i, R.j, R.k).
+        # Binding to base vectors makes component expressions invalid.
+        # It also makes derivative operators treat components as independent symbols.
+        for i, base_scalar in enumerate(cs.base_scalars()):
+            scalar_name = (
+                f"{name}_{['x', 'y', 'z'][i]}"
+                if not coord_names
+                else f"{name}_{coord_names[i]}"
+            )
+            local_vars[scalar_name] = base_scalar
+"""
+text = replace_once(text, old_vec, new_vec, "coordinate names bound to base_scalars")
+
+# 3) Use SymPy's unit-aware simplifier.
+old_unit = "        result = expr.simplify()\n"
+new_unit = (
+    "        from sympy.physics.units.util import quantity_simplify\n"
+    '        result = quantity_simplify(expr, across_dimensions=True, unit_system="SI")\n'
+)
+text = replace_once(
+    text, old_unit, new_unit, "quantity_simplify_units uses quantity_simplify"
+)
+
+path.write_text(text, encoding="utf-8")
 PY
 
 grep -Fq 'logger.info("Starting MCP server with stdio transport")' "$SERVER" \
   || fail "stdout patch did not land in source"
 if grep -Fq 'print("Starting MCP server with stdio transport")' "$SERVER"; then
   fail "old stdout print still present in source"
+fi
+grep -Fq 'for i, base_scalar in enumerate(cs.base_scalars()):' "$SERVER" \
+  || fail "base_scalars binding patch did not land in source"
+if grep -Fq 'for i, base_vector in enumerate(cs.base_vectors()):' "$SERVER"; then
+  fail "old base_vectors binding still present in source"
+fi
+grep -Fq 'quantity_simplify(expr, across_dimensions=True, unit_system="SI")' "$SERVER" \
+  || fail "quantity_simplify patch did not land in source"
+if grep -Fq 'result = expr.simplify()' "$SERVER"; then
+  fail "old Expr.simplify() still present in source"
 fi
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it."
@@ -68,6 +130,41 @@ grep -Fq 'logger.info("Starting MCP server with stdio transport")' "$INSTALLED_S
 if grep -Fq 'print("Starting MCP server with stdio transport")' "$INSTALLED_SERVER"; then
   fail "old stdout print still present in installed server.py"
 fi
+grep -Fq 'for i, base_scalar in enumerate(cs.base_scalars()):' "$INSTALLED_SERVER" \
+  || fail "base_scalars binding patch missing in installed server.py"
+if grep -Fq 'for i, base_vector in enumerate(cs.base_vectors()):' "$INSTALLED_SERVER"; then
+  fail "old base_vectors binding still present in installed server.py"
+fi
+grep -Fq 'quantity_simplify(expr, across_dimensions=True, unit_system="SI")' "$INSTALLED_SERVER" \
+  || fail "quantity_simplify patch missing in installed server.py"
+if grep -Fq 'result = expr.simplify()' "$INSTALLED_SERVER"; then
+  fail "old Expr.simplify() still present in installed server.py"
+fi
+
+# Fail fast on result-correctness regressions, not just patch text.
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying SymPy MCP vector calculus and unit results."
+"$PYTHON" - <<'PY' || fail "SymPy MCP vector/unit result smoke test failed"
+import server as s
+
+s.initialize_units()
+s.create_coordinate_system("R")
+
+vf = s.create_vector_field("R", "R_y", "-R_x", "0")
+assert "Error" not in vf, vf
+assert str(s.expressions[s.calculate_curl(vf)]) == "(-2)*R.k"
+
+vf2 = s.create_vector_field("R", "R_x", "R_y", "R_z")
+assert str(s.expressions[s.calculate_divergence(vf2)]) == "3"
+
+sf = s.introduce_expression("R_x**2 + R_y**2 + R_z**2")
+assert str(s.expressions[s.calculate_gradient(sf)]) == (
+    "2*R.x*R.i + 2*R.y*R.j + 2*R.z*R.k"
+)
+
+qf = s.quantity_simplify_units(s.introduce_expression("kilogram*meter/second**2"))
+assert str(s.expressions[qf]) == "newton"
+print("OK: SymPy MCP vector calculus and unit simplification smoke test")
+PY
 
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"
 printf '%s' "$COMMIT" > "${HOME}/.sympy_mcp_commit"

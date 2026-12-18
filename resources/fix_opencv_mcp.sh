@@ -79,12 +79,12 @@ import sys
 p = pathlib.Path(sys.argv[1])
 s = p.read_text(encoding="utf-8")
 
-old = '''    # Create reverse mappings
+old = """    # Create reverse mappings
     for src, code in list(color_space_map.items()):
         if src != "BGR":
             color_space_map[src + "_BGR"] = eval(f"cv2.COLOR_{src}2BGR")
-'''
-new = '''    # Create explicit forward and reverse mappings.
+"""
+new = """    # Create explicit forward and reverse mappings.
     # OpenCV 5.x does not expose cv2.COLOR_HSL2BGR; the HSL name maps to
     # OpenCV's HLS constants.
     color_space_map.update({
@@ -106,7 +106,7 @@ new = '''    # Create explicit forward and reverse mappings.
         "HSL_BGR": cv2.COLOR_HLS2BGR,
         "YUV_BGR": cv2.COLOR_YUV2BGR,
     })
-'''
+"""
 
 if old in s:
     if s.count(old) != 1:
@@ -160,7 +160,6 @@ u = utils_path.read_text(encoding="utf-8")
 if "xdg-open" not in u:
     print("OK: utils.py viewer calls already disabled upstream or by this fix")
 else:
-
     image_pat = re.compile(
         r"def open_image_with_system_viewer\(image_path: str\) -> None:.*?(?=\ndef open_video_with_system_viewer)",
         re.DOTALL,
@@ -194,7 +193,9 @@ else:
 
 v = video_path.read_text(encoding="utf-8")
 if "xdg-open" not in v:
-    print("OK: video_processing.py viewer calls already disabled upstream or by this fix")
+    print(
+        "OK: video_processing.py viewer calls already disabled upstream or by this fix"
+    )
 else:
     local_video_pat = re.compile(
         r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\n# Tool implementations)",
@@ -296,17 +297,17 @@ video = video.replace(video_import_old, video_import_new, 1)
 # block, so match the blank lines with a whitespace-tolerant regex while still
 # requiring exact replacement counts.
 yolo_default_re = re.compile(
-    r'        if model_path is None:\n'
+    r"        if model_path is None:\n"
     r'            model_path = os\.path\.join\(model_dir, "yolov3\.weights"\)\n'
-    r'[ \t]*\n'
-    r'        if config_path is None:\n'
+    r"[ \t]*\n"
+    r"        if config_path is None:\n"
     r'            config_path = os\.path\.join\(model_dir, "yolov3\.cfg"\)\n'
-    r'[ \t]*\n'
+    r"[ \t]*\n"
 )
-yolo_default_new = '''        if model_path is None:
+yolo_default_new = """        if model_path is None:
             model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model
 
-'''
+"""
 cv, n = yolo_default_re.subn(yolo_default_new, cv, count=1)
 if n != 1:
     raise SystemExit("FAIL: computer_vision.py YOLO default block not found")
@@ -315,7 +316,9 @@ if n != 2:
     raise SystemExit("FAIL: video_processing.py YOLO default blocks not found twice")
 
 # Existence checks: one ONNX file replaces weights+cfg.
-exists_old = "model_files_exist = os.path.exists(model_path) and os.path.exists(config_path)"
+exists_old = (
+    "model_files_exist = os.path.exists(model_path) and os.path.exists(config_path)"
+)
 exists_new = "model_files_exist = os.path.exists(model_path)"
 if cv.count(exists_old) != 1 or video.count(exists_old) != 2:
     raise SystemExit("FAIL: model existence check anchors changed")
@@ -335,12 +338,12 @@ cv_parse_re = re.compile(
     r"        # Get output layer names\n.*?(?=        # Apply non-maximum suppression)",
     re.DOTALL,
 )
-cv_parse_new = '''        # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
+cv_parse_new = """        # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
         boxes, confidences, class_ids = yolo_onnx_detections(
             net, img, width, height, confidence_threshold, nms_threshold
         )
 
-'''
+"""
 cv, n = cv_parse_re.subn(cv_parse_new, cv, count=1)
 if n != 1:
     raise SystemExit(f"FAIL: computer_vision.py detection loop replacement count={n}")
@@ -350,12 +353,12 @@ video_parse_re = re.compile(
     r"            # Create a blob from the frame\n.*?(?=            # Apply non-maximum suppression)",
     re.DOTALL,
 )
-video_parse_new = '''            # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
+video_parse_new = """            # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
             boxes, confidences, class_ids = yolo_onnx_detections(
                 net, frame, width, height, confidence_threshold, nms_threshold
             )
 
-'''
+"""
 video, n = video_parse_re.subn(video_parse_new, video, count=2)
 if n != 2:
     raise SystemExit(f"FAIL: video_processing.py detection loop replacement count={n}")
@@ -370,6 +373,7 @@ nms_re = re.compile(
     r"(?P=indent)    indices = indices\.flatten\(\)\n"
 )
 
+
 def nms_repl(match):
     indent = match.group("indent")
     return (
@@ -377,12 +381,11 @@ def nms_repl(match):
         f"{indent}indices = np.asarray(indices).flatten().astype(int).tolist()\n"
     )
 
+
 cv, n = nms_re.subn(nms_repl, cv, count=1)
 video, n_video = nms_re.subn(nms_repl, video)
 if n != 1 or n_video != 2:
-    raise SystemExit(
-        f"FAIL: NMS normalization counts cv={n}, video={n_video}"
-    )
+    raise SystemExit(f"FAIL: NMS normalization counts cv={n}, video={n_video}")
 idx_old = "idx = i if isinstance(i, int) else i[0]"
 idx_new = "idx = int(i)  # OpenCV 5 NMS indices are already plain integers"
 if cv.count(idx_old) != 1 or video.count(idx_old) != 2:
@@ -395,7 +398,7 @@ face_re = re.compile(
     r"        elif method\.lower\(\) == 'dnn':\n.*?(?=        else:\n            raise ValueError\(f\"Unsupported face detection method)",
     re.DOTALL,
 )
-face_new = '''        elif method.lower() == 'dnn':
+face_new = """        elif method.lower() == 'dnn':
             # cv5_dnn_compat: OpenCV 5 has no readNetFromCaffe; use YuNet ONNX.
             model_path = os.path.join(
                 os.environ.get("OPENCV_DNN_MODELS_DIR", "models"),
@@ -438,7 +441,7 @@ face_new = '''        elif method.lower() == 'dnn':
                     cv2.putText(img_copy, text, (x, y_text),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
 
-'''
+"""
 cv, n = face_re.subn(face_new, cv, count=1)
 if n != 1:
     raise SystemExit(f"FAIL: DNN face detection branch replacement count={n}")
@@ -488,9 +491,9 @@ rm -f "$MODEL_DIR/yolov3.weights" "$MODEL_DIR/yolov3.cfg"
 
 # In-build smoke test: both ONNX models must actually load and run.
 OPENCV_DNN_MODELS_DIR="$MODEL_DIR" "${VIRTUAL_ENV}/bin/python3" - <<'PY'
-import cv2
+import cv2  # noqa: F401
 import numpy as np
-from opencv_mcp_server.cv5_dnn_compat import (  # noqa: E402
+from opencv_mcp_server.cv5_dnn_compat import (
     detect_faces_yunet,
     load_face_detector_yunet,
     load_yolo_onnx,

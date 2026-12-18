@@ -283,12 +283,73 @@ for model in yolov3-10.onnx face_detection_yunet_2023mar.onnx coco.names; do
 done
 
 for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
-           fd hyperfine shfmt parallel just valgrind; do
+           fd hyperfine shfmt parallel just valgrind octave octave-cli; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
     exit 1
   fi
 done
+
+if [ ! -x /usr/bin/time ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: GNU time '/usr/bin/time' is missing." >&2
+  exit 1
+fi
+/usr/bin/time --version >/dev/null 2>&1 \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: GNU time --version failed." >&2; exit 1; }
+
+"${PYTHON}" - "$SITE_DIR" <<'PY'
+import sys
+from pathlib import Path
+
+site = Path(sys.argv[1])
+
+
+def check(path, needle, label):
+    target = site / path
+    if not target.is_file():
+        raise SystemExit(f"ERROR: {label}: patched file missing at {target}")
+    if needle not in target.read_text(encoding="utf-8"):
+        raise SystemExit(f"ERROR: {label}: build patch missing from {target}")
+
+
+check(
+    "server.py",
+    "for i, base_scalar in enumerate(cs.base_scalars()):",
+    "SymPy MCP coordinate binding patch",
+)
+check(
+    "server.py",
+    'quantity_simplify(expr, across_dimensions=True, unit_system="SI")',
+    "SymPy MCP unit simplification patch",
+)
+check(
+    "sagemath_mcp/tools/algebra.py",
+    "hasattr(_v, 'is_integer')",
+    "SageMath MCP exact-integer patch",
+)
+check(
+    "sagemath_mcp/tools/core.py",
+    "_expr.simplify_full()",
+    "SageMath MCP full-simplification patch",
+)
+for name in ("article_template.tex", "report_template.tex", "beamer_template.tex"):
+    check(
+        f"latex_server/src/mcp_latex_server/resources/templates/{name}",
+        "{{title}}",
+        f"LaTeX built-in template patch ({name})",
+    )
+check(
+    "lean_mcp/server.py",
+    "[COMPILER_FEEDBACK]",
+    "Lean MCP English output patch",
+)
+check(
+    "lean_mcp/server.py",
+    "[SYSTEM_ERROR]",
+    "Lean MCP English system-error patch",
+)
+print("OK: MCP result and output patches present")
+PY
 
 if [ ! -x /usr/local/bin/cvc5 ]; then
   echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
@@ -311,6 +372,7 @@ fi
 printf -- '- Linux distribution, %s, /etc/os-release\n' "$PRETTY_NAME" >> "$TMP"
 record_cmd "shell" no bash --version
 record_cmd "coreutils" no /usr/bin/env --version
+record_cmd "GNU time" no /usr/bin/time --version
 record_cmd "wget" no wget --version
 record_cmd "curl" no curl --version
 record_cmd "git" no git --version
@@ -333,6 +395,8 @@ record_cmd "ShellCheck" no shellcheck --version
 record_cmd "pkg-config" no pkg-config --version
 record_cmd "ghostscript" no gs --version
 record_cmd "gnuplot" no gnuplot --version
+record_cmd "GNU Octave" yes octave-cli --version
+record_dpkg "octave-common" "octave-common"
 record_cmd "qpdf" no qpdf --version
 record_cmd "Poppler pdftoppm" no pdftoppm -v
 record_cmd "Poppler pdftotext" no pdftotext -v
@@ -449,7 +513,7 @@ record_pypi "sympy-mcp" "sympy-mcp"
 record_pypi "opencv-mcp-server" "opencv-mcp-server"
 record_pypi "FastMCP" "fastmcp"
 record_git_commit "julia-mcp" "/home/user/.local/share/julia-mcp"
-record_path "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
+record_file_path "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
 record_file_path "MPFI Python compatibility binding" "${SITE_DIR}/mpfi.py"
 record_file_path "passagemath import alias" "${SITE_DIR}/passagemath.py"
 record_file_path "OpenCV 5 DNN compatibility module" "${SITE_DIR}/opencv_mcp_server/cv5_dnn_compat.py"
@@ -462,7 +526,7 @@ import sys
 try:
     with open(sys.argv[1], encoding="utf-8") as handle:
         config = json.load(handle)
-except Exception as exc:  # pragma: no cover - build-time diagnostic
+except (OSError, ValueError) as exc:  # pragma: no cover - build-time diagnostic
     print("- MCP configuration, unreadable (" + str(exc) + ")")
 else:
     for name, entry in sorted(config.get("mcpServers", {}).items()):
@@ -498,7 +562,7 @@ section "Java"
 record_cmd "Java runtime" yes java -version
 record_cmd "Java compiler" yes javac -version
 record_cmd "Apache Maven" yes mvn -version
-record_path "Maven settings" "/home/user/.m2/settings.xml"
+record_file_path "Maven settings" "/home/user/.m2/settings.xml"
 record_dpkg "OpenJDK headless" "default-jdk-headless"
 
 # ---------------------------------------------------------------------------
@@ -508,7 +572,7 @@ section "Rust"
 record_cmd "rustc" yes rustc --version
 record_cmd "cargo" yes cargo --version
 record_cmd "rustup" no rustup --version
-record_path "Cargo mirror configuration" "/home/user/.cargo/config.toml"
+record_file_path "Cargo mirror configuration" "/home/user/.cargo/config.toml"
 
 # ---------------------------------------------------------------------------
 # C and C++

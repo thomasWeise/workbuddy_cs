@@ -4,7 +4,7 @@
 # SymPy tool state is per MCP session, so dependent calls are issued as one
 # sequence inside a single client process.
 mcp_specific_sympy() {
-  local name="$1" config="$2" sequence_args
+  local name="$1" config="$2" sequence_args tool
   sequence_args='[{"tool":"intro","args":{"var_name":"x","pos_assumptions":[],"neg_assumptions":[]}},{"tool":"introduce_expression","args":{"expr_str":"Eq(x**2 - 1, 0)","expr_var_name":"mcp_eq"}},{"tool":"solve_algebraically","args":{"expr_key":"mcp_eq","solve_for_var_name":"x"}}]'
 
   for client in python node; do
@@ -17,5 +17,29 @@ mcp_specific_sympy() {
     else
       skip "$name: stateful SymPy tools not advertised"
     fi
+  done
+
+  # Result-correctness checks run in one session because SymPy state is per-server.
+  # Expression keys are deterministic because each MCP call starts a fresh server.
+  local vector_tools=(create_coordinate_system create_vector_field calculate_curl
+    calculate_divergence calculate_gradient quantity_simplify_units print_latex_expression)
+  for tool in "${vector_tools[@]}"; do
+    if ! mcp_has_tool "$config" "$tool"; then
+      skip "$name: $tool tool not advertised"
+      return 0
+    fi
+  done
+
+  sequence_args='[{"tool":"create_coordinate_system","args":{"name":"R"}},{"tool":"create_vector_field","args":{"coord_sys_name":"R","component_x":"R_y","component_y":"-R_x","component_z":"0"}},{"tool":"calculate_curl","args":{"vector_field_key":"vector_0"}},{"tool":"print_latex_expression","args":{"expr_key":"vector_1"}},{"tool":"create_vector_field","args":{"coord_sys_name":"R","component_x":"R_x","component_y":"R_y","component_z":"R_z"}},{"tool":"calculate_divergence","args":{"vector_field_key":"vector_2"}},{"tool":"print_latex_expression","args":{"expr_key":"expr_3"}},{"tool":"introduce_expression","args":{"expr_str":"R_x**2 + R_y**2 + R_z**2","expr_var_name":"scalar"}},{"tool":"calculate_gradient","args":{"scalar_field_key":"scalar"}},{"tool":"print_latex_expression","args":{"expr_key":"vector_5"}},{"tool":"introduce_expression","args":{"expr_str":"kilogram*meter/second**2","expr_var_name":"force"}},{"tool":"quantity_simplify_units","args":{"expr_key":"force"}},{"tool":"print_latex_expression","args":{"expr_key":"expr_7"}}]'
+  for client in python node; do
+    log "TEST: $name vector calculus and SI units via $client"
+    mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
+    mcp_result_contains '\left(-2\right)' || return 1
+    mcp_result_contains '\hat{k}_{R}' || return 1
+    mcp_result_contains 'print_latex_expression: 3' || return 1
+    mcp_result_contains '\hat{i}_{R}' || return 1
+    mcp_result_contains '\hat{j}_{R}' || return 1
+    mcp_result_contains '\text{N}' || return 1
+    mcp_result_not_contains 'Error:' || return 1
   done
 }

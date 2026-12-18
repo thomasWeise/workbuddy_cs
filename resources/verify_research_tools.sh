@@ -94,5 +94,11 @@ ok "Optuna study"
 valgrind --error-exitcode=99 /bin/true >/dev/null 2>&1 || fail "valgrind"
 ok "valgrind"
 
+if ! octave-cli --quiet --eval 'assert(2 + 3 == 5); disp("octave-ok")' > "$WORK/octave.out" 2>&1; then
+  fail "octave-cli arithmetic: $(cat "$WORK/octave.out")"
+fi
+grep -q 'octave-ok' "$WORK/octave.out" || fail "octave-cli output: $(cat "$WORK/octave.out")"
+ok "octave-cli arithmetic"
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all additional research tools smoke tests passed"
 exit 0

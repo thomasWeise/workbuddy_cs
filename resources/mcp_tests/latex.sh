@@ -2,7 +2,7 @@
 
 # Specific tests for the LaTeX MCP server.
 mcp_specific_latex_server() {
-  local name="$1" config="$2" texdir texfile args
+  local name="$1" config="$2" texdir texfile args template_file template_args
   if [ -n "${MCP_VERIFY_LATEX_FILE:-}" ] && [ -f "${MCP_VERIFY_LATEX_FILE}" ]; then
     texfile="${MCP_VERIFY_LATEX_FILE}"
   else
@@ -42,11 +42,15 @@ import json
 import sys
 
 tex, image, pdf = sys.argv[1:]
-print(json.dumps([
-    {"tool": "insert_figure", "args": {"file_path": tex, "image_path": image}},
-    {"tool": "compile_latex", "args": {"file_path": tex}},
-    {"tool": "render_pdf_page", "args": {"file_path": pdf, "page": 1}},
-]))
+print(
+    json.dumps(
+        [
+            {"tool": "insert_figure", "args": {"file_path": tex, "image_path": image}},
+            {"tool": "compile_latex", "args": {"file_path": tex}},
+            {"tool": "render_pdf_page", "args": {"file_path": pdf, "page": 1}},
+        ]
+    )
+)
 PY
 )" || return 1
 
@@ -76,5 +80,19 @@ PY
     done
   else
     skip "$name: figure/compile/render tools not all advertised"
+  fi
+
+  if mcp_has_tool "$config" create_from_template; then
+    template_file="$texdir/mcp-verify-template.tex"
+    template_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"file_path":sys.argv[1],"template":"article","variables":{"title":"Build Smoke Title"},"overwrite":True}))' "$template_file")" || return 1
+    for client in python node; do
+      log "TEST: $name create_from_template built-in variables via $client"
+      mcp_call "$client" "$config" tool create_from_template "$template_args" || return 1
+      mcp_result_contains 'Build Smoke Title' || return 1
+      mcp_result_contains "Created from 'article' template" || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: create_from_template tool not advertised"
   fi
 }

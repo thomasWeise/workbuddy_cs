@@ -108,6 +108,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         linux-tools-generic \
         maven \
         musl-dev \
+        octave \
         ocrmypdf \
         opencv-data \
         openssh-client \
@@ -131,6 +132,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         texlive-lang-chinese \
         texlive-lang-cjk \
         texlive-pictures \
+        time \
         tk \
         uncrustify \
         unpaper \

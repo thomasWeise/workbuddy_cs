@@ -5,7 +5,7 @@
 # Test both the original relative-path contract and the patched absolute-path
 # form, then verify that the path guard still rejects escape attempts.
 mcp_specific_jupyter() {
-  local name="$1" config="$2" client base nb_dir rel_dir notebook abs_notebook sequence_args tool have venv_site
+  local name="$1" config="$2" client base nb_dir rel_dir notebook abs_notebook sequence_args raw_sequence tool have venv_site
   local required=(create_notebook append_cell execute_cell read_notebook shutdown_notebook_session)
 
   have=1
@@ -29,13 +29,17 @@ import json
 import sys
 
 path = sys.argv[1]
-print(json.dumps([
-    {"tool": "create_notebook", "args": {"path": path}},
-    {"tool": "append_cell", "args": {"path": path, "source": "1+1"}},
-    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
-    {"tool": "read_notebook", "args": {"path": path}},
-    {"tool": "shutdown_notebook_session", "args": {"path": path}},
-]))
+print(
+    json.dumps(
+        [
+            {"tool": "create_notebook", "args": {"path": path}},
+            {"tool": "append_cell", "args": {"path": path, "source": "1+1"}},
+            {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+            {"tool": "read_notebook", "args": {"path": path}},
+            {"tool": "shutdown_notebook_session", "args": {"path": path}},
+        ]
+    )
+)
 PY
 )" || return 1
 
@@ -50,13 +54,17 @@ import json
 import sys
 
 path = sys.argv[1]
-print(json.dumps([
-    {"tool": "create_notebook", "args": {"path": path}},
-    {"tool": "append_cell", "args": {"path": path, "source": "2+2"}},
-    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
-    {"tool": "read_notebook", "args": {"path": path}},
-    {"tool": "shutdown_notebook_session", "args": {"path": path}},
-]))
+print(
+    json.dumps(
+        [
+            {"tool": "create_notebook", "args": {"path": path}},
+            {"tool": "append_cell", "args": {"path": path, "source": "2+2"}},
+            {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+            {"tool": "read_notebook", "args": {"path": path}},
+            {"tool": "shutdown_notebook_session", "args": {"path": path}},
+        ]
+    )
+)
 PY
 )" || return 1
 
@@ -101,13 +109,17 @@ import json
 import sys
 
 path = sys.argv[1]
-print(json.dumps([
-    {"tool": "create_notebook", "args": {"path": path}},
-    {"tool": "append_cell", "args": {"path": path, "source": "6*7"}},
-    {"tool": "execute_cell", "args": {"path": path, "index": 0}},
-    {"tool": "restart_notebook_session", "args": {"path": path, "now": True}},
-    {"tool": "shutdown_notebook_session", "args": {"path": path, "now": True}},
-]))
+print(
+    json.dumps(
+        [
+            {"tool": "create_notebook", "args": {"path": path}},
+            {"tool": "append_cell", "args": {"path": path, "source": "6*7"}},
+            {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+            {"tool": "restart_notebook_session", "args": {"path": path, "now": True}},
+            {"tool": "shutdown_notebook_session", "args": {"path": path, "now": True}},
+        ]
+    )
+)
 PY
 )" || return 1
       log "TEST: $name notebook kernel lifecycle with now=true via $client"
@@ -117,6 +129,27 @@ PY
     done
   else
     skip "$name: notebook lifecycle tools not all advertised"
+  fi
+
+  # Raw kernel lifecycle tools must return caller-visible confirmation data.
+  # A fixed kernel id keeps the whole lifecycle inside one MCP session.
+  if mcp_has_tool "$config" start_kernel \
+     && mcp_has_tool "$config" restart_kernel \
+     && mcp_has_tool "$config" interrupt_kernel \
+     && mcp_has_tool "$config" shutdown_kernel \
+     && mcp_has_tool "$config" shutdown_all; then
+    raw_sequence='[{"tool":"start_kernel","args":{"kwargs":{"kernel_id":"mcp-verify-raw"}}},{"tool":"restart_kernel","args":{"kernel_id":"mcp-verify-raw","now":true}},{"tool":"interrupt_kernel","args":{"kernel_id":"mcp-verify-raw"}},{"tool":"shutdown_kernel","args":{"kernel_id":"mcp-verify-raw","now":true}},{"tool":"shutdown_all","args":{"now":true}}]'
+    for client in python node; do
+      log "TEST: $name raw kernel lifecycle confirmation data via $client"
+      mcp_call "$client" "$config" sequence sequence "$raw_sequence" || return 1
+      mcp_result_contains '"action": "restarted"' || return 1
+      mcp_result_contains '"action": "interrupted"' || return 1
+      mcp_result_contains '"action": "shutdown"' || return 1
+      mcp_result_contains '"action": "shutdown_all"' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: raw lifecycle tools not all advertised"
   fi
 
   rm -rf "$nb_dir"

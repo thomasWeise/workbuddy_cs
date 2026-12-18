@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Version-agnostic, idempotent patch for z3smt-mcp against the installed MCP SDK.
+# Version-agnostic, idempotent patches for z3smt-mcp: MCP SDK compatibility,
+# logic-program fixes, and exposure of the delete_session tool.
 set -o pipefail
 set -o errtrace
 set -o nounset
@@ -31,8 +32,9 @@ import sys
 
 try:
     from mcp.server import Server
+
     supports_callbacks = "on_list_tools" in inspect.signature(Server).parameters
-except Exception:
+except ImportError:
     supports_callbacks = False
 
 server_path = pathlib.Path(sys.argv[1])
@@ -40,7 +42,7 @@ translator_path = pathlib.Path(sys.argv[2])
 
 s = server_path.read_text(encoding="utf-8")
 
-old = '''    server = Server("z3smt-mcp", lifespan=server_lifespan)
+old = """    server = Server("z3smt-mcp", lifespan=server_lifespan)
 
     @server.list_tools()
     async def list_tools() -> list[Tool]:
@@ -51,9 +53,9 @@ old = '''    server = Server("z3smt-mcp", lifespan=server_lifespan)
         result = await handle_tool_call(name, arguments)
         return [TextContent(type="text", text=result)]
 
-    return server'''
+    return server"""
 
-new = '''    async def list_tools(ctx, params):
+new = """    async def list_tools(ctx, params):
         del ctx, params
         return ListToolsResult(tools=TOOLS)
 
@@ -67,12 +69,16 @@ new = '''    async def list_tools(ctx, params):
         lifespan=server_lifespan,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
-    )'''
+    )"""
 
 if not supports_callbacks:
-    raise SystemExit("FAIL: installed MCP SDK has no on_list_tools callback support; upgrade or remove this fix")
+    raise SystemExit(
+        "FAIL: installed MCP SDK has no on_list_tools callback support; upgrade or remove this fix"
+    )
 elif old not in s:
-    raise SystemExit("FAIL: z3smt create_server() pattern not found; upstream changed, remove/review this fix")
+    raise SystemExit(
+        "FAIL: z3smt create_server() pattern not found; upstream changed, remove/review this fix"
+    )
 else:
     if "ListToolsResult" not in s:
         s = s.replace(
@@ -190,9 +196,86 @@ assign = Function(Object -> Color)
 )
 server_path.write_text(s2, encoding="utf-8")
 
+# --- expose the upstream delete_session helper as an MCP tool ----------------
+if "def delete_session(" not in s2:
+    raise SystemExit(
+        "FAIL: z3smt delete_session helper missing; upstream changed, review this fix"
+    )
+
+if 'name="delete_session"' in s2:
+    print("OK: z3smt delete_session tool already present")
+else:
+    s2 = replace_once(
+        s2,
+        '''    Tool(
+        name="list_sessions",
+        description="""List all active solver sessions.""",
+        inputSchema={
+            "type": "object",
+            "properties": {}
+        }
+    ),
+]''',
+        '''    Tool(
+        name="list_sessions",
+        description="""List all active solver sessions.""",
+        inputSchema={
+            "type": "object",
+            "properties": {}
+        }
+    ),
+    Tool(
+        name="delete_session",
+        description="""Delete a solver session entirely, removing it from the session registry.
+
+The session_id must be supplied explicitly; the default session is never deleted implicitly.
+Returns a clear error if the named session does not exist.
+""",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "session_id": {
+                    "type": "string",
+                    "description": "Session identifier to delete (required; no implicit default)"
+                }
+            },
+            "required": ["session_id"]
+        }
+    ),
+]''',
+        "z3smt TOOLS delete_session entry",
+    )
+    s2 = replace_once(
+        s2,
+        """        elif name == "session_reset":
+            session_id = arguments.get("session_id", "default")
+            clear_session(session_id)
+            return f"Reset session '{session_id}'"
+
+        elif name == "list_sessions":""",
+        """        elif name == "session_reset":
+            session_id = arguments.get("session_id", "default")
+            clear_session(session_id)
+            return f"Reset session '{session_id}'"
+
+        elif name == "delete_session":
+            session_id = arguments.get("session_id")
+            if not session_id:
+                return "Error: 'session_id' is required for delete_session; the default session is never deleted implicitly"
+            if delete_session(session_id):
+                return f"Deleted session '{session_id}'"
+            return f"Error: session '{session_id}' does not exist"
+
+        elif name == "list_sessions":""",
+        "z3smt handle_tool_call delete_session branch",
+    )
+    server_path.write_text(s2, encoding="utf-8")
+
 assert "DeclareSort" in sv
 assert "self.declared_unknown_sorts" in sv
 assert "Object = EnumSort([obj1, obj2])" in s2
+assert 'name="delete_session"' in s2
+assert 'elif name == "delete_session":' in s2
 
 print("OK: z3smt-mcp conditional patch completed")
 PY

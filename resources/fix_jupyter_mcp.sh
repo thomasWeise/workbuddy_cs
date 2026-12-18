@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fail-fast patch for jupymcp: accept absolute notebook paths that stay inside
-# the configured workspace root, while still rejecting escapes and unsafe paths.
+# Fail-fast patches for jupymcp: accept absolute notebook paths that stay inside
+# the configured workspace root, reject escapes and unsafe paths, and make raw
+# kernel lifecycle tools return caller-visible confirmation data.
 # If the expected source is not found, the build must fail so this fix is reviewed.
 set -o pipefail
 set -o errtrace
@@ -33,7 +34,7 @@ if marker in s:
     print("OK: jupymcp absolute-path fix already present")
     raise SystemExit(0)
 
-old = '''    def resolve(self, path: Path | str) -> Path:
+old = """    def resolve(self, path: Path | str) -> Path:
         raw = str(path)
         candidate = Path(path)
         portable_parts = raw.replace("\\\\", "/").split("/")
@@ -50,9 +51,9 @@ old = '''    def resolve(self, path: Path | str) -> Path:
         if not resolved.is_relative_to(self.root):
             raise ValueError(f"Notebook path must be within workspace root: {path}")
         return resolved
-'''
+"""
 
-new = '''    def resolve(self, path: Path | str) -> Path:
+new = """    def resolve(self, path: Path | str) -> Path:
         # fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root.
         raw = str(path)
         candidate = Path(path)
@@ -74,7 +75,7 @@ new = '''    def resolve(self, path: Path | str) -> Path:
         if not resolved.is_relative_to(self.root):
             raise ValueError(f"Notebook path must be within workspace root: {path}")
         return resolved
-'''
+"""
 
 if s.count(old) != 1:
     raise SystemExit(
@@ -110,5 +111,106 @@ with tempfile.TemporaryDirectory(prefix="fix_jupyter_mcp_") as tmp:
         raise SystemExit(f"FAIL: unsafe path was accepted: {bad}")
 print("OK: jupymcp path guard verified")
 PY
+
+MAIN="$VENV_SITE/jupymcp/main.py"
+[ -f "$MAIN" ] || fail "jupymcp main.py not found at $MAIN"
+
+echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp lifecycle tool return values."
+"${VIRTUAL_ENV}/bin/python3" - "$MAIN" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+marker = "fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict"
+marker_count = text.count(marker)
+if marker_count:
+    if marker_count != 4:
+        raise SystemExit(
+            f"FAIL: jupymcp lifecycle patch marker count is {marker_count}, expected 4"
+        )
+    print("OK: jupymcp lifecycle confirmation patch already present")
+    raise SystemExit(0)
+
+patches = [
+    (
+        '''    async def restart_kernel(kernel_id: str, now: bool = False) -> None:
+        """Restart a managed kernel."""
+        await mkm.restart_kernel(kernel_id, now=now)
+''',
+        '''    async def restart_kernel(kernel_id: str, now: bool = False) -> dict[str, str]:
+        """Restart a managed kernel."""
+        await mkm.restart_kernel(kernel_id, now=now)
+        return {"kernel_id": kernel_id, "action": "restarted"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
+''',
+        "restart_kernel confirmation",
+    ),
+    (
+        '''    async def shutdown_kernel(
+        kernel_id: str, now: bool = False, restart: bool = False
+    ) -> None:
+        """Shutdown a managed kernel and release bound clients."""
+        await session_manager.release_kernel(kernel_id)
+        await mkm.shutdown_kernel(kernel_id, now=now, restart=restart)
+''',
+        '''    async def shutdown_kernel(
+        kernel_id: str, now: bool = False, restart: bool = False
+    ) -> dict[str, str]:
+        """Shutdown a managed kernel and release bound clients."""
+        await session_manager.release_kernel(kernel_id)
+        await mkm.shutdown_kernel(kernel_id, now=now, restart=restart)
+        return {"kernel_id": kernel_id, "action": "shutdown"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
+''',
+        "shutdown_kernel confirmation",
+    ),
+    (
+        '''    async def shutdown_all(now: bool = False) -> None:
+        """Shutdown all managed kernels and release bound clients."""
+        await session_manager.aclose()
+        await mkm.shutdown_all(now=now)
+''',
+        '''    async def shutdown_all(now: bool = False) -> dict[str, str]:
+        """Shutdown all managed kernels and release bound clients."""
+        await session_manager.aclose()
+        await mkm.shutdown_all(now=now)
+        return {"action": "shutdown_all"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
+''',
+        "shutdown_all confirmation",
+    ),
+    (
+        '''    def interrupt_kernel(kernel_id: str) -> None:
+        """Interrupt a managed kernel."""
+        mkm.interrupt_kernel(kernel_id)
+''',
+        '''    def interrupt_kernel(kernel_id: str) -> dict[str, str]:
+        """Interrupt a managed kernel."""
+        mkm.interrupt_kernel(kernel_id)
+        return {"kernel_id": kernel_id, "action": "interrupted"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
+''',
+        "interrupt_kernel confirmation",
+    ),
+]
+
+for old, new, label in patches:
+    count = text.count(old)
+    if count == 0:
+        raise SystemExit(
+            f"FAIL: {label}: exact patch anchor not found; upstream changed"
+        )
+    if count != 1:
+        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
+    text = text.replace(old, new, 1)
+    print(f"OK: {label}")
+
+path.write_text(text, encoding="utf-8")
+updated = path.read_text(encoding="utf-8")
+if updated.count(marker) != 4:
+    raise SystemExit("FAIL: jupymcp lifecycle patch did not land in all four tools")
+PY
+
+grep -Fq 'fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict' "$MAIN" \
+  || fail "jupymcp lifecycle patch did not land"
+[ "$(grep -c 'fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict' "$MAIN")" -eq 4 ] \
+  || fail "jupymcp lifecycle patch marker count is not four"
 
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching jupymcp."

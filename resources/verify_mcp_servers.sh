@@ -163,15 +163,20 @@ import sys
 try:
     with open(sys.argv[1], encoding="utf-8") as handle:
         data = json.load(handle)
-except Exception as exc:
+except (OSError, ValueError) as exc:
     print(json.dumps({"ok": False, "resultText": "", "parseError": str(exc)}))
     raise SystemExit(0)
-print(json.dumps({
-    "ok": bool(data.get("ok")),
-    "resultText": data.get("resultText", ""),
-    "failures": data.get("failures", []),
-    "toolErrors": data.get("toolErrors", []),
-}, separators=(",", ":")))
+print(
+    json.dumps(
+        {
+            "ok": bool(data.get("ok")),
+            "resultText": data.get("resultText", ""),
+            "failures": data.get("failures", []),
+            "toolErrors": data.get("toolErrors", []),
+        },
+        separators=(",", ":"),
+    )
+)
 PY
 )"
   ok="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print("1" if json.load(sys.stdin).get("ok") else "0")' <<< "$MCP_LAST_SUMMARY" 2>/dev/null || echo 0)"
@@ -340,8 +345,16 @@ if viewer_log:
     env["MCP_VERIFY_XDG_OPEN_LOG"] = viewer_log
 if os.environ.get("MCP_VERIFY_CLEAR_DISPLAY", "1") == "1":
     env.pop("DISPLAY", None)
-print(json.dumps({"serverName": sys.argv[2], "command": entry.get("command", ""),
-                  "args": entry.get("args", []), "env": env}))
+print(
+    json.dumps(
+        {
+            "serverName": sys.argv[2],
+            "command": entry.get("command", ""),
+            "args": entry.get("args", []),
+            "env": env,
+        }
+    )
+)
 PY
 
   for key in LEAN_PROJECT_PATH LATEX_SERVER_BASE_PATH OPENCV_DNN_MODELS_DIR; do
