@@ -378,6 +378,16 @@ check(
     "SageMath MCP exact-rational patch",
 )
 check(
+    "skills/interpreting-errors.md",
+    "# Interpreting errors",
+    "Papers MCP offline skill interpreting-errors",
+)
+check(
+    "skills/setup.md",
+    "# Research Papers MCP",
+    "Papers MCP offline skill setup",
+)
+check(
     "latex_server/src/mcp_latex_server/quality.py",
     "[latexindent, path.name]",
     "LaTeX MCP format_latex stdout patch",
@@ -386,6 +396,21 @@ check(
     "sagemath_mcp/tools/core.py",
     "_expr.simplify_full()",
     "SageMath MCP full-simplification patch",
+)
+check(
+    "sagemath_mcp/tools/core.py",
+    "_expr.is_integer()",
+    "SageMath MCP exact numeric scalar patch",
+)
+check(
+    "sagemath_mcp/tools/plotting.py",
+    "int(_d) if _d.is_integer()",
+    "SageMath MCP exact distance patch",
+)
+check(
+    "sagemath_mcp/tools/plotting.py",
+    "_dest.write_bytes(data)",
+    "SageMath MCP plot output-path patch",
 )
 for name in ("article_template.tex", "report_template.tex", "beamer_template.tex"):
     check(
@@ -403,13 +428,116 @@ check(
     "[SYSTEM_ERROR]",
     "Lean MCP English system-error patch",
 )
+check(
+    "jupymcp/main.py",
+    "fix_jupyter_mcp.sh: execute is pure evaluation by default",
+    "Jupyter MCP pure-evaluation execute patch",
+)
+check(
+    "jupymcp/main.py",
+    "fix_jupyter_mcp.sh: create_notebook returns confirmation",
+    "Jupyter MCP create confirmation patch",
+)
+check(
+    "z3smt_mcp/server.py",
+    "fix_z3smt_mcp.sh: render Not(a<=b) as a>b",
+    "Z3SMT MCP comparison rendering patch",
+)
 print("OK: MCP result and output patches present")
+PY
+
+"${PYTHON}" - <<'PY'
+"""Assert that SageMath tools are not advertised under the SymPy server name."""
+
+import asyncio
+
+import sagemath_mcp.server as sage
+import server as sympy_server
+
+# pylint: disable=protected-access
+
+sage_only = {
+    "expand_expression",
+    "factor_expression",
+    "find_root",
+    "limit_expression",
+    "plot_expression",
+    "plot_multi_expression",
+    "plot3d_expression",
+    "polynomial_ring_operation",
+    "series_expansion",
+    "statistics_summary",
+    "symbolic_sum",
+    "verify_claim",
+    "vector_calculus_operation",
+    "solve_equation",
+    "solve_ode",
+}
+sympy_required = {
+    "intro",
+    "introduce_expression",
+    "solve_algebraically",
+    "dsolve_ode",
+    "simplify_expression",
+    "calculate_curl",
+    "quantity_simplify_units",
+}
+sympy_actual = {tool.name for tool in sympy_server.mcp._tool_manager.list_tools()}
+sage_actual = {tool.name for tool in asyncio.run(sage.mcp.list_tools())}
+if not sympy_required <= sympy_actual:
+    missing = sorted(sympy_required - sympy_actual)
+    raise SystemExit(f"FAIL: SymPy tool registry drifted: {missing}")
+if not sage_only <= sage_actual:
+    missing = sorted(sage_only - sage_actual)
+    raise SystemExit(f"FAIL: SageMath tool registry drifted: {missing}")
+overlap = sorted(sage_only & sympy_actual)
+if overlap:
+    raise SystemExit(f"FAIL: SageMath tools leaked into SymPy registry: {overlap}")
+print("OK: SymPy and SageMath tool-name contract holds")
 PY
 
 if [ ! -x /usr/local/bin/cvc5 ]; then
   echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
   exit 1
 fi
+
+for cmd in cvc5 gimp; do
+  launcher="${HOME}/.local/bin/${cmd}"
+  [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
+    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: '$cmd' does not resolve to '$launcher'." >&2; exit 1; }
+  grep -Fq 'fix_research_cli.sh: neutral launcher' "$launcher" \
+    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: '$launcher' is missing its marker." >&2; exit 1; }
+done
+
+RESEARCH_SMOKE="$(mktemp)"
+printf '(set-logic QF_LIA)\n(declare-const x Int)\n(assert (> x 5))\n(check-sat)\n(get-value (x))\n' \
+  | cvc5 > "$RESEARCH_SMOKE" 2>&1 || true
+grep -Fq 'sat' "$RESEARCH_SMOKE" \
+  || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
+grep -Eq '\(\(x [0-9]+\)\)' "$RESEARCH_SMOKE" \
+  || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
+if grep -Fq 'cannot get value' "$RESEARCH_SMOKE"; then
+  cat "$RESEARCH_SMOKE" >&2
+  rm -f "$RESEARCH_SMOKE"
+  exit 1
+fi
+
+rc=0
+timeout 90 gimp -i -b '(begin (display "WB-GIMP-BATCH-OK") (newline))' \
+  -b '(gimp-quit 0)' > "$RESEARCH_SMOKE" 2>&1 || rc=$?
+if [ "$rc" -ne 0 ]; then
+  cat "$RESEARCH_SMOKE" >&2
+  rm -f "$RESEARCH_SMOKE"
+  exit 1
+fi
+grep -Fq 'WB-GIMP-BATCH-OK' "$RESEARCH_SMOKE" \
+  || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
+if grep -Fq 'No batch interpreter specified' "$RESEARCH_SMOKE"; then
+  cat "$RESEARCH_SMOKE" >&2
+  rm -f "$RESEARCH_SMOKE"
+  exit 1
+fi
+rm -f "$RESEARCH_SMOKE"
 
 if [ "$VERIFY_ONLY" -eq 1 ]; then
   echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all workbuddy_cs functionality checks passed."
@@ -570,6 +698,7 @@ record_pypi "sagemath-mcp" "sagemath-mcp"
 record_pypi "sympy-mcp" "sympy-mcp"
 record_pypi "opencv-mcp-server" "opencv-mcp-server"
 record_pypi "FastMCP" "fastmcp"
+record_pypi "jupymcp" "jupymcp"
 record_git_commit "julia-mcp" "/home/user/.local/share/julia-mcp"
 record_file_path "FastMCP compatibility launcher" "/home/user/mcp_fastmcp_compat_launcher.py"
 record_file_path "MPFI Python compatibility binding" "${SITE_DIR}/mpfi.py"
@@ -577,6 +706,9 @@ record_file_path "passagemath import alias" "${SITE_DIR}/passagemath.py"
 record_file_path "OpenCV 5 DNN compatibility module" "${SITE_DIR}/opencv_mcp_server/cv5_dnn_compat.py"
 record_file_path "YOLOv3 ONNX DNN model" "${HOME}/.local/share/opencv-mcp-models/yolov3-10.onnx"
 record_file_path "YuNet ONNX face model" "${HOME}/.local/share/opencv-mcp-models/face_detection_yunet_2023mar.onnx"
+record_file_path "Papers offline skill interpreting-errors" "${SITE_DIR}/skills/interpreting-errors.md"
+record_file_path "Papers offline skill setup" "${SITE_DIR}/skills/setup.md"
+record_file_path "Julia MCP session-deletion patch" "/home/user/.local/share/julia-mcp/server.py"
 "$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
 import json
 import sys
@@ -621,6 +753,9 @@ record_cmd "Java runtime" yes java -version
 record_cmd "Java compiler" yes javac -version
 record_cmd "Apache Maven" yes mvn -version
 record_file_path "Maven settings" "/home/user/.m2/settings.xml"
+[ -d /home/user/.m2/repository ] \
+  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Maven local repository is missing." >&2; exit 1; }
+printf -- '- Maven local repository, present, /home/user/.m2/repository\n' >> "$TMP"
 record_dpkg "OpenJDK headless" "default-jdk-headless"
 
 # ---------------------------------------------------------------------------
@@ -648,6 +783,11 @@ record_cmd "uncrustify" no uncrustify --version
 record_cmd "CMake" yes cmake --version
 record_cmd "make" yes make --version
 record_cmd "GNU ar" no ar --version
+record_cmd "Autoconf" no autoconf --version
+record_cmd "Automake" no automake --version
+record_cmd "Libtool driver" yes libtool --version
+record_dpkg "libtool (libtoolize)" "libtool"
+record_dpkg "libtool-bin (driver)" "libtool-bin"
 record_dpkg "build-essential" "build-essential"
 record_dpkg "libboost-dev" "libboost-dev"
 record_dpkg "libopencv-dev" "libopencv-dev"
@@ -668,6 +808,7 @@ record_pypi "stormpy" "stormpy"
 section "SMT and Optimization"
 record_cmd "Z3" no z3 -version
 record_cmd "cvc5" no cvc5 --version
+record_file_path "cvc5 neutral launcher" "${HOME}/.local/bin/cvc5"
 
 record_git_commit "cvc5 source" "/opt/cvc5"
 
@@ -706,6 +847,8 @@ rm -rf "$LO_SMOKE"
 record_cmd "LibreOffice" no libreoffice --version
 record_cmd "Inkscape" no inkscape --version
 record_cmd "GIMP" no gimp --version
+record_file_path "GIMP neutral launcher" "${HOME}/.local/bin/gimp"
+record_file_path "GIMP Script-Fu compatibility prelude" "${HOME}/.local/libexec/wb-research-cli/scriptfu-compat.scm"
 record_cmd "ImageMagick" no magick --version
 record_cmd "ImageMagick convert" no convert --version
 record_cmd "Tesseract" no tesseract --version

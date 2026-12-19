@@ -46,6 +46,7 @@ PY
     log "TEST: $name specific notebook create/execute/read via $client (relative path)"
     mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
     mcp_result_contains '"text/plain": "2"' || return 1
+    mcp_result_contains '"action": "created"' || return 1
     mcp_result_not_contains 'Error:' || return 1
 
     abs_notebook="${nb_dir}/smoke-abs-${client}.ipynb"
@@ -73,6 +74,39 @@ PY
     mcp_result_contains '"text/plain": "4"' || return 1
     mcp_result_not_contains 'Error:' || return 1
   done
+
+  # execute must evaluate without appending a cell unless persist is requested.
+  if mcp_has_tool "$config" create_notebook \
+     && mcp_has_tool "$config" read_notebook \
+     && mcp_has_tool "$config" execute; then
+    for client in python node; do
+      pure_notebook="${rel_dir}/pure-eval-${client}.ipynb"
+      pure_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$pure_notebook" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+print(
+    json.dumps(
+        [
+            {"tool": "create_notebook", "args": {"path": path}},
+            {"tool": "read_notebook", "args": {"path": path}},
+            {"tool": "execute", "args": {"path": path, "code": "6*7"}},
+            {"tool": "read_notebook", "args": {"path": path}},
+        ]
+    )
+)
+PY
+)" || return 1
+      log "TEST: $name execute stays pure evaluation via $client"
+      mcp_call "$client" "$config" sequence sequence "$pure_sequence" || return 1
+      mcp_result_contains 'execute: 42' || return 1
+      mcp_result_contains '"cells": []' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: pure-evaluation tools not all advertised"
+  fi
 
   log "TEST: $name jupymcp path guard rejects outside-root and traversal paths"
   venv_site="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" || return 1

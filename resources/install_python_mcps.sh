@@ -24,6 +24,9 @@ envsubst < /tmp/mcp.txt > /tmp/mcp_resolved.txt
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing MCP Packages."
 python3 -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout=300 --retries=100 -r /tmp/mcp_resolved.txt
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing offline papers skills."
+/bin/bash /tmp/fix_papers_skills.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the clangd-mcp-fix."
 /bin/bash /tmp/fix_clangd_mcp.sh
 
@@ -41,6 +44,9 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the sagemath-mcp-server fix."
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the z3smt-mcp fix."
 /bin/bash /tmp/fix_z3smt_mcp.sh
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the julia-mcp session-deletion fix."
+/bin/bash /tmp/fix_julia_mcp.sh
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering VENV_SITE='$VENV_SITE'."
 cd "$VENV_SITE"

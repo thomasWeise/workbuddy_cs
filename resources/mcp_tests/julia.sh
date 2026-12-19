@@ -13,4 +13,19 @@ mcp_specific_julia() {
       skip "$name: julia_eval tool not advertised"
     fi
   done
+
+  if mcp_has_tool "$config" julia_delete_session \
+     && mcp_has_tool "$config" julia_list_sessions; then
+    local delete_sequence
+    delete_sequence='[{"tool":"julia_eval","args":{"code":"1 + 1"}},{"tool":"julia_list_sessions","args":{}},{"tool":"julia_delete_session","args":{}},{"tool":"julia_list_sessions","args":{}}]'
+    for client in python node; do
+      log "TEST: $name julia_delete_session clears the temporary session via $client"
+      mcp_call "$client" "$config" sequence sequence "$delete_sequence" || return 1
+      mcp_result_contains 'Deleted Julia session' || return 1
+      mcp_result_contains 'No active Julia sessions' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: julia session-deletion tools not all advertised"
+  fi
 }

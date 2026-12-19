@@ -27,6 +27,19 @@ mcp_specific_z3smt() {
     fi
   done
 
+  # simplify must render Z3's canonical Not(x <= 0) as x > 0.
+  if mcp_has_tool "$config" simplify; then
+    for client in python node; do
+      log "TEST: $name simplify renders conventional greater-than via $client"
+      mcp_call "$client" "$config" tool simplify \
+        '{"expression":"And(x > 0, x > 0)"}' || return 1
+      mcp_result_contains 'x > 0' || return 1
+      mcp_result_not_contains 'Not(' || return 1
+    done
+  else
+    skip "$name: simplify tool not advertised"
+  fi
+
   # delete_session must remove the named session while leaving default alone.
   if mcp_has_tool "$config" session_push \
      && mcp_has_tool "$config" delete_session \

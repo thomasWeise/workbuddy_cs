@@ -25,7 +25,8 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 # LibreOffice: install the GUI family only.
 # Do not add libreoffice-core-nogui; it breaks libreoffice-calc, libreoffice-impress and libreoffice-writer.
-RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
+RUN     --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
+    --mount=type=bind,source=resources/fix_research_cli.sh,target=/tmp/fix_research_cli.sh \
     --mount=type=bind,source=resources/fix_sandbox_tools.sh,target=/tmp/fix_sandbox_tools.sh \
     --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
     --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
@@ -99,6 +100,7 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
         libreoffice-writer \
         libssl-dev \
         libtool \
+        libtool-bin \
         libuv1-dev \
         libwmf-bin \
         libxcb-dri3-0 \
@@ -167,6 +169,8 @@ RUN --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
     /bin/bash /tmp/install_prism.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up cvc5." &&\
     /bin/bash /tmp/install_cvc5.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral cvc5 and GIMP launchers." &&\
+    /bin/bash /tmp/fix_research_cli.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
     /bin/bash /tmp/install_storm.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the QEPCAD fix." &&\
@@ -207,8 +211,11 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     --mount=type=bind,source=resources/fix_hydra.sh,target=/tmp/fix_hydra.sh \
     --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
     --mount=type=bind,source=resources/fix_opencv_mcp.sh,target=/tmp/fix_opencv_mcp.sh \
+    --mount=type=bind,source=resources/fix_papers_skills.sh,target=/tmp/fix_papers_skills.sh \
+    --mount=type=bind,source=resources/papers_skills,target=/tmp/papers_skills \
     --mount=type=bind,source=resources/fix_pulp_cylp.sh,target=/tmp/fix_pulp_cylp.sh \
     --mount=type=bind,source=resources/fix_jupyter_mcp.sh,target=/tmp/fix_jupyter_mcp.sh \
+    --mount=type=bind,source=resources/fix_julia_mcp.sh,target=/tmp/fix_julia_mcp.sh \
     --mount=type=bind,source=resources/fix_sagemath_mcp.sh,target=/tmp/fix_sagemath_mcp.sh \
     --mount=type=bind,source=resources/fix_z3smt_mcp.sh,target=/tmp/fix_z3smt_mcp.sh \
     --mount=type=bind,source=resources/install_julia.sh,target=/tmp/install_julia.sh \
@@ -259,11 +266,13 @@ ENV PATH="${HOME}/.elan/bin:${HOME}/mathlib4:${HOME}/.juliaup/bin:${HOME}/.julia
 # Keep a canonical copy outside .workbuddy: at runtime a config volume is
 # mounted there and would hide this file from the post-build verifier.
 RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
+    --mount=type=bind,source=resources/verify_mcp_config.sh,target=/tmp/verify_mcp_config.sh \
     install -d -o user -g user -m 0755 "${HOME}/.workbuddy" &&\
     envsubst '${VIRTUAL_ENV} ${HOME} ${PATH}' < /tmp/mcp.json.template > "${HOME}/.workbuddy/mcp.json" &&\
     chmod 0644 "${HOME}/.workbuddy/mcp.json" &&\
     "${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "${HOME}/.workbuddy/mcp.json" &&\
     ! grep -q '[$][{]' "${HOME}/.workbuddy/mcp.json" &&\
+    /bin/bash /tmp/verify_mcp_config.sh "${HOME}/.workbuddy/mcp.json" &&\
     cp "${HOME}/.workbuddy/mcp.json" "${HOME}/workbuddy_cs_mcp.json" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): MCP configuration written to ${HOME}/.workbuddy/mcp.json and ${HOME}/workbuddy_cs_mcp.json."
 

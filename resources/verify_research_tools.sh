@@ -95,6 +95,21 @@ ok "Optuna study"
 valgrind --error-exitcode=99 /bin/true >/dev/null 2>&1 || fail "valgrind"
 ok "valgrind"
 
+# The libtool package provides libtoolize while libtool-bin provides the driver.
+[ -x /usr/bin/libtool ] || fail "libtool driver missing at /usr/bin/libtool"
+libtool --version > "$WORK/libtool.out" 2>&1 \
+  || fail "libtool --version: $(cat "$WORK/libtool.out")"
+grep -qi 'libtool' "$WORK/libtool.out" \
+  || fail "libtool --version output: $(cat "$WORK/libtool.out")"
+printf 'int wb_libtool_answer(void) { return 42; }\n' > "$WORK/libtool.c"
+gcc -fPIC -c "$WORK/libtool.c" -o "$WORK/libtool.o" > "$WORK/libtool-cc.out" 2>&1 \
+  || fail "libtool smoke compile: $(cat "$WORK/libtool-cc.out")"
+libtool --mode=link gcc -o "$WORK/libwbtool.la" "$WORK/libtool.o" -rpath "$WORK" \
+  > "$WORK/libtool-link.out" 2>&1 \
+  || fail "libtool link: $(cat "$WORK/libtool-link.out")"
+[ -f "$WORK/.libs/libwbtool.a" ] || fail "libtool did not create a static library"
+ok "libtool driver link smoke test"
+
 if ! octave-cli --quiet --eval 'assert(2 + 3 == 5); disp("octave-ok")' > "$WORK/octave.out" 2>&1; then
   fail "octave-cli arithmetic: $(cat "$WORK/octave.out")"
 fi
@@ -117,6 +132,33 @@ gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite \
 qpdf --check "$PDF_WORK/smoke.pdf" > "$WORK/qpdf.out" 2>&1 \
   || fail "qpdf could not read a PDF in '$PDF_BASE': $(cat "$WORK/qpdf.out")"
 ok "qpdf and Ghostscript in the shared workspace"
+
+for cmd in cvc5 gimp; do
+  launcher="${HOME}/.local/bin/${cmd}"
+  [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
+    || fail "'$cmd' does not resolve to neutral launcher '$launcher'"
+  grep -Fq 'fix_research_cli.sh: neutral launcher' "$launcher" \
+    || fail "neutral launcher '$launcher' missing marker"
+done
+
+printf '(set-logic QF_LIA)\n(declare-const x Int)\n(assert (> x 5))\n(check-sat)\n(get-value (x))\n' \
+  > "$WORK/cvc5.smt2"
+cvc5 "$WORK/cvc5.smt2" > "$WORK/cvc5.out" 2>&1 || true
+grep -Fq 'sat' "$WORK/cvc5.out" || fail "cvc5 launcher sat output: $(cat "$WORK/cvc5.out")"
+grep -Eq '\(\(x [0-9]+\)\)' "$WORK/cvc5.out" \
+  || fail "cvc5 launcher model output: $(cat "$WORK/cvc5.out")"
+if grep -Fq 'cannot get value' "$WORK/cvc5.out"; then
+  fail "cvc5 launcher did not enable model production: $(cat "$WORK/cvc5.out")"
+fi
+ok "cvc5 model production launcher"
+
+rc=0
+timeout 90 gimp -i -b '(begin (display "WB-GIMP-BATCH-OK") (newline))' \
+  -b '(gimp-quit 0)' > "$WORK/gimp-batch.out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "gimp batch launcher: $(cat "$WORK/gimp-batch.out")"
+grep -Fq 'WB-GIMP-BATCH-OK' "$WORK/gimp-batch.out" \
+  || fail "gimp batch output: $(cat "$WORK/gimp-batch.out")"
+ok "GIMP 3 batch launcher"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all additional research tools smoke tests passed"
 exit 0

@@ -59,4 +59,33 @@ mcp_specific_sagemath() {
       mcp_result_not_contains 'cos(x)' || return 1
     done
   fi
+
+  if mcp_has_tool "$config" calculate_expression; then
+    for client in python node; do
+      log "TEST: $name calculate_expression keeps integral result via $client"
+      mcp_call "$client" "$config" tool calculate_expression '{"expression":"2+3"}' || return 1
+      mcp_result_contains '"numeric":5' || return 1
+      mcp_result_not_contains '"numeric":5.0' || return 1
+    done
+  fi
+  if mcp_has_tool "$config" geometry_operation; then
+    for client in python node; do
+      log "TEST: $name geometry_operation keeps 3-4-5 distance integral via $client"
+      mcp_call "$client" "$config" tool geometry_operation \
+        '{"operation":"distance","points":[[0,0],[3,4]]}' || return 1
+      mcp_result_contains '"result":5' || return 1
+      mcp_result_not_contains '"result":5.0' || return 1
+    done
+  fi
+  if mcp_has_tool "$config" plot_expression; then
+    local plot_out="${MCP_WORK_DIR:-/workspace}/sagemath_plot_output.png"
+    for client in python node; do
+      rm -f "$plot_out"
+      log "TEST: $name plot_expression persists output_path via $client"
+      mcp_call "$client" "$config" tool plot_expression \
+        "{\"expression\":\"sin(x)\",\"output_path\":\"$plot_out\"}" || return 1
+      [ -s "$plot_out" ] || { log "FAIL: plot_expression did not write $plot_out"; return 1; }
+    done
+    rm -f "$plot_out"
+  fi
 }

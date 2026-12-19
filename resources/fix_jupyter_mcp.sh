@@ -213,4 +213,196 @@ grep -Fq 'fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict' "$MAIN
 [ "$(grep -c 'fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict' "$MAIN")" -eq 4 ] \
   || fail "jupymcp lifecycle patch marker count is not four"
 
+echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp create_notebook to return confirmation data."
+"${VIRTUAL_ENV}/bin/python3" - "$MAIN" <<'PY'
+"""Make create_notebook return a caller-visible confirmation dict."""
+
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+marker = "fix_jupyter_mcp.sh: create_notebook returns confirmation"
+count = text.count(marker)
+if count == 1:
+    print("OK: jupymcp create_notebook confirmation patch already present")
+    raise SystemExit(0)
+if count:
+    raise SystemExit(
+        f"FAIL: jupymcp create_notebook marker count is {count}, expected 1"
+    )
+
+old = """    async def create_notebook(path: Path, kernel_name: str = "python3") -> None:
+        \"\"\"Create a new notebook.
+
+        Args:
+            path: Relative path to notebook file
+        \"\"\"
+        await notebook_store.create(path, _notebook_for_kernel(mkm, kernel_name))
+"""
+new = """    async def create_notebook(path: Path, kernel_name: str = "python3") -> dict[str, str]:
+        \"\"\"Create a new notebook.
+
+        Args:
+            path: Relative path to notebook file
+        \"\"\"
+        await notebook_store.create(path, _notebook_for_kernel(mkm, kernel_name))
+        return {"path": str(path), "action": "created"}  # fix_jupyter_mcp.sh: create_notebook returns confirmation
+"""
+if text.count(old) != 1:
+    raise SystemExit("FAIL: jupymcp create_notebook anchor not found exactly once")
+path.write_text(text.replace(old, new, 1), encoding="utf-8")
+if path.read_text(encoding="utf-8").count(marker) != 1:
+    raise SystemExit("FAIL: jupymcp create_notebook confirmation patch did not land")
+print("OK: jupymcp create_notebook returns confirmation")
+PY
+
+grep -Fq 'fix_jupyter_mcp.sh: create_notebook returns confirmation' "$MAIN" \
+  || fail "jupymcp create_notebook confirmation patch did not land"
+[ "$(grep -c 'fix_jupyter_mcp.sh: create_notebook returns confirmation' "$MAIN")" -eq 1 ] \
+  || fail "jupymcp create_notebook confirmation marker count is not one"
+
+echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp execute to be pure evaluation by default."
+"${VIRTUAL_ENV}/bin/python3" - "$MAIN" <<'PY'
+"""Make jupymcp execute evaluate without appending a cell unless asked."""
+
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+marker = "fix_jupyter_mcp.sh: execute is pure evaluation by default"
+count = text.count(marker)
+if count == 2:
+    print("OK: jupymcp pure-evaluation execute patch already present")
+    raise SystemExit(0)
+if count:
+    raise SystemExit(
+        f"FAIL: jupymcp pure-evaluation marker count is {count}, expected 2"
+    )
+
+sig_old = """    async def execute(
+        code: str,
+        path: Path = Path(":memory:"),
+        type: Literal["ipynb", "py:percent"] = "ipynb",
+        kernel_id: str | None = None,
+        kernel_name: str | None = None,
+        silent: bool = False,
+        store_history: bool = True,
+        user_expressions: dict[str, Any] | None = None,
+        stop_on_error: bool = True,
+        timeout: float | None = None,
+        expected_revision: str | None = None,
+    ) -> Annotated[CallToolResult, ExecutionResult]:
+"""
+sig_new = """    async def execute(
+        code: str,
+        path: Path = Path(":memory:"),
+        type: Literal["ipynb", "py:percent"] = "ipynb",
+        kernel_id: str | None = None,
+        kernel_name: str | None = None,
+        silent: bool = False,
+        store_history: bool = True,
+        user_expressions: dict[str, Any] | None = None,
+        stop_on_error: bool = True,
+        timeout: float | None = None,
+        expected_revision: str | None = None,
+        persist: bool = False,  # fix_jupyter_mcp.sh: execute is pure evaluation by default
+    ) -> Annotated[CallToolResult, ExecutionResult]:
+"""
+doc_old = """        stop_on_error: Whether to stop on error
+"""
+doc_new = """        stop_on_error: Whether to stop on error
+            persist: Opt-in: append the executed cell to the notebook.
+"""
+guard_old = """        if not memory_execution:
+            session = await session_manager.describe(session_key)
+            session_kernel_name = (
+                session.get("kernel_name") if isinstance(session, dict) else None
+            )
+            persisted_kernel_name = (
+                session_kernel_name or effective_kernel_name or "python3"
+            )
+            match type:
+                case "ipynb":
+                    await notebook_store.read_or_create(
+                        path,
+                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
+                    )
+                    await notebook_store.mutate(
+                        path,
+                        lambda notebook: notebook.cells.append(cell),
+                        expected_revision=expected_revision,
+                    )
+                case "py:percent":
+                    await notebook_store.read_or_create_jupytext(
+                        path,
+                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
+                        fmt="py:percent",
+                    )
+                    await notebook_store.mutate_jupytext(
+                        path,
+                        lambda notebook: notebook.cells.append(cell),
+                        fmt="py:percent",
+                        expected_revision=expected_revision,
+                    )
+"""
+guard_new = """        # fix_jupyter_mcp.sh: execute is pure evaluation by default.
+        if persist and not memory_execution:
+            session = await session_manager.describe(session_key)
+            session_kernel_name = (
+                session.get("kernel_name") if isinstance(session, dict) else None
+            )
+            persisted_kernel_name = (
+                session_kernel_name or effective_kernel_name or "python3"
+            )
+            match type:
+                case "ipynb":
+                    await notebook_store.read_or_create(
+                        path,
+                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
+                    )
+                    await notebook_store.mutate(
+                        path,
+                        lambda notebook: notebook.cells.append(cell),
+                        expected_revision=expected_revision,
+                    )
+                case "py:percent":
+                    await notebook_store.read_or_create_jupytext(
+                        path,
+                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
+                        fmt="py:percent",
+                    )
+                    await notebook_store.mutate_jupytext(
+                        path,
+                        lambda notebook: notebook.cells.append(cell),
+                        fmt="py:percent",
+                        expected_revision=expected_revision,
+                    )
+"""
+for old, new, label in (
+    (sig_old, sig_new, "execute persist parameter"),
+    (doc_old, doc_new, "execute persist documentation"),
+    (guard_old, guard_new, "execute persistence guard"),
+):
+    found = text.count(old)
+    if found == 0:
+        raise SystemExit(
+            f"FAIL: {label}: exact patch anchor not found; upstream changed"
+        )
+    if found != 1:
+        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({found})")
+    text = text.replace(old, new, 1)
+path.write_text(text, encoding="utf-8")
+updated = path.read_text(encoding="utf-8")
+if updated.count(marker) != 2:
+    raise SystemExit("FAIL: jupymcp pure-evaluation patch did not land exactly twice")
+print("OK: jupymcp execute is pure evaluation by default")
+PY
+
+grep -Fq 'fix_jupyter_mcp.sh: execute is pure evaluation by default' "$MAIN" \
+  || fail "jupymcp pure-evaluation patch did not land"
+[ "$(grep -c 'fix_jupyter_mcp.sh: execute is pure evaluation by default' "$MAIN")" -eq 2 ] \
+  || fail "jupymcp pure-evaluation patch marker count is not two"
+
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching jupymcp."

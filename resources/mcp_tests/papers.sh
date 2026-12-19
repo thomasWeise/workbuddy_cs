@@ -18,4 +18,18 @@ mcp_specific_papers() {
       skip "$name: list_sources tool not advertised"
     fi
   done
+
+  # The offline skill fallback must work even when GitHub is unreachable.
+  if mcp_has_tool "$config" skills_list && mcp_has_tool "$config" skill_read; then
+    for client in python node; do
+      log "TEST: $name specific skills_list and skill_read via $client"
+      mcp_call "$client" "$config" tool skills_list '{}' || return 1
+      mcp_result_contains 'interpreting-errors' || return 1
+      mcp_call "$client" "$config" tool skill_read '{"name":"interpreting-errors"}' || return 1
+      mcp_result_contains 'content' || return 1
+      mcp_result_not_contains 'fetch failed and no local copy' || return 1
+    done
+  else
+    skip "$name: skill tools not advertised"
+  fi
 }

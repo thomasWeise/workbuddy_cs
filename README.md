@@ -126,6 +126,7 @@ In *modulo theories*, symbols are interpreted by fixed rules: `+` is arithmetic 
 Use the [Z3](https://github.com/Z3Prover/z3) command-line solver or its Python package `z3-solver` for bounded encodings of lemmas, constraint systems, counterexample search, and small-instance theorem checking.
 Use [cvc5](https://cvc5.github.io) as another solver for the same kinds of questions over Boolean logic, arithmetic, bit vectors, arrays, quantifiers, and other theories; having two solvers makes it easier to cross-check results.
 The image builds cvc5 from source in unrestricted mode so that it can be linked into Storm as an SMT backend.
+A neutral `cvc5` launcher supplies `--produce-models`, so `get-value` works without extra flags.
 The [SMT-LIB](https://smtlib.cs.uiowa.edu) standard provides a common input language for many solvers and is useful when you want to keep a problem independent of a particular solver.
 
 
@@ -234,6 +235,7 @@ Use [hyperfine](https://github.com/sharkdp/hyperfine) to benchmark commands reli
 Use [Valgrind](https://valgrind.org) for memory-error detection.
 
 Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gnu.org/software/automake), and [Libtool](https://www.gnu.org/software/libtool) to regenerate or build autotools-based packages such as Storm's bundled CUDD library.
+The `libtool` package supplies `libtoolize`, while the `libtool-bin` package supplies the `/usr/bin/libtool` driver.
 Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
 Use [GNU tar](https://www.gnu.org/software/tar), `tar`, `xz`, `gzip`, `7z`, `7za`, `7zr`, `zip`, and `unzip`. to unpack source archives and data sets.
@@ -272,6 +274,7 @@ Use [Poppler](https://poppler.freedesktop.org) (`pdftoppm`, `pdftotext`, `pdfinf
 Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats.
 Use [LibreOffice](https://www.libreoffice.org) with Writer, Calc, and Impress filters to open and generate office-document formats.
 Use [Inkscape](https://inkscape.org) for vector graphics and [GIMP](https://www.gimp.org) plus [ImageMagick](https://imagemagick.org) for pixel images, screenshots, and batch image conversion.
+A neutral GIMP launcher selects the Script-Fu batch interpreter and loads a compatibility prelude for GIMP 2 era procedure names.
 
 For converting images and scanned PDFs into searchable text, use [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and [OCRmyPDF](https://ocrmypdf.readthedocs.io).
 Additionally, we have packaged several more advanced figure- and language-mining tools, as discussed in [Section&nbsp;2.5](#25-figure-mining-and-natural-language-analysis).
@@ -323,6 +326,13 @@ The built-in LaTeX templates expose title, author, date, and abstract placeholde
 The build exposes `z3smt`'s `delete_session` tool for explicit session removal, without deleting the default session implicitly.
 OpenCV image tools return the generated path, write derived images beside the input unless an explicit output path is accepted, return full histograms, and expose SIFT `octave` as an OpenCV-internal packed integer.
 `maven-decoder-mcp` uses the Central Solr search endpoint configured in `resources/mcp.json` because Maven mirror settings do not govern that search API.
+The papers server ships its two advertised skills locally so `skill_read` works when GitHub raw content is unreachable.
+The Maven decoder cache is unified with `~/.m2/repository`, so downloaded artifacts are visible to artifact enumeration and class search.
+SageMath keeps integral results as Python integers and can persist plots to an explicit output path without relaxing its file-write sandbox.
+`jupymcp.create_notebook` returns a confirmation path and action, and `jupymcp.execute` is pure evaluation by default and only appends a cell when `persist` is set.
+`z3smt` renders Z3's canonical `Not(a <= b)` form as `a > b`.
+`julia-mcp` exposes `julia_delete_session` and removes lock and log registrations along with the live session.
+A build-time contract check prevents SageMath tool names from being advertised under the SymPy server prefix.
 Together, these servers let WorkBuddy prove a lemma in Lean, ask Z3 for a counterexample, run a Jupyter notebook, inspect a Git repository, and compile the write-up in LaTeX within one session.
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.

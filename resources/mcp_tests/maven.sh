@@ -10,6 +10,26 @@ mcp_specific_maven_decoder_mcp() {
   else
     skip "$name: Maven settings not present; skipping Maven-specific check"
   fi
+
+  # The decoder cache must resolve to the same real directory as ~/.m2.
+  "${VIRTUAL_ENV}/bin/python3" - "$config" <<'PY' || return 1
+import json
+import os
+import sys
+from pathlib import Path
+
+config = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+env = config.get("env")
+if not isinstance(env, dict):
+    raise SystemExit("FAIL: Maven MCP environment block not found")
+expected = str(Path(os.environ["HOME"]) / ".m2" / "repository")
+if env.get("MAVEN_REPOSITORY") != expected:
+    raise SystemExit("FAIL: MAVEN_REPOSITORY is not unified")
+if env.get("MAVEN_DECODER_CACHE_DIR") != expected:
+    raise SystemExit("FAIL: MAVEN_DECODER_CACHE_DIR is not unified")
+print("OK: Maven MCP roots are unified")
+PY
+
   if mcp_has_tool "$config" search_maven_central; then
     log "TEST: $name specific search_maven_central via python"
     mcp_call python "$config" tool search_maven_central \

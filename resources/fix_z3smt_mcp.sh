@@ -75,6 +75,8 @@ if not supports_callbacks:
     raise SystemExit(
         "FAIL: installed MCP SDK has no on_list_tools callback support; upgrade or remove this fix"
     )
+elif new in s:
+    print("OK: z3smt create_server() already adapted to MCP 2.x")
 elif old not in s:
     raise SystemExit(
         "FAIL: z3smt create_server() pattern not found; upstream changed, remove/review this fix"
@@ -278,6 +280,85 @@ assert 'name="delete_session"' in s2
 assert 'elif name == "delete_session":' in s2
 
 print("OK: z3smt-mcp conditional patch completed")
+PY
+
+echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching z3smt-mcp comparison rendering."
+"${VIRTUAL_ENV}/bin/python3" - "$SERVER" <<'PY'
+"""Render Z3's canonical Not(a <= b) comparisons as conventional a > b."""
+
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+marker = "fix_z3smt_mcp.sh: render Not(a<=b) as a>b"
+if text.count(marker) == 1:
+    print("OK: z3smt comparison rendering patch already present")
+    raise SystemExit(0)
+if text.count(marker):
+    raise SystemExit("FAIL: z3smt comparison rendering marker is ambiguous")
+
+
+def replace_once(source, old, new, label):
+    """Replace one exact anchor or fail with a clear diagnostic."""
+    count = source.count(old)
+    if count == 0:
+        raise SystemExit(f"FAIL: {label}: patch anchor not found; upstream changed")
+    if count != 1:
+        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
+    print(f"OK: {label}")
+    return source.replace(old, new, 1)
+
+
+text = replace_once(
+    text,
+    """import asyncio
+import json
+from typing import Any, Optional
+""",
+    """import asyncio
+import json
+import re
+from typing import Any, Optional
+""",
+    "z3smt server.py re import",
+)
+helper = '''# fix_z3smt_mcp.sh: Z3 canonicalises `a > b` to `Not(a <= b)`; restore conventional spelling.
+_NOT_LE_RE = re.compile(r"Not\\(\\s*([^()]+?)\\s*<=\\s*([^()]+?)\\s*\\)")
+_NOT_GE_RE = re.compile(r"Not\\(\\s*([^()]+?)\\s*>=\\s*([^()]+?)\\s*\\)")
+
+
+def _restore_numeric_comparisons(text: str) -> str:
+    """Rewrite parenthesis-free Z3 comparison atoms back to > / < form."""
+    return _NOT_GE_RE.sub(r"\\1 < \\2", _NOT_LE_RE.sub(r"\\1 > \\2", text))
+
+
+'''
+text = replace_once(
+    text,
+    """def create_variable_declarations(variables: dict[str, str]) -> str:
+""",
+    helper
+    + """def create_variable_declarations(variables: dict[str, str]) -> str:
+""",
+    "z3smt comparison rendering helper",
+)
+text = replace_once(
+    text,
+    """            code = "\\n".join(code_lines)
+            result = solve_z3_python(code)
+            return result
+""",
+    """            code = "\\n".join(code_lines)
+            result = solve_z3_python(code)
+            return _restore_numeric_comparisons(result)  # fix_z3smt_mcp.sh: render Not(a<=b) as a>b
+""",
+    "z3smt simplify rendering call",
+)
+path.write_text(text, encoding="utf-8")
+if path.read_text(encoding="utf-8").count(marker) != 1:
+    raise SystemExit("FAIL: z3smt comparison rendering patch did not land exactly once")
+print("OK: z3smt comparisons render as > and <")
 PY
 
 echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching z3smt-mcp."

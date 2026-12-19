@@ -11,6 +11,10 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now setting up Maven."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating Maven settings directory if it does not exist."
 mkdir -p "${HOME}/.m2"
 mkdir -p "${HOME}/.m2/repository"
+if [ -L "${HOME}/.cache/maven-decoder-mcp/repository" ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: the legacy decoder cache path must not be a symlink." >&2
+  exit 1
+fi
 mkdir -p "${HOME}/.cache/maven-decoder-mcp/repository"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Copying the Maven settings."
