@@ -77,6 +77,35 @@ assert passagemath.ZZ(2) + passagemath.ZZ(3) == 5
 print("OK: mpfi and passagemath compatibility shims work")
 PY
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the passagemath CLI wrapper."
+PASSAGEMATH_CLI="${VIRTUAL_ENV}/bin/passagemath"
+cat > "$PASSAGEMATH_CLI" <<EOF
+#!/bin/sh
+# passagemath CLI compatibility wrapper.
+# The -c option evaluates an expression in the Sage namespace.
+# The --version option reports the Sage runtime version.
+case "\${1:-}" in
+  -c)
+    shift
+    exec "${VIRTUAL_ENV}/bin/python3" -c "import passagemath; from passagemath import *; \$1"
+    ;;
+  --version|-V)
+    exec "${VIRTUAL_ENV}/bin/python3" -c 'import sage.all; print(sage.all.version.version())'
+    ;;
+  *)
+    echo "usage: passagemath -c EXPR" >&2
+    exit 2
+    ;;
+esac
+EOF
+chmod 0755 "$PASSAGEMATH_CLI"
+PASSAGEMATH_OUT="$("$PASSAGEMATH_CLI" -c 'print(factor(12))' 2>&1)" \
+  || fail "passagemath CLI failed: $PASSAGEMATH_OUT"
+case "$PASSAGEMATH_OUT" in
+  *'2^2 * 3'*) ;;
+  *) fail "passagemath CLI output is unexpected: $PASSAGEMATH_OUT" ;;
+esac
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Removing pip caches."
 rm -rf "${HOME}/.cache/pip" "${HOME}/.cache/uv" "${HOME}/.cache/huggingface" "${HOME}/.cache/torch" "${HOME}/.cache/stanza" || true
 

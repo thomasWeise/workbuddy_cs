@@ -522,16 +522,26 @@ if grep -Fq 'cannot get value' "$RESEARCH_SMOKE"; then
   exit 1
 fi
 
+# GIMP 3 batch mode is smoke tested through Python-Fu.
+# Older GIMP releases keep the Script-Fu batch contract.
 rc=0
-timeout 90 gimp -i -b '(begin (display "WB-GIMP-BATCH-OK") (newline))' \
-  -b '(gimp-quit 0)' > "$RESEARCH_SMOKE" 2>&1 || rc=$?
-if [ "$rc" -ne 0 ]; then
-  cat "$RESEARCH_SMOKE" >&2
-  rm -f "$RESEARCH_SMOKE"
-  exit 1
+if gimp --version 2>/dev/null | grep -Eq 'version[[:space:]]+3\.'; then
+  timeout 90 gimp -i --quit -b 'print("WB-GIMP-BATCH-OK")' \
+    > "$RESEARCH_SMOKE" 2>&1 || rc=$?
+  grep -Fq 'WB-GIMP-BATCH-OK' "$RESEARCH_SMOKE" \
+    || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
+else
+  rc=0
+  timeout 90 gimp -i -b '(begin (display "WB-GIMP-BATCH-OK") (newline))' \
+    -b '(gimp-quit 0)' > "$RESEARCH_SMOKE" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$RESEARCH_SMOKE" >&2
+    rm -f "$RESEARCH_SMOKE"
+    exit 1
+  fi
+  grep -Fq 'WB-GIMP-BATCH-OK' "$RESEARCH_SMOKE" \
+    || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
 fi
-grep -Fq 'WB-GIMP-BATCH-OK' "$RESEARCH_SMOKE" \
-  || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
 if grep -Fq 'No batch interpreter specified' "$RESEARCH_SMOKE"; then
   cat "$RESEARCH_SMOKE" >&2
   rm -f "$RESEARCH_SMOKE"
@@ -626,6 +636,8 @@ record_pypi "openpyxl" "openpyxl"
 record_pypi "odfpy" "odfpy"
 record_pypi "polars" "polars"
 record_pypi "DuckDB" "duckdb"
+record_cmd "DuckDB CLI" no duckdb --version
+record_cmd "passagemath CLI" no passagemath --version
 record_pypi "Hydra" "hydra-core"
 record_pypi "OmegaConf" "omegaconf"
 record_pypi "Optuna" "optuna"
@@ -822,6 +834,7 @@ fi
 record_cmd "HiGHS" no highs --version
 record_cmd "GLPK" no glpsol --version
 record_path "QEPCAD" "qepcad"
+record_path "QEPCAD batch driver" "qepcad-batch"
 record_dpkg "qepcad" "qepcad"
 record_dpkg "libz3-dev" "libz3-dev"
 

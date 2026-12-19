@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Install the DuckDB command-line client from the current upstream release.
+# The release tag and asset name are discovered at build time and are never pinned here.
+# A failed download or a failed smoke test aborts the build.
+set -o pipefail
+set -o errtrace
+set -o nounset
+set -o errexit
+
+fail() {
+  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
+  exit 1
+}
+
+BINDIR="${WB_DUCKDB_BINDIR:-/usr/local/bin}"
+API_URL="${WB_DUCKDB_RELEASES_API:-https://api.github.com/repos/duckdb/duckdb/releases/latest}"
+GITHUB_PROXY="${GITHUB_PROXY:-}"
+
+for cmd in curl tar jq; do
+  command -v "$cmd" >/dev/null 2>&1 || fail "required command '$cmd' is missing"
+done
+mkdir -p "$BINDIR" || fail "cannot create target directory '$BINDIR'"
+[ -w "$BINDIR" ] || fail "target directory '$BINDIR' is not writable"
+
+WORK="$(mktemp -d /tmp/wb-duckdb.XXXXXX)" || fail "cannot create a temporary directory"
+trap 'rm -rf "$WORK"' EXIT
+
+curl -fsSL --retry 3 --connect-timeout 20 "$API_URL" -o "$WORK/release.json" \
+  || fail "could not query the DuckDB release API at $API_URL"
+
+TAG="$(jq -r '.tag_name // empty' "$WORK/release.json")"
+[ -n "$TAG" ] && [ "$TAG" != "null" ] \
+  || fail "the DuckDB release API response did not contain a tag_name"
+
+ASSET_URL="$(jq -r '
+  [.assets[]
+   | select((.name | ascii_downcase | contains("cli"))
+            and (.name | ascii_downcase | contains("linux"))
+            and (.name | ascii_downcase | contains("amd64")))] as $assets
+  | [$assets[] | select(.name | endswith(".tar.gz"))
+                | select(.name | contains("musl") | not)] as $preferred
+  | ($preferred[0] // $assets[0] // {})
+  | .browser_download_url // empty
+' "$WORK/release.json")"
+[ -n "$ASSET_URL" ] && [ "$ASSET_URL" != "null" ] \
+  || fail "no DuckDB CLI asset for Linux amd64 was found in release $TAG"
+
+echo "$(date +'%Y-%m-%d %H:%M:%S'): Installing DuckDB CLI $TAG into $BINDIR."
+MIRRORS="${WB_DUCKDB_MIRRORS:-${GITHUB_PROXY}https://github.com}"
+ASSET_NAME="${ASSET_URL##*/}"
+DOWNLOADED=0
+for prefix in $MIRRORS direct; do
+  if [ "$prefix" = "direct" ]; then
+    candidate="$ASSET_URL"
+  else
+    candidate="${prefix%/}/duckdb/duckdb/releases/download/${TAG}/${ASSET_NAME}"
+  fi
+  echo "$(date +'%Y-%m-%d %H:%M:%S'): Trying $candidate"
+  if curl -fsSL --connect-timeout 20 --max-time 240 --retry 2 --retry-all-errors \
+       -o "$WORK/duckdb-archive" "$candidate"; then
+    DOWNLOADED=1
+    break
+  fi
+done
+[ "$DOWNLOADED" -eq 1 ] || fail "could not download any DuckDB CLI archive for $TAG"
+mkdir -p "$WORK/unpacked" || fail "cannot create extraction directory"
+case "$ASSET_URL" in
+  *.tar.gz)
+    tar --no-same-owner --no-same-permissions --touch -xzf "$WORK/duckdb-archive" \
+      -C "$WORK/unpacked" || fail "could not unpack $ASSET_URL"
+    ;;
+  *.zip)
+    command -v unzip >/dev/null 2>&1 || fail "required command 'unzip' is missing for $ASSET_URL"
+    unzip -q "$WORK/duckdb-archive" -d "$WORK/unpacked" \
+      || fail "could not unpack $ASSET_URL"
+    ;;
+  *)
+    fail "unsupported archive format for $ASSET_URL"
+    ;;
+esac
+
+BINARY="$(find "$WORK/unpacked" -type f -name duckdb -perm -u+x -print -quit)"
+[ -n "$BINARY" ] || fail "no DuckDB CLI binary found in $ASSET_URL"
+install -m 0755 "$BINARY" "$BINDIR/duckdb" \
+  || fail "could not install the DuckDB CLI into $BINDIR/duckdb"
+
+"$BINDIR/duckdb" --version >/dev/null 2>&1 \
+  || fail "the installed DuckDB CLI does not respond to --version"
+RESULT="$("$BINDIR/duckdb" -c 'select 42 as answer' 2>&1)" \
+  || fail "the DuckDB CLI could not run a SQL query: $RESULT"
+case "$RESULT" in
+  *42*) ;;
+  *) fail "the DuckDB CLI query result does not contain 42: $RESULT" ;;
+esac
+
+echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: DuckDB CLI $TAG installed at $BINDIR/duckdb."

@@ -25,10 +25,12 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 # LibreOffice: install the GUI family only.
 # Do not add libreoffice-core-nogui; it breaks libreoffice-calc, libreoffice-impress and libreoffice-writer.
-RUN     --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
+RUN     --mount=type=bind,source=resources/fix_math_libs.sh,target=/tmp/fix_math_libs.sh \
+    --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
     --mount=type=bind,source=resources/fix_research_cli.sh,target=/tmp/fix_research_cli.sh \
     --mount=type=bind,source=resources/fix_sandbox_tools.sh,target=/tmp/fix_sandbox_tools.sh \
     --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
+    --mount=type=bind,source=resources/install_duckdb_cli.sh,target=/tmp/install_duckdb_cli.sh \
     --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
     --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under root." &&\
@@ -175,6 +177,10 @@ RUN     --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.
     /bin/bash /tmp/install_storm.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the QEPCAD fix." &&\
     /bin/bash /tmp/fix_qepcad.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the DuckDB CLI." &&\
+    /bin/bash /tmp/install_duckdb_cli.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing Arb and MPFI compatibility headers." &&\
+    /bin/bash /tmp/fix_math_libs.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Cargo." &&\
     mkdir -p "$CARGO_HOME" && chown user:user "$CARGO_HOME" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning up useless stuff." &&\
