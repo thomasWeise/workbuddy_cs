@@ -25,7 +25,8 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 # LibreOffice: install the GUI family only.
 # Do not add libreoffice-core-nogui; it breaks libreoffice-calc, libreoffice-impress and libreoffice-writer.
-RUN     --mount=type=bind,source=resources/fix_math_libs.sh,target=/tmp/fix_math_libs.sh \
+RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
+    --mount=type=bind,source=resources/fix_math_libs.sh,target=/tmp/fix_math_libs.sh \
     --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
     --mount=type=bind,source=resources/fix_research_cli.sh,target=/tmp/fix_research_cli.sh \
     --mount=type=bind,source=resources/fix_sandbox_tools.sh,target=/tmp/fix_sandbox_tools.sh \
@@ -171,6 +172,8 @@ RUN     --mount=type=bind,source=resources/fix_math_libs.sh,target=/tmp/fix_math
     /bin/bash /tmp/install_prism.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up cvc5." &&\
     /bin/bash /tmp/install_cvc5.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Fixing GIMP Python dependencies." &&\
+    /bin/bash /tmp/fix_gimp.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral cvc5 and GIMP launchers." &&\
     /bin/bash /tmp/fix_research_cli.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
@@ -284,13 +287,6 @@ RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
 
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "${HOME}/mcp_fastmcp_compat_launcher.py"
 COPY --chown=user --chmod=0755 resources/run_jupymcp.sh "${HOME}/run_jupymcp.sh"
-
-# switching user to root and fixing GIMP's python dependencies.
-USER root
-RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running GIMP fix." &&\
-    /bin/bash /tmp/fix_gimp.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): All installation and setup is done, now we just need to record the tool versions."
 
 
 # Record installed tool versions and run lightweight functionality checks.
