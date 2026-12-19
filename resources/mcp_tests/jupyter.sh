@@ -45,8 +45,8 @@ PY
 
     log "TEST: $name specific notebook create/execute/read via $client (relative path)"
     mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
-    mcp_result_contains '"text/plain": "2"' || return 1
-    mcp_result_contains '"action": "created"' || return 1
+    mcp_result_json_contains '"text/plain": "2"' || return 1
+    mcp_result_json_contains '"action": "created"' || return 1
     mcp_result_not_contains 'Error:' || return 1
 
     abs_notebook="${nb_dir}/smoke-abs-${client}.ipynb"
@@ -71,7 +71,7 @@ PY
 
     log "TEST: $name specific notebook create/execute/read via $client (absolute in-root path)"
     mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
-    mcp_result_contains '"text/plain": "4"' || return 1
+    mcp_result_json_contains '"text/plain": "4"' || return 1
     mcp_result_not_contains 'Error:' || return 1
   done
 
@@ -101,7 +101,7 @@ PY
       log "TEST: $name execute stays pure evaluation via $client"
       mcp_call "$client" "$config" sequence sequence "$pure_sequence" || return 1
       mcp_result_contains 'execute: 42' || return 1
-      mcp_result_contains '"cells": []' || return 1
+      mcp_result_json_contains '"cells": []' || return 1
       mcp_result_not_contains 'Error:' || return 1
     done
   else
@@ -176,10 +176,10 @@ PY
     for client in python node; do
       log "TEST: $name raw kernel lifecycle confirmation data via $client"
       mcp_call "$client" "$config" sequence sequence "$raw_sequence" || return 1
-      mcp_result_contains '"action": "restarted"' || return 1
-      mcp_result_contains '"action": "interrupted"' || return 1
-      mcp_result_contains '"action": "shutdown"' || return 1
-      mcp_result_contains '"action": "shutdown_all"' || return 1
+      mcp_result_json_contains '"action": "restarted"' || return 1
+      mcp_result_json_contains '"action": "interrupted"' || return 1
+      mcp_result_json_contains '"action": "shutdown"' || return 1
+      mcp_result_json_contains '"action": "shutdown_all"' || return 1
       mcp_result_not_contains 'Error:' || return 1
     done
   else

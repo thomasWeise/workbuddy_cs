@@ -17,20 +17,20 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 image_path, video_path, object_image_path = sys.argv[1], sys.argv[2], sys.argv[3]
-Image.new('RGB', (16, 16), (30, 60, 90)).save(image_path)
+Image.new("RGB", (16, 16), (30, 60, 90)).save(image_path)
 
 # Plain geometric shapes: sufficient for the object-detection tool smoke test
 # without adding photographs or images of people to the repository.
-objects = Image.new('RGB', (320, 240), 'white')
+objects = Image.new("RGB", (320, 240), "white")
 draw = ImageDraw.Draw(objects)
 draw.rectangle((20, 20, 120, 120), fill=(190, 50, 50))
 draw.ellipse((160, 30, 260, 130), fill=(50, 120, 200))
 draw.rectangle((60, 150, 240, 220), fill=(50, 170, 90))
 objects.save(object_image_path)
 
-writer = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*'mp4v'), 5, (32, 32))
+writer = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 5, (32, 32))
 if not writer.isOpened():
-    raise SystemExit('cannot create OpenCV verification video')
+    raise SystemExit("cannot create OpenCV verification video")
 for i in range(3):
     writer.write(np.full((32, 32, 3), 40 * i, dtype=np.uint8))
 writer.release()
@@ -87,7 +87,7 @@ PY
       save_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"path_in":sys.argv[1],"path_out":sys.argv[2]}))' "$image" "$dir/saved-${client}.png")"
       log "TEST: $name specific save_image_tool via $client"
       mcp_call "$client" "$config" tool save_image_tool "$save_args" || return 1
-      mcp_result_contains '"success": true' || return 1
+      mcp_result_json_contains '"success": true' || return 1
       mcp_result_not_contains 'Error' || return 1
     else
       skip "$name: save_image_tool tool not advertised"
@@ -98,7 +98,7 @@ PY
       video_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"video_path":sys.argv[1],"output_path":sys.argv[2]}))' "$video" "$dir/encoded-${client}.mp4")"
       log "TEST: $name specific create_mp4_from_video_tool via $client"
       mcp_call "$client" "$config" tool create_mp4_from_video_tool "$video_args" || return 1
-      mcp_result_contains '"success": true' || return 1
+      mcp_result_json_contains '"success": true' || return 1
       mcp_result_not_contains 'Error' || return 1
     else
       skip "$name: create_mp4_from_video_tool tool not advertised"

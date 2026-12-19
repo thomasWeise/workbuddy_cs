@@ -97,7 +97,7 @@ EOF
       log "TEST: $name insert_figure/compile/render via $client"
       mcp_call "$client" "$config" sequence sequence "$figure_sequence" || return 1
       mcp_result_contains 'usepackage{graphicx}' || return 1
-      mcp_result_contains '"success": true' || return 1
+      mcp_result_json_contains '"success": true' || return 1
       mcp_result_not_contains 'pdftoppm is not installed' || return 1
       mcp_result_not_contains 'Undefined control sequence' || return 1
     done

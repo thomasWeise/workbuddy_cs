@@ -76,9 +76,10 @@ import sys
 
 try:
     from PIL import Image
-    Image.new('RGB', (16, 16), (30, 60, 90)).save(sys.argv[1])
-except Exception:
-    pass
+
+    Image.new("RGB", (16, 16), (30, 60, 90)).save(sys.argv[1])
+except Exception as exc:  # noqa: BLE001
+    print(f"PIL sample image unavailable: {exc}", file=sys.stderr)
 PY
 if [ ! -s "$IMAGE_VALUE" ]; then
   printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' \
@@ -165,7 +166,7 @@ try:
         data = json.load(handle)
 except (OSError, ValueError) as exc:
     print(json.dumps({"ok": False, "resultText": "", "parseError": str(exc)}))
-    raise SystemExit(0)
+    raise SystemExit(0) from exc
 print(
     json.dumps(
         {
@@ -204,6 +205,50 @@ mcp_result_contains() {
   esac
 }
 
+# Check a JSON fragment without depending on whitespace outside strings.
+# Whitespace inside JSON strings is preserved.
+# This helper is invoked by sourced server-specific test files.
+# shellcheck disable=SC2329
+mcp_result_json_contains() {
+  local fragment="$1"
+  if MCP_RESULT_TEXT="$MCP_LAST_RESULT" MCP_FRAGMENT_TEXT="$fragment" "${VIRTUAL_ENV}/bin/python3" <<'PY' >/dev/null 2>&1; then
+import os
+
+
+def compact(text):
+    """Remove whitespace outside JSON strings."""
+    out = []
+    quoted = False
+    escaped = False
+    for char in text:
+        if quoted:
+            out.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = False
+        elif char == '"':
+            quoted = True
+            out.append(char)
+        elif char.isspace():
+            continue
+        else:
+            out.append(char)
+    return "".join(out)
+
+
+needle = compact(os.environ["MCP_FRAGMENT_TEXT"])
+haystack = compact(os.environ["MCP_RESULT_TEXT"])
+raise SystemExit(0 if needle in haystack else 1)
+PY
+    return 0
+  fi
+  fail "result did not contain JSON fragment '$fragment': ${MCP_LAST_RESULT:0:300}"
+  return 1
+}
+
 # This function is invoked by sourced server-specific test files.
 # shellcheck disable=SC2329
 mcp_result_not_contains() {
@@ -233,7 +278,9 @@ import sys
 with open(sys.argv[1], encoding="utf-8") as handle:
     data = json.load(handle)
 tools = json.loads(data.get("resultText", "[]"))
-raise SystemExit(0 if any(t.get("name") == sys.argv[2] for t in tools if isinstance(t, dict)) else 1)
+raise SystemExit(
+    0 if any(t.get("name") == sys.argv[2] for t in tools if isinstance(t, dict)) else 1
+)
 PY
   then
     MCP_TOOL_CACHE["$key"]=1
@@ -387,20 +434,32 @@ with open(sys.argv[1], encoding="utf-8") as handle:
 c = data.get("counts", {})
 failures = data.get("failures", [])
 tool_errors = data.get("toolErrors", [])
-print(f"tools={c.get('tools',0)} resources={c.get('resources',0)} prompts={c.get('prompts',0)} "
-      f"protocolFailures={len(failures)} toolErrors={len(tool_errors)}")
+print(
+    f"tools={c.get('tools', 0)} resources={c.get('resources', 0)} prompts={c.get('prompts', 0)} "
+    f"protocolFailures={len(failures)} toolErrors={len(tool_errors)}"
+)
+
+
 def compact(value, limit=4000):
-    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True)
-    return text[:limit] + ('...<truncated>' if len(text) > limit else '')
+    text = (
+        value
+        if isinstance(value, str)
+        else json.dumps(value, ensure_ascii=False, sort_keys=True)
+    )
+    return text[:limit] + ("...<truncated>" if len(text) > limit else "")
+
+
 for index, issue in enumerate(failures, 1):
     print(f"  PROTOCOL-FAILURE[{index}]: {compact(issue)}")
 for index, issue in enumerate(tool_errors, 1):
-    print(f"  TOOL-ERROR[{index}]: tool={issue.get('tool')!r} message={issue.get('message')!r}")
+    print(
+        f"  TOOL-ERROR[{index}]: tool={issue.get('tool')!r} message={issue.get('message')!r}"
+    )
     print(f"    args={compact(issue.get('args', {}), 2000)}")
     print(f"    result={compact(issue.get('resultText', ''), 4000)}")
-stderr_text = data.get('stderrText', '')
+stderr_text = data.get("stderrText", "")
 if stderr_text:
-    print('  SERVER-STDERR-TAIL:')
+    print("  SERVER-STDERR-TAIL:")
     for line in stderr_text.strip().splitlines()[-60:]:
         print(f"    {line[:700]}")
 PY
