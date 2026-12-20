@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.19
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.20
 
 # Restore the working directory to root.
 WORKDIR /
@@ -30,6 +30,7 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
     --mount=type=bind,source=resources/fix_research_cli.sh,target=/tmp/fix_research_cli.sh \
     --mount=type=bind,source=resources/fix_sandbox_tools.sh,target=/tmp/fix_sandbox_tools.sh \
+    --mount=type=bind,source=resources/fix_autotools_sandbox.sh,target=/tmp/fix_autotools_sandbox.sh \
     --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
     --mount=type=bind,source=resources/install_duckdb_cli.sh,target=/tmp/install_duckdb_cli.sh \
     --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
@@ -164,8 +165,10 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     fc-cache -fv &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing TeX Life version." &&\
     tex --version &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral qpdf and Ghostscript launchers." &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral qpdf, Ghostscript and tar launchers." &&\
     /bin/bash /tmp/fix_sandbox_tools.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the Autotools native-rm wrapper." &&\
+    /bin/bash /tmp/fix_autotools_sandbox.sh &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing Python version." &&\
     python3 --version &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up PRISM." &&\
@@ -235,9 +238,11 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
     --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
     --mount=type=bind,source=resources/install_sympy_mcp.sh,target=/tmp/install_sympy_mcp.sh \
+    --mount=type=bind,source=resources/fix_sympy_mcp_catalog.py,target=/tmp/fix_sympy_mcp_catalog.py \
     --mount=type=bind,source=resources/maven_settings.xml,target=/tmp/maven_settings.xml \
     --mount=type=bind,source=resources/mpfi_compat.py,target=/tmp/mpfi_compat.py \
     --mount=type=bind,source=resources/passagemath_compat.py,target=/tmp/passagemath_compat.py \
+    --mount=type=bind,source=resources/passagemath_cli.py,target=/tmp/passagemath_cli.py \
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \

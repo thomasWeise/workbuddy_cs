@@ -78,32 +78,38 @@ print("OK: mpfi and passagemath compatibility shims work")
 PY
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the passagemath CLI wrapper."
+[ -f /tmp/passagemath_cli.py ] \
+  || fail "passagemath_cli.py was not mounted at /tmp/passagemath_cli.py"
+cp /tmp/passagemath_cli.py "$VENV_SITE/passagemath_cli.py"
 PASSAGEMATH_CLI="${VIRTUAL_ENV}/bin/passagemath"
 cat > "$PASSAGEMATH_CLI" <<EOF
 #!/bin/sh
 # passagemath CLI compatibility wrapper.
-# The -c option evaluates an expression in the Sage namespace.
-# The --version option reports the Sage runtime version.
-case "\${1:-}" in
-  -c)
-    shift
-    exec "${VIRTUAL_ENV}/bin/python3" -c "import passagemath; from passagemath import *; \$1"
-    ;;
-  --version|-V)
-    exec "${VIRTUAL_ENV}/bin/python3" -c 'import sage.all; print(sage.all.version.version())'
-    ;;
-  *)
-    echo "usage: passagemath -c EXPR" >&2
-    exit 2
-    ;;
-esac
+# The Python entry point applies Sage's preparser to -c expressions.
+exec "${VIRTUAL_ENV}/bin/python3" -m passagemath_cli "\$@"
 EOF
 chmod 0755 "$PASSAGEMATH_CLI"
+
+PASSAGEMATH_VERSION="$("$PASSAGEMATH_CLI" --version 2>&1)" \
+  || fail "passagemath CLI --version failed: $PASSAGEMATH_VERSION"
+[ -n "$PASSAGEMATH_VERSION" ] \
+  || fail "passagemath CLI --version produced no output"
+if grep -Fq 'Traceback' <<< "$PASSAGEMATH_VERSION"; then
+  fail "passagemath CLI --version emitted a traceback: $PASSAGEMATH_VERSION"
+fi
+
 PASSAGEMATH_OUT="$("$PASSAGEMATH_CLI" -c 'print(factor(12))' 2>&1)" \
   || fail "passagemath CLI failed: $PASSAGEMATH_OUT"
 case "$PASSAGEMATH_OUT" in
   *'2^2 * 3'*) ;;
   *) fail "passagemath CLI output is unexpected: $PASSAGEMATH_OUT" ;;
+esac
+
+PASSAGEMATH_SAGE_SYNTAX="$("$PASSAGEMATH_CLI" -c 'print(factor(x^4-1))' 2>&1)" \
+  || fail "passagemath CLI Sage syntax failed: $PASSAGEMATH_SAGE_SYNTAX"
+case "$PASSAGEMATH_SAGE_SYNTAX" in
+  *'x^2 + 1'*) ;;
+  *) fail "passagemath CLI Sage syntax output is unexpected: $PASSAGEMATH_SAGE_SYNTAX" ;;
 esac
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Removing pip caches."

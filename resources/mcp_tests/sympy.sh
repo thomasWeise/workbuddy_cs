@@ -47,4 +47,23 @@ mcp_specific_sympy() {
     [ "$newton_count" -ge 2 ] || return 1
     mcp_result_not_contains 'Error:' || return 1
   done
+
+  # The two SymPy-only catalog tools must exist and execute, not merely appear.
+  local catalog_tools=(limit_expression series_expansion)
+  for tool in "${catalog_tools[@]}"; do
+    if ! mcp_has_tool "$config" "$tool"; then
+      skip "$name: $tool tool not advertised"
+      return 0
+    fi
+  done
+
+  sequence_args='[{"tool":"intro","args":{"var_name":"x","pos_assumptions":[],"neg_assumptions":[]}},{"tool":"introduce_expression","args":{"expr_str":"sin(x)/x","expr_var_name":"lim_input"}},{"tool":"limit_expression","args":{"expr_key":"lim_input","var_name":"x","point":"0"}},{"tool":"print_latex_expression","args":{"expr_key":"expr_0"}},{"tool":"introduce_expression","args":{"expr_str":"exp(x)","expr_var_name":"series_input"}},{"tool":"series_expansion","args":{"expr_key":"series_input","var_name":"x","point":"0","order":4}},{"tool":"print_latex_expression","args":{"expr_key":"expr_1"}}]'
+  for client in python node; do
+    log "TEST: $name limit_expression and series_expansion via $client"
+    mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
+    mcp_result_contains '1' || return 1
+    mcp_result_contains 'x' || return 1
+    mcp_result_not_contains 'not found' || return 1
+    mcp_result_not_contains 'Error:' || return 1
+  done
 }

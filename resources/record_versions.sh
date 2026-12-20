@@ -447,12 +447,13 @@ print("OK: MCP result and output patches present")
 PY
 
 "${PYTHON}" - <<'PY'
-"""Assert that SageMath tools are not advertised under the SymPy server name."""
+"""Assert that SymPy and SageMath tool registries satisfy their contracts."""
+# flake8: noqa
 
 import asyncio
 
 import sagemath_mcp.server as sage
-import server as sympy_server
+import server as sympy_server  # type: ignore[import-untyped]
 
 # pylint: disable=protected-access
 
@@ -460,12 +461,10 @@ sage_only = {
     "expand_expression",
     "factor_expression",
     "find_root",
-    "limit_expression",
     "plot_expression",
     "plot_multi_expression",
     "plot3d_expression",
     "polynomial_ring_operation",
-    "series_expansion",
     "statistics_summary",
     "symbolic_sum",
     "verify_claim",
@@ -481,6 +480,8 @@ sympy_required = {
     "simplify_expression",
     "calculate_curl",
     "quantity_simplify_units",
+    "limit_expression",
+    "series_expansion",
 }
 sympy_actual = {tool.name for tool in sympy_server.mcp._tool_manager.list_tools()}
 sage_actual = {tool.name for tool in asyncio.run(sage.mcp.list_tools())}
@@ -493,7 +494,18 @@ if not sage_only <= sage_actual:
 overlap = sorted(sage_only & sympy_actual)
 if overlap:
     raise SystemExit(f"FAIL: SageMath tools leaked into SymPy registry: {overlap}")
-print("OK: SymPy and SageMath tool-name contract holds")
+sympy_server.intro("x", [], [])
+limit_key = sympy_server.limit_expression(
+    sympy_server.introduce_expression("sin(x)/x"), "x", "0"
+)
+if str(sympy_server.expressions[limit_key]) != "1":
+    raise SystemExit("FAIL: SymPy limit_expression returned the wrong result")
+series_key = sympy_server.series_expansion(
+    sympy_server.introduce_expression("exp(x)"), "x", "0", 4
+)
+if str(sympy_server.expressions[series_key]) != "1 + x + x**2/2 + x**3/6 + O(x**4)":
+    raise SystemExit("FAIL: SymPy series_expansion returned the wrong result")
+print("OK: SymPy and SageMath tool-name and result contracts hold")
 PY
 
 if [ ! -x /usr/local/bin/cvc5 ]; then

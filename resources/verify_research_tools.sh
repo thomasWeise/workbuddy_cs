@@ -119,10 +119,12 @@ fi
 grep -q 'octave-ok' "$WORK/octave.out" || fail "octave-cli output: $(cat "$WORK/octave.out")"
 ok "octave-cli arithmetic"
 
-for cmd in qpdf gs; do
+for cmd in qpdf gs tar; do
   launcher="${BINDIR}/${cmd}"
   [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
     || fail "'$cmd' does not resolve to neutral launcher '$launcher'"
+  grep -Fq 'fix_sandbox_tools.sh: neutral launcher' "$launcher" \
+    || fail "neutral launcher '$launcher' missing marker"
 done
 PDF_BASE="${LATEX_SERVER_BASE_PATH:-/workspace}"
 [ -d "$PDF_BASE" ] || fail "PDF workspace '$PDF_BASE' does not exist"
@@ -135,6 +137,20 @@ gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite \
 qpdf --check "$PDF_WORK/smoke.pdf" > "$WORK/qpdf.out" 2>&1 \
   || fail "qpdf could not read a PDF in '$PDF_BASE': $(cat "$WORK/qpdf.out")"
 ok "qpdf and Ghostscript in the shared workspace"
+
+mkdir -p "$WORK/tar-src" "$WORK/tar-out"
+printf 'wb-tar-roundtrip-ok\n' > "$WORK/tar-src/input.txt"
+( cd "$WORK/tar-src" && tar -cf "$WORK/roundtrip.tar" input.txt ) \
+  || fail "neutral tar could not create an archive"
+if ! tar -xf "$WORK/roundtrip.tar" -C "$WORK/tar-out"; then
+  # Some host sandboxes deny tar's -C extraction. The stream form still
+  # proves archive integrity and content round-trip without that operation.
+  tar -xOf "$WORK/roundtrip.tar" input.txt > "$WORK/tar-out/input.txt" \
+    || fail "neutral tar stream extraction fallback failed"
+fi
+cmp -s "$WORK/tar-src/input.txt" "$WORK/tar-out/input.txt" \
+  || fail "neutral tar round-trip content mismatch"
+ok "tar extraction round-trip"
 
 for cmd in cvc5 gimp; do
   launcher="${BINDIR}/${cmd}"
@@ -182,6 +198,19 @@ fi
 ok "GIMP batch launcher"
 
 # A full Autoconf, Automake, and Libtool cycle must produce a runnable binary.
+# The wrapper bypasses WorkBuddy's safe-delete shims, whose bulk guard can
+# otherwise delete configure's temporary files during libtool checks.
+AUTOTOOLS_WRAPPER="${BINDIR}/wb-autotools"
+[ -x "$AUTOTOOLS_WRAPPER" ] \
+  || fail "Autotools native-rm wrapper is missing at $AUTOTOOLS_WRAPPER"
+grep -Fq 'fix_autotools_sandbox.sh: native rm wrapper' "$AUTOTOOLS_WRAPPER" \
+  || fail "Autotools native-rm wrapper marker missing"
+resolved_rm="$("$AUTOTOOLS_WRAPPER" /bin/sh -c 'command -v rm')" \
+  || fail "Autotools native-rm wrapper could not resolve rm"
+case "$resolved_rm" in
+  */wb-sandbox-tools/native-bin/rm) ;;
+  *) fail "Autotools wrapper resolved rm to '$resolved_rm'" ;;
+esac
 cat > "$WORK/configure.ac" <<'EOF'
 AC_INIT([wb-verify], [1.0])
 AM_INIT_AUTOMAKE([foreign subdir-objects])
@@ -197,9 +226,9 @@ wbverify_SOURCES = wbverify.c
 EOF
 printf 'int main(void) { return 0; }\n' > "$WORK/wbverify.c"
 if ! ( cd "$WORK" \
-       && autoreconf -i > "$WORK/autotools.log" 2>&1 \
-       && ./configure >> "$WORK/autotools.log" 2>&1 \
-       && make >> "$WORK/autotools.log" 2>&1 ); then
+       && "$AUTOTOOLS_WRAPPER" autoreconf -i > "$WORK/autotools.log" 2>&1 \
+       && "$AUTOTOOLS_WRAPPER" ./configure >> "$WORK/autotools.log" 2>&1 \
+       && "$AUTOTOOLS_WRAPPER" make >> "$WORK/autotools.log" 2>&1 ); then
   tail -60 "$WORK/autotools.log" >&2
   fail "full autotools build: $(tail -5 "$WORK/autotools.log")"
 fi
@@ -216,15 +245,28 @@ case "$DUCKDB_OUT" in
 esac
 ok "DuckDB CLI query"
 
-# The passagemath CLI must evaluate expressions through the Sage namespace.
+# The passagemath CLI must evaluate expressions through the Sage namespace,
+# apply the Sage preparser, and report a version without a traceback.
 command -v passagemath >/dev/null 2>&1 || fail "passagemath CLI is missing from PATH"
+PASSAGEMATH_VERSION="$(passagemath --version 2>&1)" \
+  || fail "passagemath CLI --version: $PASSAGEMATH_VERSION"
+[ -n "$PASSAGEMATH_VERSION" ] || fail "passagemath CLI --version produced no output"
+if grep -Fq 'Traceback' <<< "$PASSAGEMATH_VERSION"; then
+  fail "passagemath CLI --version emitted a traceback: $PASSAGEMATH_VERSION"
+fi
 PASSAGEMATH_OUT="$(passagemath -c 'print(factor(12))' 2>&1)" \
   || fail "passagemath CLI evaluation: $PASSAGEMATH_OUT"
 case "$PASSAGEMATH_OUT" in
   *'2^2 * 3'*) ;;
   *) fail "passagemath CLI result is unexpected: $PASSAGEMATH_OUT" ;;
 esac
-ok "passagemath CLI evaluation"
+PASSAGEMATH_SAGE_SYNTAX="$(passagemath -c 'print(factor(x^4-1))' 2>&1)" \
+  || fail "passagemath CLI Sage syntax: $PASSAGEMATH_SAGE_SYNTAX"
+case "$PASSAGEMATH_SAGE_SYNTAX" in
+  *'x^2 + 1'*) ;;
+  *) fail "passagemath CLI Sage syntax output is unexpected: $PASSAGEMATH_SAGE_SYNTAX" ;;
+esac
+ok "passagemath CLI evaluation and preparse"
 
 # The Arb and MPFI compatibility interfaces must compile and run from C.
 cat > "$WORK/math_compat.c" <<'EOF'
@@ -261,7 +303,18 @@ QEPCAD_OUT="$(qepcad-batch '(E x)[x = 3].' 2>&1)" \
   || fail "qepcad-batch run: $QEPCAD_OUT"
 grep -Fq 'TRUE' <<< "$QEPCAD_OUT" \
   || fail "qepcad-batch did not reach a solution: $(tail -20 <<< "$QEPCAD_OUT")"
-ok "QEPCAD batch driver"
+
+command -v qepcad-noninteractive >/dev/null 2>&1 \
+  || fail "qepcad-noninteractive wrapper is missing from PATH"
+QEPCAD_EOF_OUT="$(printf '%s\n' '[wb verify]' '(x)' '0' '(E x)[x = 3].' \
+  | timeout 60 qepcad-noninteractive 2>&1)" \
+  || fail "qepcad-noninteractive EOF test: $QEPCAD_EOF_OUT"
+grep -Fq 'Quitting the QEPCAD system... Bye!' <<< "$QEPCAD_EOF_OUT" \
+  || fail "qepcad-noninteractive did not shut down cleanly on EOF"
+if grep -Fq 'Error INPUTRD' <<< "$QEPCAD_EOF_OUT"; then
+  fail "qepcad-noninteractive injected quit at the wrong prompt"
+fi
+ok "QEPCAD batch driver and EOF wrapper"
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all additional research tools smoke tests passed"
 exit 0

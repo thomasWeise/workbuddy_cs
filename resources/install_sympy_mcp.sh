@@ -43,6 +43,9 @@ grep -Fq '    # Add common units to local_vars' "$SERVER" \
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching SymPy MCP (stdout + vector calculus + units)."
 "$PYTHON" - "$SERVER" <<'PY'
+"""Fail-fast patcher for sympy-mcp source."""
+# flake8: noqa
+# pylint: disable=invalid-name,redefined-outer-name
 import pathlib
 import sys
 
@@ -51,6 +54,7 @@ text = path.read_text(encoding="utf-8")
 
 
 def replace_once(text, old, new, label):
+    """Replace one exact patch anchor or fail fast."""
     count = text.count(old)
     if count == 0:
         raise SystemExit(
@@ -187,6 +191,18 @@ if grep -Fq '"kg": kilogram' "$SERVER"; then
   fail "manual SI abbreviation subset is still present in source"
 fi
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching the SymPy MCP tool catalog."
+[ -f /tmp/fix_sympy_mcp_catalog.py ] \
+  || fail "fix_sympy_mcp_catalog.py was not mounted at /tmp/fix_sympy_mcp_catalog.py"
+"$PYTHON" /tmp/fix_sympy_mcp_catalog.py "$SERVER" \
+  || fail "SymPy MCP catalog patch failed for source tree"
+grep -Fq 'fix_sympy_mcp_catalog.py: SymPy-native limit and series tools' "$SERVER" \
+  || fail "SymPy catalog marker missing in source tree"
+grep -Fq 'def limit_expression(' "$SERVER" \
+  || fail "limit_expression is missing from source tree"
+grep -Fq 'def series_expansion(' "$SERVER" \
+  || fail "series_expansion is missing from source tree"
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it."
 "$PYTHON" -m pip install --no-cache-dir "$SRC"
 
@@ -215,6 +231,14 @@ grep -Fq 'from sympy.physics.units import Quantity' "$INSTALLED_SERVER" \
 if grep -Fq '"kg": kilogram' "$INSTALLED_SERVER"; then
   fail "manual SI abbreviation subset is still present in installed server.py"
 fi
+"$PYTHON" /tmp/fix_sympy_mcp_catalog.py "$INSTALLED_SERVER" \
+  || fail "SymPy MCP catalog patch failed for installed copy"
+grep -Fq 'fix_sympy_mcp_catalog.py: SymPy-native limit and series tools' "$INSTALLED_SERVER" \
+  || fail "SymPy catalog marker missing in installed server.py"
+grep -Fq 'def limit_expression(' "$INSTALLED_SERVER" \
+  || fail "limit_expression is missing from installed server.py"
+grep -Fq 'def series_expansion(' "$INSTALLED_SERVER" \
+  || fail "series_expansion is missing from installed server.py"
 
 # Fail fast on result-correctness regressions, not just patch text.
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying SymPy MCP vector calculus and unit results."
@@ -277,7 +301,15 @@ extra_units = (
 for expression, expected in extra_units:
     key = s.quantity_simplify_units(s.introduce_expression(expression))
     assert str(s.expressions[key]) == expected, s.expressions[key]
-print("OK: SymPy MCP vector calculus and full unit registry smoke test")
+
+s.intro("x", [], [])
+limit_key = s.limit_expression(s.introduce_expression("sin(x)/x"), "x", "0")
+assert str(s.expressions[limit_key]) == "1", s.expressions[limit_key]
+series_key = s.series_expansion(s.introduce_expression("exp(x)"), "x", "0", 4)
+assert str(s.expressions[series_key]) == (
+    "1 + x + x**2/2 + x**3/6 + O(x**4)"
+), s.expressions[series_key]
+print("OK: SymPy MCP vector, unit, limit and series smoke test")
 PY
 
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"
