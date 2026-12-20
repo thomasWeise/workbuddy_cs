@@ -82,8 +82,14 @@ rc_tools=0
 rc_mcp=0
 /bin/bash /tmp/verify_mcp_servers.sh || rc_mcp=$?
 
-if [ "$rc_record" -ne 0 ] || [ "$rc_tools" -ne 0 ] || [ "$rc_mcp" -ne 0 ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: record_versions=$rc_record, research_tools=$rc_tools, mcp_servers=$rc_mcp" >&2
+skills="${MCP_VERIFY_RESOURCES:-/tmp/verify_resources_local}/skills/verify_workbuddy_skills.sh"
+[ -f "$skills" ] \
+  || fail "verify_workbuddy_skills.sh was not found at $skills"
+rc_skills=0
+/bin/bash "$skills" || rc_skills=$?
+
+if [ "$rc_record" -ne 0 ] || [ "$rc_tools" -ne 0 ] || [ "$rc_mcp" -ne 0 ] || [ "$rc_skills" -ne 0 ]; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: record_versions=$rc_record, research_tools=$rc_tools, mcp_servers=$rc_mcp, skills=$rc_skills" >&2
   exit 1
 fi
 exit 0

@@ -246,6 +246,7 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
+    --mount=type=bind,source=resources/skills,target=/tmp/workbuddy-skills \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning second build step as 'user'." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
@@ -260,6 +261,8 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     cd "/tmp/" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing all Python elements." &&\
     /bin/bash /tmp/install_python.sh &&\
+    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing selected WorkBuddy skills." &&\
+    /bin/bash /tmp/workbuddy-skills/install_workbuddy_skills.sh /tmp/workbuddy-skills/manifest.tsv &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Ensuring that .workbuddy exists." &&\
     mkdir -p "${HOME}/.workbuddy" &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging temp files." &&\

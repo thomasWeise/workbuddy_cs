@@ -159,6 +159,8 @@ PLOT3D_SIG_NEW = (
     + """    image_format: Annotated[_ImageFormat, Field(description=_IMAGE_FORMAT_DESC)] = "png",
 """
 )
+# Exact-match OLD snippets are verbatim upstream text.
+# They must not be reformatted.
 PLOT_MULTI_SIG_OLD = """async def plot_multi_expression(
     expressions: Annotated[
         list[str], Field(description="List of expressions to plot (e.g. ['sin(x)', 'cos(x)'])")
@@ -226,8 +228,8 @@ PLOT_MULTI_TAIL_OLD = '''        _plt = sum(plot(e, (_var, {range_min}, {range_m
 '''
 PLOT_MULTI_TAIL_NEW = '''        _plt = sum(plot(e, (_var, {range_min}, {range_max})) for e in _exprs)
         # Graphics.save() needs a filesystem path and rejects a BytesIO with
-        # "expected str, bytes or os.PathLike object". Going through the
-        # matplotlib figure renders to memory, which the sandbox allows.
+        # "expected str, bytes or os.PathLike object".
+        # Going through the matplotlib figure renders to memory, which the sandbox allows.
         _fig = _plt.matplotlib()
         """
         )
@@ -248,8 +250,8 @@ PLOT_EXPRESSION_TAIL_OLD = '''        _plt = plot(_expr, (_var, {range_min}, {ra
 '''
 PLOT_EXPRESSION_TAIL_NEW = '''        _plt = plot(_expr, (_var, {range_min}, {range_max}))
         # Graphics.save() needs a filesystem path and rejects a BytesIO with
-        # "expected str, bytes or os.PathLike object". Going through the
-        # matplotlib figure renders to memory, which the sandbox allows.
+        # "expected str, bytes or os.PathLike object".
+        # Going through the matplotlib figure renders to memory, which the sandbox allows.
         _fig = _plt.matplotlib()
         """
         )

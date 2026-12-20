@@ -118,6 +118,18 @@ openpyxl
 odfpy
 polars
 
+# WorkBuddy document skills need Python readers and writers.
+python-docx
+python-pptx
+mammoth
+pymupdf
+markdownify
+
+# Research writing skills need statistics and plotting helpers.
+pingouin
+plotnine
+adjustText
+
 # SQL analytics over local data files
 duckdb
 # experiment configuration and hyperparameter optimization

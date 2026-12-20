@@ -157,6 +157,86 @@ record_git_commit() {
   fi
 }
 
+record_workbuddy_skills() {
+  local builtin_dir="/opt/WorkBuddy/resources/app.asar.unpacked/resources/plugins/workbuddy-builtin/skills"
+  local user_dir="${HOME}/.workbuddy/skills"
+  "$PYTHON" - "$builtin_dir" "$user_dir" <<'PY' >> "$TMP"
+import json
+import sys
+from pathlib import Path
+
+builtin_dir = Path(sys.argv[1])
+user_dir = Path(sys.argv[2])
+
+
+def read_version(directory: Path) -> str:
+    meta = directory / "_meta.json"
+    if meta.is_file():
+        try:
+            data = json.loads(meta.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        if isinstance(data, dict):
+            value = data.get("version")
+            if value not in (None, ""):
+                return str(value)
+    skill_md = directory / "SKILL.md"
+    if skill_md.is_file():
+        try:
+            text = skill_md.read_text(encoding="utf-8")
+        except OSError:
+            return "not declared"
+        for line in text.splitlines():
+            if line.startswith("version:"):
+                value = line.split(":", 1)[1].strip().strip("\"'")
+                if value:
+                    return value
+    return "not declared"
+
+
+def read_source(directory: Path) -> str:
+    marker = directory / "_wb_installed_skill.json"
+    if marker.is_file():
+        try:
+            data = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        if isinstance(data, dict) and data.get("source"):
+            return str(data["source"])
+    return "not recorded"
+
+
+def emit(directory: Path, source: str, status: str) -> None:
+    print(f"- {directory.name}, {read_version(directory)}, {status}, {source}, {directory}")
+
+
+if builtin_dir.is_dir():
+    for directory in sorted(
+        p for p in builtin_dir.iterdir()
+        if p.is_dir() and (p / "SKILL.md").is_file()
+    ):
+        emit(directory, "built-in", "installed")
+else:
+    print(f"- built-in skills, not installed, {builtin_dir}")
+
+if user_dir.is_dir():
+    for directory in sorted(p for p in user_dir.iterdir() if p.is_dir()):
+        has_skill = (directory / "SKILL.md").is_file()
+        has_marker = (directory / "_wb_installed_skill.json").is_file()
+        if not has_skill and not has_marker:
+            continue
+        if has_skill and has_marker:
+            status = "installed"
+        elif has_skill:
+            status = "installed (unmanaged)"
+        else:
+            status = "incomplete"
+        emit(directory, read_source(directory), status)
+else:
+    print(f"- added skills, not installed, {user_dir}")
+PY
+}
+
 # ---------------------------------------------------------------------------
 # Functionality checks
 # ---------------------------------------------------------------------------
@@ -188,8 +268,12 @@ problem += y <= 2.5
 stats = problem.solve(solver)
 if stats.status != pulp.LpSolveStatus.Optimal or not stats.has_solution:
     raise SystemExit(f"ERROR: PuLP COIN_CMD status was {stats.status}")
-if abs(x.value() - 5.0) > 1e-7 or abs(y.value() - 2.5) > 1e-7:
-    raise SystemExit(f"ERROR: PuLP COIN_CMD solution was {x.value()}, {y.value()}")
+x_value = x.value()
+y_value = y.value()
+if x_value is None or y_value is None:
+    raise SystemExit("ERROR: PuLP COIN_CMD returned no variable values")
+if abs(x_value - 5.0) > 1e-7 or abs(y_value - 2.5) > 1e-7:
+    raise SystemExit(f"ERROR: PuLP COIN_CMD solution was {x_value}, {y_value}")
 print("OK: PuLP COIN_CMD solves through CyLP CBC")
 PY
 
@@ -216,6 +300,14 @@ require_python_import "sage.all"
 require_python_import "spacy"
 require_python_import "nltk"
 require_python_import "mcp"
+require_python_import "docx"
+require_python_import "pptx"
+require_python_import "mammoth"
+require_python_import "pymupdf"
+require_python_import "markdownify"
+require_python_import "pingouin"
+require_python_import "plotnine"
+require_python_import "adjustText"
 
 require_nltk_data "tokenizers/punkt_tab"
 require_nltk_data "corpora/wordnet"
@@ -696,6 +788,16 @@ record_pypi "Markdown" "markdown"
 record_pypi "minify_html" "minify_html"
 record_pypi "Pygments" "pygments"
 
+subsection "WorkBuddy Skill Dependencies"
+record_pypi "python-docx" "python-docx"
+record_pypi "python-pptx" "python-pptx"
+record_pypi "mammoth" "mammoth"
+record_pypi "PyMuPDF" "pymupdf"
+record_pypi "markdownify" "markdownify"
+record_pypi "Pingouin" "pingouin"
+record_pypi "plotnine" "plotnine"
+record_pypi "adjustText" "adjustText"
+
 subsection "Software Development"
 for pkg in ruff mypy pylint bandit flake8 coverage pytest sphinx twine; do
   record_pypi "$pkg" "$pkg"
@@ -705,6 +807,12 @@ subsection "Complete pip freeze"
 "$PYTHON" -m pip freeze --all 2>/dev/null \
   | sed -e 's|^sympy-mcp @ file:///tmp/sympy-mcp$|sympy-mcp, local source removed after build|' \
         -e 's/^[-]e /editable: /' -e 's/==/, /' -e 's/^/- /' >> "$TMP" || true
+
+# ---------------------------------------------------------------------------
+# WorkBuddy Skills
+# ---------------------------------------------------------------------------
+section "WorkBuddy Skills"
+record_workbuddy_skills
 
 # ---------------------------------------------------------------------------
 # MCP Servers

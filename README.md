@@ -20,7 +20,8 @@ It bundles the agent, a desktop session with Firefox, and a large toolchain so t
 *[Jump to "quick start"](#3-run-the-image).*
 
 The image is intended as an end-to-end pipeline for AI-assisted computer science research rather than as a mere collection of packages.
-The tools are pre-installed, connected to the virtual environment, and, where useful, exposed as MCP servers so that the agent can invoke them directly in a conversation.
+The tools are pre-installed, connected to a Python virtual environment, and, where useful, exposed as MCP servers so that the agent can invoke them directly in a conversation.
+Several [agent skills](#26-workbuddy-skills-and-plugins) for research work are pre-installed as well.
 This makes it practical to ask WorkBuddy to implement an algorithm, verify a property, run an experiment, inspect the output, and write up the result without switching environments or manually installing dependencies.
 
 **This project is not affiliated with or supported by Tencent or WorkBuddy.
@@ -62,7 +63,7 @@ The tools are grouped below by the task they support.
 Python packages are installed in the virtual environment inherited from the base image as `VIRTUAL_ENV` (by default `/home/user/venv`).
 Command-line tools are available on `PATH`.
 The image also inherits the WorkBuddy desktop environment and the Firefox browser from [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain).
-A generated inventory of the actual installed versions is written to `/home/user/workbuddy_cs_versions.md` during the image build; see [Section&nbsp;2.7](#27-version-report-and-functionality-check).
+A generated inventory of the actual installed versions is written to `/home/user/workbuddy_cs_versions.md` during the image build; see [Section&nbsp;2.8](#28-version-report-and-functionality-check).
 
 
 ### 2.0. A Typical Research Workflow
@@ -77,7 +78,7 @@ run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-an
 test a research hypothesis with [statsmodels and scikit-learn](#23-python-for-data-experimentation-and-machine-learning),
 digitize plots from related papers with [OpenCV/OCRmyPDF](#25-figure-mining-and-natural-language-analysis),
 and compile the proof, tables, figures, and discussion into a [LaTeX PDF](#24-documents-graphics-and-text-recognition).
-The [MCP servers](#26-pre-configured-mcp-servers) let the agent invoke many of these tools while it is reasoning, rather than only producing shell commands for the user to run.
+The [MCP servers](#27-pre-configured-mcp-servers) let the agent invoke many of these tools while it is reasoning, rather than only producing shell commands for the user to run.
 
 
 ### 2.1. Formal Methods, Proofs, and Verification
@@ -302,7 +303,43 @@ Stanza would pull in a CUDA-linked PyTorch plus several GB of NVIDIA libraries, 
 Use a separate Python environment if those specialized NLP stacks are needed.
 
 
-### 2.6. Pre-Configured MCP Servers
+### 2.6. WorkBuddy Skills and Plugins
+This image pre-seeds WorkBuddy skills into the user skills directory.
+A fresh empty configuration volume receives these files on first run.
+
+Built-in skills are supplied by the WorkBuddy runtime and need no extra installation.
+The document suites are supplied as built-in plugins and their accompanying skills.
+Use `workbuddy-pdf` to read, summarize, search, and visually check PDFs.
+Use `workbuddy-docx` to create and format Word reports and theses.
+Use `tdoc-orchestrator` to convert documents into formatted DOCX deliverables.
+Use `workbuddy-local-office-edit` to edit local Office and WPS files through the editor SDK.
+Use `workbuddy-pptx` to create slide decks from outlines and data.
+Use `workbuddy-sheetagent` to read, analyze, and write spreadsheets.
+Use `tencent-xmind` to create and edit mind maps.
+Use `library` to organize notes, documents, tables, and saved pages in WorkBuddy spaces.
+Use `skill-creator` to author new skills.
+Use `marketplace-skill-installer` to search for and install skills from the marketplace.
+Use `recommend-connectors` to find external services when a task needs one.
+Use `recommend-experts` to find specialist roles when a task needs them.
+Use `buddy-image-processing` to clean up and transform existing images.
+Use `buddy-multimodal-generation` to route image, video, and 3D generation requests.
+The `papers` MCP skills are installed into the Python environment by the papers MCP setup.
+
+Eleven additional skills are downloaded from their original public sources.
+Use `data-analysis-zh` for Chinese-language data analysis and visualization workflows.
+Use `pandoc-convert` for document-format conversion with the Pandoc CLI already installed in the image.
+Use `academic-paper-writing` for an eight-stage academic paper, thesis, literature-review, or proposal workflow.
+Use `scholar-workflow` for the full research pipeline from topic selection through literature, design, analysis, figures, writing, and submission, including local report scripts.
+Use `research-workflow-orchestrator` to route and decompose research work across local agents and tools.
+Use `ai-paper-pipeline` to scaffold NeurIPS/ICML/ICLR-style paper projects and manage the literature-to-experiment-to-writing loop.
+Use `superpowers` to guide brainstorming, planning, TDD, debugging, and review for coding tasks.
+Use `unit-test-master` to generate, repair, and inspect unit tests with Spec-First TDD and a mutation gate.
+Use `statistical-analysis-advisor` to select statistical tests, check assumptions, and plan power or sample size.
+Use `nature-figure` to produce Nature-style multi-panel figures with accessible palettes and publication settings.
+Use `latex-writer` to generate IEEE/ACM/CTeX/CV LaTeX documents and compile them with the image's `xelatex`.
+
+
+### 2.7. Pre-Configured MCP Servers
 Several tools are exposed to WorkBuddy through the [Model Context Protocol](https://modelcontextprotocol.io), so the agent can call them directly instead of only generating shell commands.
 Use these servers when you want WorkBuddy to inspect a project, solve a constraint, compile a document, or evaluate code as part of a conversation rather than asking you to copy results back manually.
 
@@ -341,7 +378,7 @@ If they disappear, then click "Experts &middot; Skills &middot; Connectors" on t
 **This is likely necessary the first time you start the container.**
 
 
-### 2.7. Version Report and Functionality Check
+### 2.8. Version Report and Functionality Check
 This section is mainly useful for reproducibility and diagnostics.
 Its artifacts are generated during the image build and post-build validation check.
 They tell you what is installed and that the image works in a consistent fashion.
@@ -379,8 +416,9 @@ The shortcut `/w` points to the same place.
 WorkBuddy keeps its own configuration and sessions in separate named volumes, so use `/workspace` or `/w` when you want a file to appear on the host.
 
 **First Start:**
-During the first start, you may need to trust/activate the [pre-configured MCP servers](#26-pre-configured-mcp-servers).
+During the first start, you may need to trust/activate the [pre-configured skills](#26-workbuddy-skills-and-plugins) and [pre-configured MCP servers](#27-pre-configured-mcp-servers).
 On the left side of the WorkBuddy window, after login, click "Experts &middot; Skills &middot; Connectors," open "Connectors", then click at the top-right "Custom Connectors," and trust/enable the servers.
+Then, again on the left side of the WorkBuddy window, after login, click "Experts &middot; Skills &middot; Connectors," open "Skills", then click at the top-right "Installed," and trust/enable the skills.
 
 **Connection Issues:**
 If your internet connection is unstable, it may take a few attempts to download the image.
