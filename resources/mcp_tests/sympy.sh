@@ -57,7 +57,9 @@ mcp_specific_sympy() {
     fi
   done
 
-  sequence_args='[{"tool":"intro","args":{"var_name":"x","pos_assumptions":[],"neg_assumptions":[]}},{"tool":"introduce_expression","args":{"expr_str":"sin(x)/x","expr_var_name":"lim_input"}},{"tool":"limit_expression","args":{"expr_key":"lim_input","var_name":"x","point":"0"}},{"tool":"print_latex_expression","args":{"expr_key":"expr_0"}},{"tool":"introduce_expression","args":{"expr_str":"exp(x)","expr_var_name":"series_input"}},{"tool":"series_expansion","args":{"expr_key":"series_input","var_name":"x","point":"0","order":4}},{"tool":"print_latex_expression","args":{"expr_key":"expr_1"}}]'
+  # introduce_expression increments expression_counter even with expr_var_name,
+  # so limit_expression/series_expansion results land at expr_1/expr_3.
+  sequence_args='[{"tool":"intro","args":{"var_name":"x","pos_assumptions":[],"neg_assumptions":[]}},{"tool":"introduce_expression","args":{"expr_str":"sin(x)/x","expr_var_name":"lim_input"}},{"tool":"limit_expression","args":{"expr_key":"lim_input","var_name":"x","point":"0"}},{"tool":"print_latex_expression","args":{"expr_key":"expr_1"}},{"tool":"introduce_expression","args":{"expr_str":"exp(x)","expr_var_name":"series_input"}},{"tool":"series_expansion","args":{"expr_key":"series_input","var_name":"x","point":"0","order":4}},{"tool":"print_latex_expression","args":{"expr_key":"expr_3"}}]'
   for client in python node; do
     log "TEST: $name limit_expression and series_expansion via $client"
     mcp_call "$client" "$config" sequence sequence "$sequence_args" || return 1
