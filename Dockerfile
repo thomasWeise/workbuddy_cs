@@ -9,7 +9,7 @@ USER root
 # Build-time pins; override with --build-arg if needed.
 ARG GITHUB_PROXY="https://ghproxy.net/"
 ARG PRISM_VERSION="v4.12"
-ARG LEAN_VERSION="v4.37.0"
+ARG LEAN_VERSION="v4.37.1"
 ARG ELAN_VERSION="v4.5.0"
 ARG JULIA_VERSION="1.13.5"
 ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
@@ -64,7 +64,6 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
         fonts-tuffy \
         gcc \
         gettext-base \
-        ghostscript \
         gimp \
         git \
         glpk-utils \
@@ -124,17 +123,11 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
         patch \
         pkg-config \
         pngquant \
-        poppler-utils \
         python3-dev \
         qepcad \
-        qpdf \
         rust-all \
         shfmt \
         shellcheck \
-        tesseract-ocr \
-        tesseract-ocr-chi-sim \
-        tesseract-ocr-deu \
-        tesseract-ocr-eng \
         texlive-full \
         texlive-lang-chinese \
         texlive-lang-cjk \
