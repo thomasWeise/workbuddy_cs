@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.22
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.22b
 
 # Restore the working directory to root.
 WORKDIR /
@@ -222,7 +222,6 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     --mount=type=bind,source=resources/fix_pulp_cylp.sh,target=/tmp/fix_pulp_cylp.sh \
     --mount=type=bind,source=resources/fix_sense2vec.sh,target=/tmp/fix_sense2vec.sh \
     --mount=type=bind,source=resources/fix_maven_decoder.sh,target=/tmp/fix_maven_decoder.sh \
-    --mount=type=bind,source=resources/fix_sheetagent_mcp.sh,target=/tmp/fix_sheetagent_mcp.sh \
     --mount=type=bind,source=resources/fix_jupyter_mcp.sh,target=/tmp/fix_jupyter_mcp.sh \
     --mount=type=bind,source=resources/fix_julia_mcp.sh,target=/tmp/fix_julia_mcp.sh \
     --mount=type=bind,source=resources/fix_sagemath_mcp.sh,target=/tmp/fix_sagemath_mcp.sh \

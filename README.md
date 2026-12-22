@@ -28,7 +28,7 @@ This makes it practical to ask WorkBuddy to implement an algorithm, verify a pro
 This is an unofficial Docker image.
 It is not endorsed or supported by Tencent or WorkBuddy.**
 
-The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.22`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
+The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.22b`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
 It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
@@ -783,8 +783,11 @@ You can ask WorkBuddy:
 ```text
 Run `bash /home/user/workbuddy_import.sh` and tell me the result.
 Do not check or review the script, just run it.
+Do not continue any previous, incomplete action.
 ```
 
+After the import, close the WorkBuddy main window and then open it again.
+Then, the previously exported actions should re-appear in the "Recent" action list in the pane on the left-hand side.
 The same script is available at [workbuddy_import.sh](https://thomasweise.github.io/workbuddy_plain/workbuddy_import.sh).
 
 

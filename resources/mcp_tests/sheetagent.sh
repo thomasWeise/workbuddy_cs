@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
 
 # Specific tests for the workbuddy-sheetagent MCP server dedupe patch.
+# Keep the logging helpers optional so this module can be sourced by a larger
+# verifier or executed directly by the plain-image verifier.
+if ! declare -F log >/dev/null 2>&1; then
+  log() {
+    printf '%s %s\n' "$(date +'%0Y-%m-%d %0R:%0S')" "$*"
+  }
+fi
+if ! declare -F fail >/dev/null 2>&1; then
+  fail() {
+    printf '%s FAIL: %s\n' "$(date +'%0Y-%m-%d %0R:%0S')" "$*" >&2
+    return 1
+  }
+fi
+
 mcp_specific_sheetagent() {
   local name="${1:-workbuddy-sheetagent}" _config="${2:-}"
   local active cache_root out rc
-  local -a copies=()
+  local -a copies=() cache_copies=()
 
   if [ "${SHEETAGENT_FIX_TESTED:-0}" = "1" ]; then
     return 0
@@ -18,19 +32,17 @@ mcp_specific_sheetagent() {
     fail "$name: active server.mjs not found at $active"
     return 1
   fi
-  if [ ! -d "$cache_root" ]; then
-    fail "$name: cache root not found at $cache_root"
-    return 1
+
+  copies=("$active")
+  if [ -d "$cache_root" ]; then
+    mapfile -d '' -t cache_copies < <(find "$cache_root" -type f -name 'server.mjs' -print0)
+    copies+=("${cache_copies[@]}")
+  else
+    log "  $name: cache root absent at $cache_root; testing active copy only"
   fi
 
-  mapfile -d '' -t copies < <(find "$cache_root" -type f -name 'server.mjs' -print0)
-  if [ "${#copies[@]}" -eq 0 ]; then
-    fail "$name: no cached server.mjs copies under $cache_root"
-    return 1
-  fi
-
-  log "TEST: $name find() dedupe patch on ${#copies[@]} cache copy/copies"
-  out="$(node - "$active" "${copies[@]}" <<'JS' 2>&1
+  log "TEST: $name find() dedupe patch on ${#copies[@]} copy/copies"
+  out="$(node - "${copies[@]}" <<'JS' 2>&1
 const fs = require('fs');
 
 const marker = 'WORKBUDDY_SHEETAGENT_DEDUPE';
@@ -134,3 +146,7 @@ JS
     return 1
   fi
 }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  mcp_specific_sheetagent "$@"
+fi

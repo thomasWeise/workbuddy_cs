@@ -30,9 +30,6 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing offline papers skills."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching maven-decoder MCP artifacts and methods."
 /bin/bash /tmp/fix_maven_decoder.sh
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deduplicating sheetagent search results."
-/bin/bash /tmp/fix_sheetagent_mcp.sh
-
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Bounding papers MCP get_paper results."
 /bin/bash /tmp/fix_papers_mcp.sh
 

@@ -645,7 +645,12 @@ default_active = (
     "workbuddy-builtin/builtin-plugins/workbuddy-sheetagent/mcp/server.mjs"
 )
 active = Path(os.environ.get("SHEETAGENT_ACTIVE_SERVER", default_active))
-cache_root = home / ".workbuddy/plugins/cache/workbuddy-builtin/workbuddy-sheetagent"
+cache_root = Path(
+    os.environ.get(
+        "SHEETAGENT_CACHE_ROOT",
+        str(home / ".workbuddy/plugins/cache/workbuddy-builtin/workbuddy-sheetagent"),
+    )
+)
 copies = [active]
 if cache_root.is_dir():
     copies.extend(sorted(cache_root.glob("*/server.mjs")))
