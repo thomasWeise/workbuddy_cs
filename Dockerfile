@@ -244,6 +244,7 @@ RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_com
     --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
     --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
     --mount=type=bind,source=resources/skills,target=/tmp/workbuddy-skills \
+    --mount=type=bind,source=resources/skills,target=/tmp/skills \
     --mount=type=bind,source=resources/fix_skills_extras.sh,target=/tmp/fix_skills_extras.sh \
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning second build step as 'user'." &&\
     echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
