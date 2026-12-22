@@ -119,12 +119,22 @@ fi
 grep -q 'octave-ok' "$WORK/octave.out" || fail "octave-cli output: $(cat "$WORK/octave.out")"
 ok "octave-cli arithmetic"
 
-for cmd in qpdf gs tar; do
+# qpdf and Ghostscript launchers are installed by workbuddy_cs.
+for cmd in qpdf gs; do
   launcher="${BINDIR}/${cmd}"
   [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
     || fail "'$cmd' does not resolve to neutral launcher '$launcher'"
   grep -Fq 'fix_sandbox_tools.sh: neutral launcher' "$launcher" \
     || fail "neutral launcher '$launcher' missing marker"
+done
+
+# The tar and gzip wrappers are inherited from workbuddy_plain.
+for cmd in tar gzip; do
+  launcher="${BINDIR}/${cmd}"
+  [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
+    || fail "'$cmd' does not resolve to safe archive wrapper '$launcher'"
+  grep -Fq 'fix_sandbox_tools.sh: safe archive wrapper' "$launcher" \
+    || fail "safe archive wrapper '$launcher' missing marker"
 done
 PDF_BASE="${LATEX_SERVER_BASE_PATH:-/workspace}"
 [ -d "$PDF_BASE" ] || fail "PDF workspace '$PDF_BASE' does not exist"
