@@ -89,6 +89,19 @@ chmod 0755 "$BATCH"
 [ -x "$BATCH" ] || fail "$BATCH is not executable"
 grep -Fq "$MARKER" "$WRAPPER" || fail "QEPCAD wrapper marker missing"
 
+DEFAULT="${WB_QEPCAD_DEFAULT:-/usr/local/bin/qepcad}"
+if [ -e "$DEFAULT" ] || [ -L "$DEFAULT" ]; then
+  [ -L "$DEFAULT" ] \
+    || fail "default QEPCAD path '$DEFAULT' exists and is not a symlink"
+  [ "$(readlink "$DEFAULT")" = "$WRAPPER" ] \
+    || fail "default QEPCAD path '$DEFAULT' does not point to the EOF-aware wrapper"
+else
+  ln -s "$WRAPPER" "$DEFAULT" \
+    || fail "could not create default QEPCAD symlink '$DEFAULT'"
+fi
+[ "$(readlink "$DEFAULT")" = "$WRAPPER" ] \
+  || fail "default QEPCAD symlink verification failed"
+
 LOG="$(mktemp /tmp/qepcad-fix.XXXXXX)"
 trap 'rm -f "$LOG"' EXIT
 
@@ -99,7 +112,7 @@ if printf '%s\n' \
     '0' \
     '(E x)[x = 3].' \
     'quit' \
-    | timeout 45 "$WRAPPER" >"$LOG" 2>&1; then
+    | timeout 45 "$DEFAULT" >"$LOG" 2>&1; then
   grep -Fq 'Quitting the QEPCAD system... Bye!' "$LOG" \
     || fail "QEPCAD explicit-quit smoke test finished without clean shutdown"
 else
@@ -114,7 +127,7 @@ if printf '%s\n' \
     '(x)' \
     '0' \
     '(E x)[x = 3].' \
-    | timeout 45 "$WRAPPER" >"$LOG" 2>&1; then
+    | timeout 45 "$DEFAULT" >"$LOG" 2>&1; then
   grep -Fq 'Quitting the QEPCAD system... Bye!' "$LOG" \
     || fail "QEPCAD raw-EOF smoke test did not shut down cleanly"
   if grep -Fq 'Error INPUTRD' "$LOG"; then

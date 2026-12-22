@@ -47,13 +47,16 @@ echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the Hydra CLI fix."
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching PuLP COIN_CMD to use CyLP's CBC."
 /bin/bash /tmp/fix_pulp_cylp.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching sense2vec cosine similarity."
+/bin/bash /tmp/fix_sense2vec.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing MCP packages."
 /bin/bash /tmp/install_python_mcps.sh
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing NLP packages."
 /bin/bash /tmp/install_nlp.sh
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Force-installing the right sphinx-autodoc-typehints package."
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Force-installing compatibility overrides."
 "${VIRTUAL_ENV}/bin/python3" -m pip install --no-input --no-cache-dir --force-reinstall --no-deps --default-timeout=300 --timeout=300 --retries=100 -r /tmp/requirements_force.txt
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing Python compatibility shims."

@@ -485,6 +485,19 @@ PY
   fi
 done < "$WORK/servers.tsv"
 
+# Some patched servers are disabled in the shipped MCP configuration or are
+# builtin plugins, so their regression tests must run independently of the
+# per-server loop above.
+for fix_test in \
+  mcp_specific_maven_decoder_fix \
+  mcp_specific_papers_fix \
+  mcp_specific_sheetagent; do
+  if declare -F "$fix_test" >/dev/null 2>&1; then
+    log "TEST: $fix_test patch regressions"
+    "$fix_test" "$fix_test" "$MCP_CONFIG" || fail "$fix_test reported failures"
+  fi
+done
+
 if [ -s "$MCP_VERIFY_XDG_OPEN_LOG" ]; then
   fail "xdg-open was invoked during MCP verification; viewer side effects are not disabled: $(tr '\n' ' ' < "$MCP_VERIFY_XDG_OPEN_LOG" | cut -c1-500)"
 fi

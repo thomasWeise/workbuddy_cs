@@ -27,6 +27,15 @@ python3 -m pip install --no-input --no-cache-dir --default-timeout=300 --timeout
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing offline papers skills."
 /bin/bash /tmp/fix_papers_skills.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching maven-decoder MCP artifacts and methods."
+/bin/bash /tmp/fix_maven_decoder.sh
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deduplicating sheetagent search results."
+/bin/bash /tmp/fix_sheetagent_mcp.sh
+
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Bounding papers MCP get_paper results."
+/bin/bash /tmp/fix_papers_mcp.sh
+
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the clangd-mcp-fix."
 /bin/bash /tmp/fix_clangd_mcp.sh
 
@@ -60,5 +69,7 @@ cd /tmp/
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now invoking the Sympy MCP installer script."
 /bin/bash /tmp/install_sympy_mcp.sh
 
+echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the Scholar MCP server."
+/bin/bash /tmp/install_scholar_mcp.sh
 
 echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing Python MCPs."

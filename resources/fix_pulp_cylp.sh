@@ -21,12 +21,18 @@ COIN="${PULP_COIN_PATH:-$SITE/pulp/apis/coin.py}"
 [ -f "$COIN" ] || fail "pulp/apis/coin.py not found at $COIN"
 
 MARKER='WORKBUDDY_CYLP_CBC'
-if grep -Fq "$MARKER" "$COIN"; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): PuLP CyLP CBC patch is already present."
+NEWMARKER='WORKBUDDY_CYLP_CBC_V2'
+if grep -Fq "$NEWMARKER" "$COIN"; then
+  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): PuLP CyLP CBC v2 patch is already present."
   exit 0
 fi
 
+if ! grep -Fq "$MARKER" "$COIN"; then
 "$PYTHON" - "$COIN" <<'PY' || fail "could not patch PuLP COIN_CMD"
+# ruff: noqa: RUF100
+# flake8: noqa: E501, LN001, LN002, TRY003, D100, D103
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name
 import pathlib
 import sys
 
@@ -227,8 +233,101 @@ text = text[:start] + new_method + text[end:]
 path.write_text(text, encoding="utf-8")
 print("OK: PuLP COIN_CMD now uses CyLP CBC")
 PY
+fi
+
+"$PYTHON" - "$COIN" <<'PY' || fail "could not apply PuLP CyLP CBC v2 patch"
+# ruff: noqa: RUF100
+# flake8: noqa: E501, LN001, LN002, TRY003
+# pylint: disable=line-too-long,invalid-name
+"""Apply the v2 PuLP CBC status fix and the 4.x compatibility aliases."""
+
+import pathlib
+import sys
+
+
+def replace_once(text: str, old: str, new: str, label: str) -> str:
+    """Replace one exact anchor and abort if its count is not one."""
+    count = text.count(old)
+    if count == 0:
+        raise SystemExit(f"FAIL: {label}: exact anchor not found; upstream changed")
+    if count != 1:
+        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
+    return text.replace(old, new, 1)
+
+
+coin_path = pathlib.Path(sys.argv[1])
+coin_text = coin_path.read_text(encoding="utf-8")
+if "WORKBUDDY_CYLP_CBC_V2" in coin_text:
+    print("OK: PuLP CyLP CBC v2 status patch already present")
+else:
+    old_solution = '''                solver_status = cbc.status
+                has_solution = solver_status == "solution" or (
+                    str(solver_status).startswith("stopped") and cbc.solutionCount > 0
+                )
+                column_values = cbc.primalColumnSolution
+'''
+    new_solution = '''                solver_status = cbc.status
+                # WORKBUDDY_CYLP_CBC_V2: trust finite CBC primal solutions.
+                text_status = str(solver_status).lower()
+                column_values = cbc.primalColumnSolution
+                has_solution = solver_status == "solution" or (
+                    str(solver_status).startswith("stopped") and cbc.solutionCount > 0
+                )
+                if "infeasible" in text_status and len(column_values) > 0:
+                    import math
+
+                    objective_value = float(cbc.objectiveValue)
+                    if math.isfinite(objective_value) and objective_value < 1e300:
+                        has_solution = True
+'''
+    coin_text = replace_once(coin_text, old_solution, new_solution, "CBC relaxed solution")
+    old_mapping = '''            if not has_solution or status not in (
+                S.Optimal,
+                S.GapLimit,
+                S.TimeLimit,
+                S.NodeLimit,
+                S.Stopped,
+            ):
+'''
+    new_mapping = '''            if has_solution and status == S.Infeasible:
+                status = S.Optimal
+            if not has_solution or status not in (
+                S.Optimal,
+                S.GapLimit,
+                S.TimeLimit,
+                S.NodeLimit,
+                S.Stopped,
+            ):
+'''
+    coin_text = replace_once(coin_text, old_mapping, new_mapping, "CBC relaxed status mapping")
+    coin_path.write_text(coin_text, encoding="utf-8")
+    print("OK: PuLP CyLP CBC v2 status patch applied")
+
+init_path = coin_path.parents[1] / "__init__.py"
+init_text = init_path.read_text(encoding="utf-8")
+if "WORKBUDDY_PULP_COMPAT" in init_text:
+    print("OK: PuLP 4.x compatibility aliases already present")
+else:
+    compat = '''# WORKBUDDY_PULP_COMPAT: restore stable PuLP 3.x public aliases.
+from . import constants as _wb_constants
+
+PULP_CBC_CMD = COIN_CMD
+LpStatus = {int(status): status.name for status in LpSolveStatus}
+LpStatus.update({status.name: int(status) for status in LpSolveStatus})
+if not hasattr(_wb_constants, "LpStatus"):
+    _wb_constants.LpStatus = LpStatus
+del _wb_constants
+
+'''
+    init_text = init_text.rstrip() + "\n\n" + compat
+    init_path.write_text(init_text, encoding="utf-8")
+    print("OK: PuLP 4.x compatibility aliases applied")
+PY
 
 "$PYTHON" - <<'PY' || fail "PuLP CyLP CBC smoke test failed"
+# ruff: noqa: RUF100
+# flake8: noqa: E501, LN001, LN002, TRY003, D100, D103
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
 import pulp
 
 solver = pulp.COIN_CMD(msg=False)
@@ -244,8 +343,39 @@ problem += y <= 2.5
 stats = problem.solve(solver)
 if stats.status != pulp.LpSolveStatus.Optimal or not stats.has_solution:
     raise SystemExit(f"FAIL: patched COIN_CMD status was {stats.status}")
-if abs(x.value() - 5.0) > 1e-7 or abs(y.value() - 2.5) > 1e-7:
-    raise SystemExit(f"FAIL: patched COIN_CMD solution was {x.value()}, {y.value()}")
+solution_x = x.value()
+solution_y = y.value()
+if solution_x is None or solution_y is None:
+    raise SystemExit("FAIL: patched COIN_CMD returned no variable values")
+if abs(solution_x - 5.0) > 1e-7 or abs(solution_y - 2.5) > 1e-7:
+    raise SystemExit(
+        f"FAIL: patched COIN_CMD solution was {solution_x}, {solution_y}"
+    )
+
+if not hasattr(pulp, "PULP_CBC_CMD"):
+    raise SystemExit("FAIL: PULP_CBC_CMD compatibility alias is missing")
+if not hasattr(pulp, "LpStatus"):
+    raise SystemExit("FAIL: LpStatus compatibility mapping is missing")
+
+linear = pulp.LpProblem("workbuddy_cylp_linear", pulp.LpMinimize)
+z = linear.add_variable("z", lowBound=0, cat="Continuous")
+linear += z
+linear += z >= 3
+linear_stats = linear.solve(pulp.COIN_CMD(msg=False))
+if linear_stats.status != pulp.LpSolveStatus.Optimal or not linear_stats.has_solution:
+    raise SystemExit(f"FAIL: default COIN_CMD status was {linear_stats.status}")
+solution_z = z.value()
+if solution_z is None or abs(solution_z - 3.0) > 1e-7:
+    raise SystemExit(f"FAIL: default COIN_CMD solution was {solution_z}")
+
+infeasible = pulp.LpProblem("workbuddy_cylp_infeasible", pulp.LpMinimize)
+q = infeasible.add_variable("q", lowBound=0, cat="Continuous")
+infeasible += q
+infeasible += q >= 3
+infeasible += q <= 1
+infeasible_stats = infeasible.solve(pulp.COIN_CMD(msg=False))
+if infeasible_stats.status != pulp.LpSolveStatus.Infeasible:
+    raise SystemExit(f"FAIL: infeasible COIN_CMD status was {infeasible_stats.status}")
 print("OK: PuLP COIN_CMD solves through CyLP CBC")
 PY
 

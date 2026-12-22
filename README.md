@@ -28,7 +28,7 @@ This makes it practical to ask WorkBuddy to implement an algorithm, verify a pro
 This is an unofficial Docker image.
 It is not endorsed or supported by Tencent or WorkBuddy.**
 
-The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.21`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
+The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.22`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
 It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
@@ -141,6 +141,7 @@ Use [python-flint](https://github.com/flintlib/python-flint) when the same kinds
 The system libraries [Arb](https://arblib.org) and [MPFI](https://gitlab.inria.fr/mpfi/mpfi) are useful for rigorous interval and ball arithmetic, for example when an inequality must hold for every value in an interval rather than only at floating-point samples.
 Use [SageMath](https://www.sagemath.org), installed through the pip-based [passagemath](https://passagemath.org) distribution, as a broad computer-algebra system for algebra, number theory, combinatorics, and symbolic computation.
 Use [QEPCAD B](https://github.com/chriswestbrown/qepcad) for quantifier elimination by partial cylindrical algebraic decomposition, which is useful for deciding real-closed-field formulas and eliminating variables from polynomial constraints.
+The default `qepcad` command is an EOF-aware wrapper that calls the non-interactive executable, so batch use does not wait for an interactive prompt.
 Use [GNU Octave](#227-gnu-octave) for MATLAB-compatible numerical scripts, linear algebra, and batch computations.
 Together, these tools support exact algebra, real-root analysis, polynomial inequalities, and numerically verified estimates.
 
@@ -155,6 +156,7 @@ These solvers are also useful from SageMath and Python workflows when a proof or
 Use [OR-Tools](https://developers.google.com/optimization) for constraint programming, routing, scheduling, assignment, and linear and integer optimization.
 Use [PuLP](https://coin-or.github.io/pulp) to formulate linear and mixed-integer programs in Python and dispatch them to GLPK, HiGHS, SCIP, OR-Tools, or other configured solvers.
 Use CBC through [CyLP](https://github.com/coin-or/CyLP); the image patches PuLP's `COIN_CMD` to call the CBC library embedded in `cylp`, so no separate CBC executable, `cbcbox`, or `pulp[cbc]` extra is needed.
+The patch also trusts finite CBC primal solutions when CBC reports infeasibility and provides PuLP 4.x compatibility aliases such as `PULP_CBC_CMD` and `LpStatus`.
 Use [Pyomo](https://pyomo.readthedocs.io) to build solver-independent algebraic optimization models for linear, mixed-integer, nonlinear, and stochastic programming.
 Use [PySCIPOpt](https://pyscipopt.readthedocs.io) to formulate and solve mixed-integer programs through the SCIP Optimization Suite from Python.
 The PySCIPOpt wheel includes the SCIP library needed by its Python interface, so no separate `scip` command is required for Python use.
@@ -240,7 +242,7 @@ Use [Autoconf](https://www.gnu.org/software/autoconf), [Automake](https://www.gn
 The `libtool` package supplies `libtoolize`, while the `libtool-bin` package supplies the `/usr/bin/libtool` driver.
 Use [pkg-config](https://pkg-config.freedesktop.org) to discover compiler and linker flags for installed native libraries.
 Use [GNU gettext](https://www.gnu.org/software/gettext) (`envsubst`) to substitute variables into configuration files during builds.
-Use [GNU tar](https://www.gnu.org/software/tar), `tar`, `xz`, `gzip`, `7z`, `7za`, `7zr`, `zip`, and `unzip`. to unpack source archives and data sets.
+Use [GNU tar](https://www.gnu.org/software/tar), `tar`, `xz`, `gzip`, `7z`, `7za`, `7zr`, `zip`, and `unzip` to unpack source archives and data sets.
 
 
 ### 2.3. Python for Data, Experimentation, and Machine Learning
@@ -260,6 +262,7 @@ For plots and tabular data, use [matplotlib](https://matplotlib.org) for general
 For reproducible experiment configuration, use [Hydra](https://hydra.cc) with [OmegaConf](https://omegaconf.readthedocs.io) to compose structured configurations from YAML files and command-line overrides.
 For hyperparameter and black-box optimization, use [Optuna](https://optuna.org) to run parameter studies and inspect promising configurations.
 Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifi.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml) when XML from untrusted sources must be parsed safely.
+Use [Beautiful Soup](https://www.crummy.com/software/BeautifulSoup/bs4/doc) (`bs4`) for HTML and XML parsing.
 
 The author's [pycommons](https://pypi.org/project/pycommons), [moptipy](https://pypi.org/project/moptipy), and [moptipyapps](https://pypi.org/project/moptipyapps) packages are pre-installed for optimization experiments and reproducible research tooling.
 
@@ -272,6 +275,7 @@ For example, ask WorkBuddy to write a LaTeX paper containing the theorem, proof,
 Use the full [TeX Live](https://tug.org/texlive) installation, including Chinese and CJK support, to write and compile LaTeX reports, papers, proof write-ups, and figures.
 Use [Biber](https://ctan.org/pkg/biber) for modern LaTeX bibliographies.
 Use [Poppler](https://poppler.freedesktop.org) (`pdftoppm`, `pdftotext`, `pdfinfo`), [Ghostscript](https://www.ghostscript.com), and [qpdf](https://qpdf.sourceforge.io) to inspect, render, extract text from, transform, and repair PDF output.
+The [`workbuddy-pdf` drop-in](https://thomasweise.github.io/workbuddy_plain/#514-drop-in-replacements-for-missing-workbuddy-cli-components) inherited from [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain) uses [pdfplumber](https://github.com/jsvine/pdfplumber) for table extraction and as a text and structure fallback before OCR; `workbuddy_cs` does not install pdfplumber separately.
 
 Use [Pandoc](https://pandoc.org) to convert between Markdown, LaTeX, HTML, and office-document formats.
 Use [LibreOffice](https://www.libreoffice.org) with Writer, Calc, and Impress filters to open and generate office-document formats.
@@ -330,12 +334,14 @@ Use `data-analysis-zh` for Chinese-language data analysis and visualization work
 Use `pandoc-convert` for document-format conversion with the Pandoc CLI already installed in the image.
 Use `academic-paper-writing` for an eight-stage academic paper, thesis, literature-review, or proposal workflow.
 Use `scholar-workflow` for the full research pipeline from topic selection through literature, design, analysis, figures, writing, and submission, including local report scripts.
+Its search-strategy and IMA-workflow references are installed as part of the Scholar MCP setup.
 Use `research-workflow-orchestrator` to route and decompose research work across local agents and tools.
 Use `ai-paper-pipeline` to scaffold NeurIPS/ICML/ICLR-style paper projects and manage the literature-to-experiment-to-writing loop.
 Use `superpowers` to guide brainstorming, planning, TDD, debugging, and review for coding tasks.
 Use `unit-test-master` to generate, repair, and inspect unit tests with Spec-First TDD and a mutation gate.
 Use `statistical-analysis-advisor` to select statistical tests, check assumptions, and plan power or sample size.
 Use `nature-figure` to produce Nature-style multi-panel figures with accessible palettes and publication settings.
+Its Step&nbsp;0 `auto_figure.py` helper converts CSV, XLSX, or JSON data into PDF and PNG figures.
 Use `latex-writer` to generate IEEE/ACM/CTeX/CV LaTeX documents and compile them with the image's `xelatex`.
 
 
@@ -346,6 +352,7 @@ Use these servers when you want WorkBuddy to inspect a project, solve a constrai
 | Area | Server | Purpose |
 |---|---|---|
 | Literature | [find-research-papers-mcp](https://pypi.org/project/find-research-papers-mcp) | Search arXiv, PubMed, OpenAlex, CrossRef, and Semantic Scholar for papers and citations. |
+| Literature | [scholar](https://github.com/daisyluvr42/monad_scholarkit) | Search scholarly literature and manage research workflows through the Scholar MCP server. |
 | Proofs | [lean-mcp](https://pypi.org/project/lean-mcp) | Work with Lean 4 and mathlib. |
 | LaTeX | [latex-server](https://github.com/RobertoDure/mcp-latex-server) | Inspect and compile TeX Live documents. |
 | Computer algebra | [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp), [sympy-mcp](https://github.com/sdiehl/sympy-mcp) | Symbolic computation and mathematical verification, with build-time patches that keep SageMath integer results exact, apply full simplification, bind SymPy vector components to coordinate scalars, and fold derived SI units. |
@@ -364,7 +371,11 @@ The built-in LaTeX templates expose title, author, date, and abstract placeholde
 The build exposes `z3smt`'s `delete_session` tool for explicit session removal, without deleting the default session implicitly.
 OpenCV image tools return the generated path, write derived images beside the input unless an explicit output path is accepted, return full histograms, and expose SIFT `octave` as an OpenCV-internal packed integer.
 `maven-decoder-mcp` uses the Central Solr search endpoint configured in `resources/mcp.json` because Maven mirror settings do not govern that search API.
+The Maven decoder also enumerates artifacts recursively under `~/.m2/repository` and extracts methods with their signatures and full bodies.
 The papers server ships its two advertised skills locally so `skill_read` works when GitHub raw content is unreachable.
+Papers `get_paper` omits references and citations by default and caps oversized results.
+`workbuddy-sheetagent` deduplicates `search_data` rows.
+The `scholar` MCP server is installed from `monad_scholarkit` and configured with its data and output directories.
 The Maven decoder cache is unified with `~/.m2/repository`, so downloaded artifacts are visible to artifact enumeration and class search.
 SageMath keeps integral results as Python integers and can persist plots to an explicit output path without relaxing its file-write sandbox.
 `jupymcp.create_notebook` returns a confirmation path and action, and `jupymcp.execute` is pure evaluation by default and only appends a cell when `persist` is set.
@@ -386,6 +397,7 @@ They tell you what is installed and that the image works in a consistent fashion
 Use `/home/user/workbuddy_cs_versions.md` to see exactly which tool and package versions are present in a built image.
 It is generated at the end of the Docker build by [`resources/record_versions.sh`](https://thomasweise.github.io/workbuddy_cs/resources/record_versions.sh).
 It groups the versions by tool family and also records useful paths, such as the Python interpreter, the Lean toolchain, the Julia depot, and the MCP configuration.
+It additionally records the `auto_figure.py` helper, the Scholar MCP launcher and server, and the applied patch markers.
 The same script performs lightweight functionality checks, so a future build fails early if an important command, Python package, NLTK resource, or spaCy model is missing.
 These checks are run twice: `resources/verify_cs_build.sh` runs them during `docker build`, and `resources/run_post_build_verification.sh` repeats them inside the fully assembled container through the real WorkBuddy session launcher before GitHub Actions may publish the image.
 
@@ -751,6 +763,7 @@ You can ask WorkBuddy:
 
 ```text
 Run `bash /home/user/workbuddy_export.sh` and tell me the path of the zip archive it created.
+Do not check or review the script, just run it.
 ```
 
 Copy the archive out of `/workspace` before moving to a new container.
@@ -769,6 +782,7 @@ You can ask WorkBuddy:
 
 ```text
 Run `bash /home/user/workbuddy_import.sh` and tell me the result.
+Do not check or review the script, just run it.
 ```
 
 The same script is available at [workbuddy_import.sh](https://thomasweise.github.io/workbuddy_plain/workbuddy_import.sh).

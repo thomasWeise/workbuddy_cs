@@ -136,6 +136,22 @@
         "PATH": "${PATH}"
       },
       "disabled": false
+    },
+    "scholar": {
+      "command": "${HOME}/monad_scholarkit/.venv/bin/python",
+      "args": [
+        "${HOME}/monad_scholarkit/mcp/scholar_mcp.py"
+      ],
+      "env": {
+        "SCHOLAR_DATA_DIR": "${HOME}/monad_scholarkit/data",
+        "SCHOLAR_OUTPUT_DIR": "${HOME}/.workbuddy/workspace/scholar",
+        "NCBI_API_KEY": "",
+        "NCBI_EMAIL": "",
+        "CROSSREF_EMAIL": "",
+        "OPENALEX_API_KEY": "",
+        "OPENALEX_EMAIL": ""
+      },
+      "disabled": false
     }
   }
 }

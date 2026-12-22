@@ -161,6 +161,10 @@ record_workbuddy_skills() {
   local builtin_dir="/opt/WorkBuddy/resources/app.asar.unpacked/resources/plugins/workbuddy-builtin/skills"
   local user_dir="${HOME}/.workbuddy/skills"
   "$PYTHON" - "$builtin_dir" "$user_dir" <<'PY' >> "$TMP"
+# ruff: noqa: RUF100
+# flake8: noqa: E501, LN001, LN002, TRY003, D100, D103
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name
 import json
 import sys
 from pathlib import Path
@@ -252,6 +256,11 @@ require_python_import "pulp"
 # The image patches COIN_CMD to use CBC from cylp, so verify the current
 # formulation API and an actual COIN_CMD solve together.
 "${PYTHON}" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: PuLP COIN_CMD and CyLP CBC verification failed." >&2; exit 1; }
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
 import pulp
 
 if not hasattr(pulp.LpProblem, "add_variable"):
@@ -272,8 +281,23 @@ x_value = x.value()
 y_value = y.value()
 if x_value is None or y_value is None:
     raise SystemExit("ERROR: PuLP COIN_CMD returned no variable values")
+assert x_value is not None and y_value is not None
 if abs(x_value - 5.0) > 1e-7 or abs(y_value - 2.5) > 1e-7:
     raise SystemExit(f"ERROR: PuLP COIN_CMD solution was {x_value}, {y_value}")
+if not hasattr(pulp, "PULP_CBC_CMD"):
+    raise SystemExit("ERROR: PULP_CBC_CMD compatibility alias is missing")
+if not hasattr(pulp, "LpStatus"):
+    raise SystemExit("ERROR: LpStatus compatibility mapping is missing")
+linear = pulp.LpProblem("workbuddy_cs_linear", pulp.LpMinimize)
+z = linear.add_variable("z", lowBound=0, cat="Continuous")
+linear += z
+linear += z >= 3
+linear_stats = linear.solve(pulp.COIN_CMD(msg=False))
+if linear_stats.status != pulp.LpSolveStatus.Optimal or not linear_stats.has_solution:
+    raise SystemExit(f"ERROR: default COIN_CMD LP status was {linear_stats.status}")
+solution_z = z.value()
+if solution_z is None or abs(solution_z - 3.0) > 1e-7:
+    raise SystemExit(f"ERROR: default COIN_CMD LP solution was {solution_z}")
 print("OK: PuLP COIN_CMD solves through CyLP CBC")
 PY
 
@@ -308,6 +332,28 @@ require_python_import "markdownify"
 require_python_import "pingouin"
 require_python_import "plotnine"
 require_python_import "adjustText"
+require_python_import "openpyxl"
+require_python_import "bs4"
+require_python_import "sense2vec"
+
+"${PYTHON}" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: sense2vec cosine verification failed." >&2; exit 1; }
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
+import math
+
+import numpy as np
+from sense2vec.util import cosine_similarity
+
+score = cosine_similarity(np.array([1.0, 0.0, 0.0]), np.array([0.9, 0.1, 0.0]))
+if not math.isclose(float(score), 0.9938837, rel_tol=1e-6):
+    raise SystemExit(f"ERROR: sense2vec cosine similarity was {score!r}")
+if cosine_similarity(np.zeros(3), np.ones(3)) != 0.0:
+    raise SystemExit("ERROR: sense2vec zero-vector guard was not applied")
+print("OK: sense2vec cosine similarity works")
+PY
 
 require_nltk_data "tokenizers/punkt_tab"
 require_nltk_data "corpora/wordnet"
@@ -330,12 +376,19 @@ HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
 POPPLER_WORK=""
 trap 'rm -f "$TMP"; [ -z "${HYDRA_CLI_WORK:-}" ] || rm -rf "$HYDRA_CLI_WORK"; [ -z "$POPPLER_WORK" ] || rm -rf "$POPPLER_WORK"' EXIT
 cat > "$HYDRA_CLI_WORK/cli.py" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
+"""Minimal Hydra CLI used by the build verifier."""
 import hydra
 from omegaconf import DictConfig
 
 
 @hydra.main(version_base=None, config_path=None, config_name=None)
 def main(cfg: DictConfig) -> None:
+    """Print a deterministic marker derived from the Hydra config."""
     print("hydra-cli-ok", cfg.get("x", -1))
 
 
@@ -398,6 +451,11 @@ grep -q 'poppler-ok' "$POPPLER_WORK/page.txt" \
 
 # Python compatibility shims and OpenCV 5 ONNX models.
 "$PYTHON" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Python compatibility shim check failed." >&2; exit 1; }
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
 import mpfi
 import passagemath
 
@@ -430,6 +488,12 @@ fi
   || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: GNU time --version failed." >&2; exit 1; }
 
 "${PYTHON}" - "$SITE_DIR" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
+"""Assert that installed build patches are present."""
 import sys
 from pathlib import Path
 
@@ -437,6 +501,7 @@ site = Path(sys.argv[1])
 
 
 def check(path, needle, label):
+    """Assert that one patch needle is present in one installed file."""
     target = site / path
     if not target.is_file():
         raise SystemExit(f"ERROR: {label}: patched file missing at {target}")
@@ -535,10 +600,81 @@ check(
     "fix_z3smt_mcp.sh: render Not(a<=b) as a>b",
     "Z3SMT MCP comparison rendering patch",
 )
+check(
+    "pulp/apis/coin.py",
+    "WORKBUDDY_CYLP_CBC_V2",
+    "PuLP CyLP CBC v2 status patch",
+)
+check(
+    "pulp/__init__.py",
+    "WORKBUDDY_PULP_COMPAT",
+    "PuLP 4.x compatibility aliases",
+)
+check(
+    "sense2vec/util.py",
+    "WORKBUDDY_SENSE2VEC_COSINE_FIX",
+    "sense2vec cosine guard patch",
+)
+check(
+    "maven_decoder_mcp/maven_decoder_server.py",
+    "WORKBUDDY_MAVEN_DECODER_FIX",
+    "Maven decoder artifact and method patch",
+)
+check(
+    "papers_mcp/server.py",
+    "WORKBUDDY_PAPERS_RESULT_CAP",
+    "Papers MCP result cap patch",
+)
 print("OK: MCP result and output patches present")
 PY
 
 "${PYTHON}" - <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
+"""Assert that sheetagent, skill extras, and Scholar MCP prerequisites are present."""
+import os
+from pathlib import Path
+
+home = Path(os.environ["HOME"])
+marker = "WORKBUDDY_SHEETAGENT_DEDUPE"
+default_active = (
+    "/opt/WorkBuddy/resources/app.asar.unpacked/resources/plugins/"
+    "workbuddy-builtin/builtin-plugins/workbuddy-sheetagent/mcp/server.mjs"
+)
+active = Path(os.environ.get("SHEETAGENT_ACTIVE_SERVER", default_active))
+cache_root = home / ".workbuddy/plugins/cache/workbuddy-builtin/workbuddy-sheetagent"
+copies = [active]
+if cache_root.is_dir():
+    copies.extend(sorted(cache_root.glob("*/server.mjs")))
+    copies.extend(sorted(cache_root.glob("*/mcp/server.mjs")))
+if not copies:
+    raise SystemExit("ERROR: no sheetagent server.mjs copy found")
+for copy in copies:
+    if not copy.is_file() or marker not in copy.read_text(encoding="utf-8"):
+        raise SystemExit(f"ERROR: sheetagent dedupe patch missing from {copy}")
+
+required = [
+    home / ".workbuddy/skills/nature-figure/scripts/auto_figure.py",
+    home / ".workbuddy/skills/scholar-workflow/references/search-strategies.md",
+    home / ".workbuddy/skills/scholar-workflow/references/ima-workflow.md",
+    home / "monad_scholarkit/mcp/scholar.py",
+    home / "monad_scholarkit/mcp/scholar_mcp.py",
+]
+for path in required:
+    if not path.is_file():
+        raise SystemExit(f"ERROR: required skill prerequisite missing at {path}")
+print("OK: sheetagent dedupe, skill extras, and Scholar MCP prerequisites present")
+PY
+
+"${PYTHON}" - <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
 """Assert that SymPy and SageMath tool registries satisfy their contracts."""
 # flake8: noqa
 
@@ -737,6 +873,7 @@ record_pypi "TensorFlow CPU" "tensorflow-cpu"
 record_pypi "CMA-ES" "cmaes"
 record_pypi "pandas" "pandas"
 record_pypi "openpyxl" "openpyxl"
+record_pypi "Beautiful Soup" "beautifulsoup4"
 record_pypi "odfpy" "odfpy"
 record_pypi "polars" "polars"
 record_pypi "DuckDB" "duckdb"
@@ -770,6 +907,11 @@ record_pypi "spaCy" "spacy"
 record_pypi "NLTK" "nltk"
 record_pypi "sense2vec" "sense2vec"
 "$PYTHON" - <<'PY' >> "$TMP" 2>/dev/null || true
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
 import spacy
 import spacy.util
 
@@ -813,6 +955,9 @@ subsection "Complete pip freeze"
 # ---------------------------------------------------------------------------
 section "WorkBuddy Skills"
 record_workbuddy_skills
+record_file_path "Nature figure auto-figure helper" "${HOME}/.workbuddy/skills/nature-figure/scripts/auto_figure.py"
+record_file_path "Scholar MCP launcher" "${HOME}/monad_scholarkit/mcp/scholar.py"
+record_file_path "Scholar MCP server" "${HOME}/monad_scholarkit/mcp/scholar_mcp.py"
 
 # ---------------------------------------------------------------------------
 # MCP Servers
@@ -842,6 +987,12 @@ record_file_path "Papers offline skill interpreting-errors" "${SITE_DIR}/skills/
 record_file_path "Papers offline skill setup" "${SITE_DIR}/skills/setup.md"
 record_file_path "Julia MCP session-deletion patch" "/home/user/.local/share/julia-mcp/server.py"
 "$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
+"""List configured MCP servers for the version report."""
 import json
 import sys
 

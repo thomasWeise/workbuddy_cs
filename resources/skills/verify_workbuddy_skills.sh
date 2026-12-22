@@ -7,6 +7,7 @@ HELPER="${SCRIPT_DIR}/skill_installer_lib.py"
 DEPS="${SCRIPT_DIR}/verify_skill_dependencies.py"
 MANIFEST="${SCRIPT_DIR}/manifest.tsv"
 USER_SKILLS_DIR="${HOME}/.workbuddy/skills"
+SCHOLAR_SCRIPT="${HOME}/monad_scholarkit/mcp/scholar.py"
 BUILTIN_SKILLS_DIR="/opt/WorkBuddy/resources/app.asar.unpacked/resources/plugins/workbuddy-builtin/skills"
 BUILTIN_PLUGINS_DIR="/opt/WorkBuddy/resources/app.asar.unpacked/resources/plugins/workbuddy-builtin/builtin-plugins"
 PYTHON_BIN="${VIRTUAL_ENV:-/home/user/venv}/bin/python3"
@@ -63,6 +64,14 @@ verify_skill_extras() {
         || fail "scholar-workflow report script is not runnable"
       "$PYTHON_BIN" "$target/run_tableone_boxplot.py" --help >/dev/null \
         || fail "scholar-workflow table script is not runnable"
+      for reference in search-strategies.md ima-workflow.md; do
+        [ -s "$target/references/$reference" ] \
+          || fail "scholar-workflow reference is missing: $reference"
+      done
+      [ -s "$SCHOLAR_SCRIPT" ] \
+        || fail "scholar-workflow installer is missing: $SCHOLAR_SCRIPT"
+      "$PYTHON_BIN" "$SCHOLAR_SCRIPT" --help >/dev/null 2>&1 \
+        || fail "scholar-workflow installer is not runnable"
       ;;
     statistical-analysis-advisor)
       "$PYTHON_BIN" "$target/scripts/main.py" >/dev/null \
@@ -82,6 +91,10 @@ verify_skill_extras() {
     nature-figure)
       "$PYTHON_BIN" -c 'import matplotlib.pyplot, numpy' >/dev/null 2>&1 \
         || fail "nature-figure requires matplotlib and numpy"
+      [ -s "$target/scripts/auto_figure.py" ] \
+        || fail "nature-figure auto_figure.py is missing"
+      "$PYTHON_BIN" "$target/scripts/auto_figure.py" --help >/dev/null 2>&1 \
+        || fail "nature-figure auto_figure.py is not runnable"
       ;;
     pandoc-convert)
       command -v pandoc >/dev/null 2>&1 \

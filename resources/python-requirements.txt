@@ -117,6 +117,7 @@ pandas
 openpyxl
 odfpy
 polars
+beautifulsoup4
 
 # WorkBuddy document skills need Python readers and writers.
 python-docx
