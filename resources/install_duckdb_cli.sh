@@ -8,6 +8,7 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 source "$COMMON_SH"
 
 BINDIR="${WB_DUCKDB_BINDIR:-/usr/local/bin}"
+VERSION_URL="${WB_DUCKDB_VERSION_URL:-https://duckdb.org/data/latest_stable_version.txt}"
 API_URL="${WB_DUCKDB_RELEASES_API:-https://api.github.com/repos/duckdb/duckdb/releases/latest}"
 
 for cmd in curl tar jq; do
@@ -19,36 +20,57 @@ mkdir -p "$BINDIR" || fail "cannot create target directory '$BINDIR'"
 WORK="$(mktemp -d /tmp/wb-duckdb.XXXXXX)" || fail "cannot create a temporary directory"
 trap 'rm -rf "$WORK"' EXIT
 
-curl -fsSL --retry 3 --connect-timeout 20 "$API_URL" -o "$WORK/release.json" \
-  || fail "could not query the DuckDB release API at $API_URL"
-
-TAG="$(jq -r '.tag_name // empty' "$WORK/release.json")"
-[ -n "$TAG" ] && [ "$TAG" != "null" ] \
-  || fail "the DuckDB release API response did not contain a tag_name"
-
-ASSET_URL="$(jq -r '
-  [.assets[]
-   | select((.name | ascii_downcase | contains("cli"))
-            and (.name | ascii_downcase | contains("linux"))
-            and (.name | ascii_downcase | contains("amd64")))] as $assets
-  | [$assets[] | select(.name | endswith(".tar.gz"))
-                | select(.name | contains("musl") | not)] as $preferred
-  | ($preferred[0] // $assets[0] // {})
-  | .browser_download_url // empty
-' "$WORK/release.json")"
-[ -n "$ASSET_URL" ] && [ "$ASSET_URL" != "null" ] \
-  || fail "no DuckDB CLI asset for Linux amd64 was found in release $TAG"
+# Prefer DuckDB's own version endpoint, which is not subject to the GitHub API
+# rate limit that can return HTTP 403 on shared CI runners.
+# Fall back to the GitHub releases API for custom or future release layouts.
+TAG=""
+ASSET_NAME=""
+VERSION=""
+if curl -fsSL --retry 2 --retry-all-errors --connect-timeout 20 --max-time 60 \
+     "$VERSION_URL" -o "$WORK/version.txt"; then
+  VERSION="$(tr -d '[:space:]' < "$WORK/version.txt")"
+  VERSION="${VERSION#v}"
+  case "$VERSION" in
+    [0-9]*)
+      TAG="v${VERSION}"
+      ASSET_NAME="duckdb-cli-linux-amd64.tar.gz"
+      ;;
+    *) VERSION="" ;;
+  esac
+fi
+if [ -z "$TAG" ]; then
+  log "DuckDB version endpoint unavailable; trying the release API at $API_URL."
+  curl -fsSL --retry 3 --connect-timeout 20 "$API_URL" -o "$WORK/release.json" \
+    || fail "could not determine the DuckDB release version from $VERSION_URL or $API_URL"
+  TAG="$(jq -r '.tag_name // empty' "$WORK/release.json")"
+  [ -n "$TAG" ] && [ "$TAG" != "null" ] \
+    || fail "the DuckDB release API response did not contain a tag_name"
+  ASSET_NAME="$(jq -r '
+    [.assets[]
+     | select((.name | ascii_downcase | contains("cli"))
+              and (.name | ascii_downcase | contains("linux"))
+              and (.name | ascii_downcase | contains("amd64")))] as $assets
+    | [$assets[] | select(.name | endswith(".tar.gz"))
+                  | select(.name | contains("musl") | not)] as $preferred
+    | ($preferred[0] // $assets[0] // {})
+    | .name // empty
+  ' "$WORK/release.json")"
+  [ -n "$ASSET_NAME" ] && [ "$ASSET_NAME" != "null" ] \
+    || fail "no DuckDB CLI asset for Linux amd64 was found in release $TAG"
+fi
 
 log "Installing DuckDB CLI $TAG into $BINDIR."
 MIRRORS="${WB_DUCKDB_MIRRORS:-$(github_proxy_url https://github.com)}"
-ASSET_NAME="${ASSET_URL##*/}"
+CANDIDATES=()
+if [ -n "$VERSION" ]; then
+  CANDIDATES+=("https://install.duckdb.org/${TAG}/${ASSET_NAME}")
+fi
+for prefix in $MIRRORS; do
+  CANDIDATES+=("${prefix%/}/duckdb/duckdb/releases/download/${TAG}/${ASSET_NAME}")
+done
+CANDIDATES+=("https://github.com/duckdb/duckdb/releases/download/${TAG}/${ASSET_NAME}")
 DOWNLOADED=0
-for prefix in $MIRRORS direct; do
-  if [ "$prefix" = "direct" ]; then
-    candidate="$ASSET_URL"
-  else
-    candidate="${prefix%/}/duckdb/duckdb/releases/download/${TAG}/${ASSET_NAME}"
-  fi
+for candidate in "${CANDIDATES[@]}"; do
   log "Trying $candidate"
   if curl -fsSL --connect-timeout 20 --max-time 240 --retry 2 --retry-all-errors \
        -o "$WORK/duckdb-archive" "$candidate"; then
@@ -58,23 +80,23 @@ for prefix in $MIRRORS direct; do
 done
 [ "$DOWNLOADED" -eq 1 ] || fail "could not download any DuckDB CLI archive for $TAG"
 mkdir -p "$WORK/unpacked" || fail "cannot create extraction directory"
-case "$ASSET_URL" in
+case "$ASSET_NAME" in
   *.tar.gz)
     tar --no-same-owner --no-same-permissions --touch -xzf "$WORK/duckdb-archive" \
-      -C "$WORK/unpacked" || fail "could not unpack $ASSET_URL"
+      -C "$WORK/unpacked" || fail "could not unpack $ASSET_NAME"
     ;;
   *.zip)
-    command -v unzip >/dev/null 2>&1 || fail "required command 'unzip' is missing for $ASSET_URL"
+    command -v unzip >/dev/null 2>&1 || fail "required command 'unzip' is missing for $ASSET_NAME"
     unzip -q "$WORK/duckdb-archive" -d "$WORK/unpacked" \
-      || fail "could not unpack $ASSET_URL"
+      || fail "could not unpack $ASSET_NAME"
     ;;
   *)
-    fail "unsupported archive format for $ASSET_URL"
+    fail "unsupported archive format for $ASSET_NAME"
     ;;
 esac
 
 BINARY="$(find "$WORK/unpacked" -type f -name duckdb -perm -u+x -print -quit)"
-[ -n "$BINARY" ] || fail "no DuckDB CLI binary found in $ASSET_URL"
+[ -n "$BINARY" ] || fail "no DuckDB CLI binary found in $ASSET_NAME"
 install -m 0755 "$BINARY" "$BINDIR/duckdb" \
   || fail "could not install the DuckDB CLI into $BINDIR/duckdb"
 
