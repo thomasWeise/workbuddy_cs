@@ -1,0 +1,4 @@
+    async def restart_kernel(kernel_id: str, now: bool = False) -> dict[str, str]:
+        """Restart a managed kernel."""
+        await mkm.restart_kernel(kernel_id, now=now)
+        return {"kernel_id": kernel_id, "action": "restarted"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.22b
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.23
 
 # Restore the working directory to root.
 WORKDIR /
@@ -25,22 +25,20 @@ ENV RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 
 # LibreOffice: install the GUI family only.
 # Do not add libreoffice-core-nogui; it breaks libreoffice-calc, libreoffice-impress and libreoffice-writer.
-RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
-    --mount=type=bind,source=resources/fix_math_libs.sh,target=/tmp/fix_math_libs.sh \
-    --mount=type=bind,source=resources/fix_qepcad.sh,target=/tmp/fix_qepcad.sh \
-    --mount=type=bind,source=resources/fix_research_cli.sh,target=/tmp/fix_research_cli.sh \
-    --mount=type=bind,source=resources/fix_sandbox_tools.sh,target=/tmp/fix_sandbox_tools.sh \
-    --mount=type=bind,source=resources/fix_autotools_sandbox.sh,target=/tmp/fix_autotools_sandbox.sh \
-    --mount=type=bind,source=resources/install_cvc5.sh,target=/tmp/install_cvc5.sh \
-    --mount=type=bind,source=resources/install_duckdb_cli.sh,target=/tmp/install_duckdb_cli.sh \
-    --mount=type=bind,source=resources/install_prism.sh,target=/tmp/install_prism.sh \
-    --mount=type=bind,source=resources/install_storm.sh,target=/tmp/install_storm.sh \
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning with first build step under root." &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
+# A single bind mount of resources/ replaces the individual file mounts.
+# Compatibility symlinks preserve the /tmp/<name> paths used by the build
+# scripts without changing their contents.
+# Bash is required so the RUN steps can source common.sh with strict mode.
+SHELL ["/bin/bash", "-c"]
+RUN --mount=type=bind,source=resources,target=/tmp/resources \
+    for f in /tmp/resources/*; do ln -sfn "$f" "/tmp/$(basename "$f")"; done &&\
+    . /usr/local/libexec/workbuddy-build/common.sh &&\
+    log "Beginning with first build step under root." &&\
+    log "Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Updating the package cache." &&\
+    log "Updating the package cache." &&\
     apt-get update &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LaTeX and the requirements of Lean4." &&\
+    log "Now installing LaTeX and the requirements of Lean4." &&\
 	apt-get install -y --fix-missing --no-install-recommends \
         aspell \
         aspell-en \
@@ -139,14 +137,14 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
         valgrind \
         wget \
         z3 &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Creating fd compatibility symlink." &&\
+    log "Creating fd compatibility symlink." &&\
     fd_bin="$(command -v fdfind || command -v fd || true)" &&\
     if [ -n "$fd_bin" ] && [ "$fd_bin" != /usr/local/bin/fd ]; then ln -sf "$fd_bin" /usr/local/bin/fd; fi &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning apt caches." &&\
+    log "Cleaning apt caches." &&\
     apt-get -y clean &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Deleting useless cached files." &&\
+    log "Deleting useless cached files." &&\
 	rm -rf /var/cache/apt/archives/ /var/lib/apt/lists/* &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning useless TeX Live files." &&\
+    log "Cleaning useless TeX Live files." &&\
     (rm -rf /usr/share/texmf/source || true) &&\
     (rm -rf /usr/share/texlive/texmf-dist/source || true) &&\
     find /usr/share/texlive -type f -name "readme*.*" -delete &&\
@@ -154,35 +152,35 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     (rm -rf /usr/share/texlive/release-texlive.txt || true) &&\
     (rm -rf /usr/share/texlive/doc.html || true) &&\
     (rm -rf /usr/share/texlive/index.html || true) &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now updating fonts cache, because maybe new fonts came in with TeX Live." &&\
+    log "Now updating fonts cache, because maybe new fonts came in with TeX Live." &&\
     fc-cache -fv &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing TeX Life version." &&\
+    log "Printing TeX Life version." &&\
     tex --version &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral qpdf, Ghostscript and tar launchers." &&\
+    log "Installing neutral qpdf, Ghostscript and tar launchers." &&\
     /bin/bash /tmp/fix_sandbox_tools.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the Autotools native-rm wrapper." &&\
+    log "Installing the Autotools native-rm wrapper." &&\
     /bin/bash /tmp/fix_autotools_sandbox.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Printing Python version." &&\
+    log "Printing Python version." &&\
     python3 --version &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up PRISM." &&\
+    log "Setting up PRISM." &&\
     /bin/bash /tmp/install_prism.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up cvc5." &&\
+    log "Setting up cvc5." &&\
     /bin/bash /tmp/install_cvc5.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Fixing GIMP Python dependencies." &&\
+    log "Fixing GIMP Python dependencies." &&\
     /bin/bash /tmp/fix_gimp.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing neutral cvc5 and GIMP launchers." &&\
+    log "Installing neutral cvc5 and GIMP launchers." &&\
     /bin/bash /tmp/fix_research_cli.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Storm." &&\
+    log "Setting up Storm." &&\
     /bin/bash /tmp/install_storm.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Applying the QEPCAD fix." &&\
+    log "Applying the QEPCAD fix." &&\
     /bin/bash /tmp/fix_qepcad.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the DuckDB CLI." &&\
+    log "Installing the DuckDB CLI." &&\
     /bin/bash /tmp/install_duckdb_cli.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing Arb and MPFI compatibility headers." &&\
+    log "Installing Arb and MPFI compatibility headers." &&\
     /bin/bash /tmp/fix_math_libs.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Cargo." &&\
+    log "Setting up Cargo." &&\
     mkdir -p "$CARGO_HOME" && chown user:user "$CARGO_HOME" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Cleaning up useless stuff." &&\
+    log "Cleaning up useless stuff." &&\
     rm -rf /usr/share/groff/* /usr/share/info/* &&\
     rm -rf /usr/share/lintian/* /usr/share/linda/* /var/cache/man/* &&\
     rm -rf /usr/share/man &&\
@@ -194,16 +192,20 @@ RUN --mount=type=bind,source=resources/fix_gimp.sh,target=/tmp/fix_gimp.sh \
     (find /usr/share/doc -type d -empty -delete || true) &&\
     mkdir -p /usr/share/doc &&\
     mkdir -p /usr/share/info &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging temp files." &&\
+    log "Now purging temp files." &&\
     (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
     (rm -rf /tmp/* || true) &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Finished first build step under 'root'."
+    log "Finished first build step under 'root'."
 
 
 # The root-only build step is complete; HOME can now be set before the COPY
 # below, which needs it.
 # The later root-only GIMP step does not read HOME.
 ENV HOME=/home/user
+# The base plain image provides patch.sh and common.sh at
+# /usr/local/libexec/workbuddy-build. Override the patch asset directory so
+# this image uses its own bind-mounted patches/ folder during the build.
+ENV WORKBUDDY_PATCHES_DIR=/tmp/resources/patches
 
 # configure Rust, cargo, etc. to use domestic mirrors
 COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml
@@ -211,65 +213,37 @@ COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml
 
 USER user
 
-RUN --mount=type=bind,source=resources/cv5_dnn_compat.py,target=/tmp/cv5_dnn_compat.py \
-    --mount=type=bind,source=resources/fix_clangd_mcp.sh,target=/tmp/fix_clangd_mcp.sh \
-    --mount=type=bind,source=resources/fix_hydra.sh,target=/tmp/fix_hydra.sh \
-    --mount=type=bind,source=resources/fix_lean_mcp.sh,target=/tmp/fix_lean_mcp.sh \
-    --mount=type=bind,source=resources/fix_opencv_mcp.sh,target=/tmp/fix_opencv_mcp.sh \
-    --mount=type=bind,source=resources/fix_papers_skills.sh,target=/tmp/fix_papers_skills.sh \
-    --mount=type=bind,source=resources/papers_skills,target=/tmp/papers_skills \
-    --mount=type=bind,source=resources/fix_papers_mcp.sh,target=/tmp/fix_papers_mcp.sh \
-    --mount=type=bind,source=resources/fix_pulp_cylp.sh,target=/tmp/fix_pulp_cylp.sh \
-    --mount=type=bind,source=resources/fix_sense2vec.sh,target=/tmp/fix_sense2vec.sh \
-    --mount=type=bind,source=resources/fix_maven_decoder.sh,target=/tmp/fix_maven_decoder.sh \
-    --mount=type=bind,source=resources/fix_jupyter_mcp.sh,target=/tmp/fix_jupyter_mcp.sh \
-    --mount=type=bind,source=resources/fix_julia_mcp.sh,target=/tmp/fix_julia_mcp.sh \
-    --mount=type=bind,source=resources/fix_sagemath_mcp.sh,target=/tmp/fix_sagemath_mcp.sh \
-    --mount=type=bind,source=resources/fix_z3smt_mcp.sh,target=/tmp/fix_z3smt_mcp.sh \
-    --mount=type=bind,source=resources/install_julia.sh,target=/tmp/install_julia.sh \
-    --mount=type=bind,source=resources/install_latex_mcp.sh,target=/tmp/install_latex_mcp.sh \
-    --mount=type=bind,source=resources/install_lean.sh,target=/tmp/install_lean.sh \
-    --mount=type=bind,source=resources/install_maven.sh,target=/tmp/install_maven.sh \
-    --mount=type=bind,source=resources/install_nlp.sh,target=/tmp/install_nlp.sh \
-    --mount=type=bind,source=resources/install_python.sh,target=/tmp/install_python.sh \
-    --mount=type=bind,source=resources/install_python_mcps.sh,target=/tmp/install_python_mcps.sh \
-    --mount=type=bind,source=resources/install_scholar_mcp.sh,target=/tmp/install_scholar_mcp.sh \
-    --mount=type=bind,source=resources/install_sympy_mcp.sh,target=/tmp/install_sympy_mcp.sh \
-    --mount=type=bind,source=resources/fix_sympy_mcp_catalog.py,target=/tmp/fix_sympy_mcp_catalog.py \
-    --mount=type=bind,source=resources/maven_settings.xml,target=/tmp/maven_settings.xml \
-    --mount=type=bind,source=resources/mpfi_compat.py,target=/tmp/mpfi_compat.py \
-    --mount=type=bind,source=resources/passagemath_compat.py,target=/tmp/passagemath_compat.py \
-    --mount=type=bind,source=resources/passagemath_cli.py,target=/tmp/passagemath_cli.py \
-    --mount=type=bind,source=resources/python-requirements.txt,target=/tmp/requirements.txt \
-    --mount=type=bind,source=resources/python-requirements_force.txt,target=/tmp/requirements_force.txt \
-    --mount=type=bind,source=resources/python-mcp.txt,target=/tmp/mcp.txt \
-    --mount=type=bind,source=resources/skills,target=/tmp/workbuddy-skills \
-    --mount=type=bind,source=resources/skills,target=/tmp/skills \
-    --mount=type=bind,source=resources/fix_skills_extras.sh,target=/tmp/fix_skills_extras.sh \
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Beginning second build step as 'user'." &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Making frontend non-interactive." &&\
+RUN --mount=type=bind,source=resources,target=/tmp/resources \
+    for f in /tmp/resources/*; do ln -sfn "$f" "/tmp/$(basename "$f")"; done &&\
+    . /usr/local/libexec/workbuddy-build/common.sh &&\
+    ln -sfn /tmp/resources/python-requirements.txt /tmp/requirements.txt &&\
+    ln -sfn /tmp/resources/python-requirements_force.txt /tmp/requirements_force.txt &&\
+    ln -sfn /tmp/resources/python-mcp.txt /tmp/mcp.txt &&\
+    ln -sfn /tmp/resources/skills /tmp/workbuddy-skills &&\
+    log "Beginning second build step as 'user'." &&\
+    log "Making frontend non-interactive." &&\
     export DEBIAN_FRONTEND=noninteractive &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Setting up Maven." &&\
+    log "Setting up Maven." &&\
     /bin/bash /tmp/install_maven.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing LEAN." &&\
+    log "Now installing LEAN." &&\
     /bin/bash /tmp/install_lean.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with Lean." &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Julia." &&\
+    log "Done with Lean." &&\
+    log "Now installing Julia." &&\
     /bin/bash /tmp/install_julia.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with Julia." &&\
+    log "Done with Julia." &&\
     cd "/tmp/" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing all Python elements." &&\
+    log "Now installing all Python elements." &&\
     /bin/bash /tmp/install_python.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing selected WorkBuddy skills." &&\
+    log "Installing selected WorkBuddy skills." &&\
     /bin/bash /tmp/workbuddy-skills/install_workbuddy_skills.sh /tmp/workbuddy-skills/manifest.tsv &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing skill prerequisites and references." &&\
+    log "Installing skill prerequisites and references." &&\
     /bin/bash /tmp/fix_skills_extras.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Ensuring that .workbuddy exists." &&\
+    log "Ensuring that .workbuddy exists." &&\
     mkdir -p "${HOME}/.workbuddy" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now purging temp files." &&\
+    log "Now purging temp files." &&\
     (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
     (rm -rf /tmp/* || true) &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): The second build step is now complete."
+    log "The second build step is now complete."
 
 
 # Updating path
@@ -283,8 +257,10 @@ ENV PATH="${HOME}/.elan/bin:${HOME}/mathlib4:${HOME}/.juliaup/bin:${HOME}/.julia
 # above.
 # Keep a canonical copy outside .workbuddy: at runtime a config volume is
 # mounted there and would hide this file from the post-build verifier.
-RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
-    --mount=type=bind,source=resources/verify_mcp_config.sh,target=/tmp/verify_mcp_config.sh \
+RUN --mount=type=bind,source=resources,target=/tmp/resources \
+    for f in /tmp/resources/*; do ln -sfn "$f" "/tmp/$(basename "$f")"; done &&\
+    . /usr/local/libexec/workbuddy-build/common.sh &&\
+    ln -sfn /tmp/resources/mcp.json /tmp/mcp.json.template &&\
     install -d -o user -g user -m 0755 "${HOME}/.workbuddy" &&\
     envsubst '${VIRTUAL_ENV} ${HOME} ${PATH}' < /tmp/mcp.json.template > "${HOME}/.workbuddy/mcp.json" &&\
     chmod 0644 "${HOME}/.workbuddy/mcp.json" &&\
@@ -292,7 +268,7 @@ RUN --mount=type=bind,source=resources/mcp.json,target=/tmp/mcp.json.template \
     ! grep -q '[$][{]' "${HOME}/.workbuddy/mcp.json" &&\
     /bin/bash /tmp/verify_mcp_config.sh "${HOME}/.workbuddy/mcp.json" &&\
     cp "${HOME}/.workbuddy/mcp.json" "${HOME}/workbuddy_cs_mcp.json" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): MCP configuration written to ${HOME}/.workbuddy/mcp.json and ${HOME}/workbuddy_cs_mcp.json."
+    log "MCP configuration written to ${HOME}/.workbuddy/mcp.json and ${HOME}/workbuddy_cs_mcp.json."
 
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "${HOME}/mcp_fastmcp_compat_launcher.py"
 COPY --chown=user --chmod=0755 resources/run_jupymcp.sh "${HOME}/run_jupymcp.sh"
@@ -301,15 +277,16 @@ COPY --chown=user --chmod=0755 resources/run_jupymcp.sh "${HOME}/run_jupymcp.sh"
 # Record installed tool versions and run lightweight functionality checks.
 # Keep the final image user root: start_session.sh starts as root and su's to user.
 USER user
-RUN --mount=type=bind,source=resources/record_versions.sh,target=/tmp/record_versions.sh \
-    --mount=type=bind,source=resources/verify_cs_build.sh,target=/tmp/verify_cs_build.sh \
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Recording tool versions." &&\
+RUN --mount=type=bind,source=resources,target=/tmp/resources \
+    for f in /tmp/resources/*; do ln -sfn "$f" "/tmp/$(basename "$f")"; done &&\
+    . /usr/local/libexec/workbuddy-build/common.sh &&\
+    log "Recording tool versions." &&\
     /bin/bash /tmp/record_versions.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now dumping all versions of all installed tools." &&\
+    log "Now dumping all versions of all installed tools." &&\
     cat "${HOME}/workbuddy_cs_versions.md" &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running the build-time workbuddy_cs verification." &&\
+    log "Running the build-time workbuddy_cs verification." &&\
     /bin/bash /tmp/verify_cs_build.sh &&\
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verification and version recording passed. All is done, we built the image workbuddy_cs."
+    log "Verification and version recording passed. All is done, we built the image workbuddy_cs."
 
 # Switching back to root.
 USER root

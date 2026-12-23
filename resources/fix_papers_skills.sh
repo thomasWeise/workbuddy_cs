@@ -3,15 +3,10 @@
 # The upstream server fetches skills from GitHub at runtime, which can fail in
 # mainland China. The wheel does not ship the skill files, so the fallback
 # directory must be populated during the build.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
@@ -27,7 +22,7 @@ done
 VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 SKILLS_TARGET="${VENV_SITE}/skills"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Installing offline papers skills into $SKILLS_TARGET."
+log "Installing offline papers skills into $SKILLS_TARGET."
 mkdir -p "$SKILLS_TARGET"
 for skill in interpreting-errors setup; do
   install -m 0644 "${SKILLS_SRC}/${skill}.md" "${SKILLS_TARGET}/${skill}.md"
@@ -78,4 +73,4 @@ for name in expected:
 print("OK: papers skills work offline with network blocked")
 PY
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done installing offline papers skills."
+log "Done installing offline papers skills."

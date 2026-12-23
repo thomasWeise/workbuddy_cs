@@ -1,0 +1,1 @@
+    converted = cv2.cvtColor(img, conversion_code) if conversion_code is not None else img

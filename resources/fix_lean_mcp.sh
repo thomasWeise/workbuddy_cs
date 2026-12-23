@@ -3,22 +3,21 @@
 # Safe to run repeatedly; missing file / already patched / no matching text = no-op.
 
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
-set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
 VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the lean MCP server fixer script."
+log "Welcome to the lean MCP server fixer script."
 
 TARGET="$VENV_SITE/lean_mcp/server.py"
 OLD='"lean", temp_path'
@@ -57,89 +56,69 @@ if [ ! -w "$TARGET" ]; then
   changed_perm=1
 fi
 
-sed -i "s|${OLD}|${NEW}|" "$TARGET"
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_1_stack_size_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_1_stack_size_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '"lean", "-s", "512", "-j", "1", temp_path' \
+  --label 'stack size' \
+  || fail "patch failed: stack size"
 grep -Fq -- "$NEW" "$TARGET" || fail "lean-mcp patch did not land"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Translating lean-mcp result markers to English."
-"${VIRTUAL_ENV}/bin/python3" - "$TARGET" <<'PY'
-import pathlib
-import sys
+log "Translating lean-mcp result markers to English."
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_2_english_docstring_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_2_english_docstring_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'lean_code: Complete Lean 4 code block (including imports).' \
+  --label 'english docstring' \
+  || fail "patch failed: english docstring"
 
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_3_english_qed_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_3_english_qed_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'return "[QED] Compilation successful. No errors. Proof complete."' \
+  --label 'english qed' \
+  || fail "patch failed: english qed"
 
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_4_english_compiler_feedback_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_4_english_compiler_feedback_replacement.txt" \
+  --omit-trailing-newline \
+  --label 'english compiler feedback' \
+  || fail "patch failed: english compiler feedback"
 
-def replace_once(old, new, label):
-    global text
-    count = text.count(old)
-    if count == 0:
-        raise SystemExit(
-            f"FAIL: {label}: exact patch anchor not found; upstream changed"
-        )
-    if count != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
-    text = text.replace(old, new, 1)
-    print(f"OK: {label}")
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_5_english_timeout_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_5_english_timeout_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'return f"[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Compilation exceeded the {timeout}s limit."' \
+  --label 'english timeout' \
+  || fail "patch failed: english timeout"
 
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_6_english_missing_lake_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_6_english_missing_lake_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '"[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Executable '\''lake'\'' "' \
+  --label 'english missing lake' \
+  || fail "patch failed: english missing lake"
 
-replace_once(
-    '''    """Compila codigo Lean 4 com Mathlib e retorna o resultado.
-
-    Retorna '[QED]' se a prova compila sem erros (returncode 0, sem output).
-    Retorna '[FEEDBACK DO COMPILADOR]' seguido do output em caso de erro.
-    Retorna '[ERRO_SISTEMA]' em caso de falha de infraestrutura.
-
-    Args:
-        lean_code: Bloco de codigo Lean 4 completo (incluindo imports).
-        timeout: Timeout em segundos para compilacao (padrao: 120).
-    """''',
-    '''    """Compile Lean 4 code with Mathlib and return the result.
-
-    Returns '[QED]' when the proof compiles without errors (returncode 0, no
-    output). Returns '[COMPILER_FEEDBACK]' (legacy marker
-    '[FEEDBACK DO COMPILADOR]') followed by compiler output on error. Returns
-    '[SYSTEM_ERROR]' (legacy marker '[ERRO_SISTEMA]') on infrastructure failure.
-
-    Args:
-        lean_code: Complete Lean 4 code block (including imports).
-        timeout: Compilation timeout in seconds (default: 120).
-    """''',
-    "English tool docstring",
-)
-replace_once(
-    '        return "[QED] Compilacao bem-sucedida. Nenhum erro. Prova completa."',
-    '        return "[QED] Compilation successful. No errors. Proof complete."',
-    "English QED message",
-)
-replace_once(
-    '        return f"[FEEDBACK DO COMPILADOR]\\n{output}"',
-    '        return f"[COMPILER_FEEDBACK] (legacy marker [FEEDBACK DO COMPILADOR]) Compiler output follows:\\n{output}"',
-    "English compiler-feedback message",
-)
-replace_once(
-    '        return f"[ERRO_SISTEMA] Compilacao excedeu o limite de {timeout}s."',
-    '        return f"[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Compilation exceeded the {timeout}s limit."',
-    "English timeout message",
-)
-replace_once(
-    """        return (
-            "[ERRO_SISTEMA] Executavel 'lake' nao encontrado. "
-            "Verifique se Elan/Lean esta instalado e no PATH."
-        )""",
-    """        return (
-            "[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Executable 'lake' "
-            "not found. Verify that Elan/Lean is installed and on PATH."
-        )""",
-    "English missing-lake message",
-)
-replace_once(
-    '        return f"[ERRO_SISTEMA] Falha na execucao: {e}"',
-    '        return f"[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Execution failed: {e}"',
-    "English generic-error message",
-)
-
-path.write_text(text, encoding="utf-8")
-PY
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_7_english_generic_error_anchor.txt" \
+  "${PATCH_DIR}/fix_lean_mcp/TARGET/fix_lean_mcp_TARGET_7_english_generic_error_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'return f"[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Execution failed: {e}"' \
+  --label 'english generic error' \
+  || fail "patch failed: english generic error"
 
 grep -Fq -- '[COMPILER_FEEDBACK]' "$TARGET" \
   || fail "English compiler-feedback patch did not land"
@@ -152,4 +131,4 @@ grep -Fq -- '[QED] Compilation successful.' "$TARGET" \
 grep -Fq -- '"-s", "512", "-j", "1"' "$TARGET" \
   || fail "stack-size patch was lost"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done with the lean MCP server fixer script."
+log "Done with the lean MCP server fixer script."

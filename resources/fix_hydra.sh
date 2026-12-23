@@ -3,15 +3,14 @@
 # for help=, but Hydra passes a LazyCompletionHelp object.
 # Keep the lazy help text by stringifying it when the parser is built.
 # If the expected source is not found, the build must fail so this fix is reviewed.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
@@ -19,35 +18,19 @@ fail() {
 VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 UTILS="$VENV_SITE/hydra/_internal/utils.py"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching Hydra argparse help compatibility."
+log "Patching Hydra argparse help compatibility."
 [ -f "$UTILS" ] || fail "hydra/_internal/utils.py not found at $UTILS"
 "${VIRTUAL_ENV}/bin/python3" -c 'import hydra' >/dev/null 2>&1 \
   || fail "hydra is not importable in ${VIRTUAL_ENV}"
 
-"${VIRTUAL_ENV}/bin/python3" - "$UTILS" <<'PY'
-import pathlib
-import sys
-
-p = pathlib.Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-marker = "fix_hydra.sh: Python 3.14 argparse compatibility"
-
-if marker in s:
-    print("OK: Hydra argparse help fix already present")
-    raise SystemExit(0)
-
-old = "        help=LazyCompletionHelp(),  # type: ignore\n"
-new = (
-    "        help=str(LazyCompletionHelp()),  "
-    "# fix_hydra.sh: Python 3.14 argparse compatibility\n"
-)
-if s.count(old) != 1:
-    raise SystemExit(
-        "FAIL: Hydra LazyCompletionHelp target not found exactly once; upstream changed"
-    )
-p.write_text(s.replace(old, new, 1), encoding="utf-8")
-print("OK: Hydra argparse help fix applied")
-PY
+/bin/bash "$PATCH_SH" \
+  "$UTILS" \
+  "${PATCH_DIR}/fix_hydra/UTILS/fix_hydra_UTILS_1_argparse_help_anchor.txt" \
+  "${PATCH_DIR}/fix_hydra/UTILS/fix_hydra_UTILS_1_argparse_help_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'help=str(LazyCompletionHelp()),  # fix_hydra.sh: Python 3.14 argparse compatibility' \
+  --label 'argparse help' \
+  || fail "patch failed: argparse help"
 
 grep -Fq 'fix_hydra.sh: Python 3.14 argparse compatibility' "$UTILS" \
   || fail "Hydra argparse help patch did not land"
@@ -88,4 +71,4 @@ PY
   fi
 )
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching Hydra."
+log "Done patching Hydra."

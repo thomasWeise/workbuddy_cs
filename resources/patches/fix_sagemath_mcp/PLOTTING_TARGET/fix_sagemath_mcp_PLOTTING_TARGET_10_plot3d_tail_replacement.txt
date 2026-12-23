@@ -1,0 +1,6 @@
+        _ax.set_ylabel({encode_literal(y_variable)})
+        """
+        )
+        + _savefig_snippet(_SAVE_FORMAT[image_format])
+    )
+    return await _render_image(session, code, image_format, output_path)

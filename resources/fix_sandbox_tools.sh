@@ -3,15 +3,10 @@
 # The canonical /usr/bin paths are denied on the host workspace mount.
 # The upstream binaries are not patched.
 # Copies at a neutral path use the same package-provided code.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 MARKER="fix_sandbox_tools.sh: neutral launcher"
 
@@ -28,7 +23,7 @@ USER_HOME="$(getent passwd "$USER_ACCOUNT" | cut -d: -f6)"
 BINDIR="${WB_SANDBOX_TOOLS_BINDIR:-${USER_HOME}/.local/bin}"
 LIBEXEC="${WB_SANDBOX_TOOLS_LIBEXEC:-${USER_HOME}/.local/libexec/wb-sandbox-tools}"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Installing neutral qpdf and Ghostscript launchers in $BINDIR."
+log "Installing neutral qpdf and Ghostscript launchers in $BINDIR."
 install -d -m 0755 "$BINDIR" "$LIBEXEC"
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -67,4 +62,4 @@ PATH="$BINDIR:$PATH" qpdf --version >/dev/null 2>&1 \
 PATH="$BINDIR:$PATH" gs --version >/dev/null 2>&1 \
   || fail "neutral Ghostscript launcher failed its smoke test"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: neutral qpdf and Ghostscript launchers installed."
+log "OK: neutral qpdf and Ghostscript launchers installed."

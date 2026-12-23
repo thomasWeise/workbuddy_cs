@@ -3,15 +3,10 @@
 # FLINT ships the Arb procedures in libflint, but no standalone libarb.so.
 # The installed MPFI header does not declare mpfi_out_str although the library exports it.
 # Every compatibility path is verified by compiling and running a tiny C program.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 LIBDIR="${WB_MATH_LIBDIR:-/usr/local/lib}"
 INCDIR="${WB_MATH_INCDIR:-/usr/local/include}"
@@ -26,7 +21,7 @@ fi
 [ -n "$FLINT_LIB" ] && [ -e "$FLINT_LIB" ] \
   || fail "libflint was not found in the dynamic linker cache"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Linking libarb.so to $FLINT_LIB."
+log "Linking libarb.so to $FLINT_LIB."
 ln -sfn "$FLINT_LIB" "$LIBDIR/libarb.so" || fail "could not create $LIBDIR/libarb.so"
 
 cat > "$INCDIR/arb.h" <<'EOF'
@@ -78,4 +73,4 @@ LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$WORK/smoke" > "
   || { cat "$WORK/smoke.out" >&2; fail "the Arb and MPFI compatibility smoke test failed"; }
 [ -s "$WORK/smoke.out" ] || fail "the Arb and MPFI compatibility smoke test produced no output"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: Arb and MPFI compatibility entry points verified."
+log "OK: Arb and MPFI compatibility entry points verified."

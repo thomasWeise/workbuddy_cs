@@ -1,0 +1,2 @@
+\g<indent># OpenCV 5: normalize NMS indices to plain integers.
+\g<indent>indices = np.asarray(indices).flatten().astype(int).tolist()

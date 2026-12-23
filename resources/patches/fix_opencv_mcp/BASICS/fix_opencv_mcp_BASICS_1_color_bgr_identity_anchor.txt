@@ -1,0 +1,1 @@
+"BGR": cv2.COLOR_BGR2BGR,  # Identity

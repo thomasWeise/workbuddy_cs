@@ -156,6 +156,26 @@ if add["modifiers"] != "private synchronized" or add["return_type"] != "int":
 filtered = server._extract_methods_from_source(java_source, method_pattern="^add$")
 if [method["name"] for method in filtered] != ["add"]:
     raise SystemExit(f"FAIL: H5 method_pattern wrong: {filtered!r}")
+javap_source = """public interface javax.inject.Provider<T extends java.lang.Object>
+{
+  public abstract T get();
+    descriptor: ()Ljava/lang/Object;
+  public static java.lang.String clean(java.lang.String);
+    descriptor: (Ljava/lang/String;)Ljava/lang/String;
+}
+"""
+javap_by_name = {
+    method["name"]: method
+    for method in server._extract_methods_from_source(javap_source)
+}
+if set(javap_by_name) != {"get", "clean"}:
+    raise SystemExit(f"FAIL: H5 javap/interface methods wrong: {list(javap_by_name)!r}")
+if javap_by_name["get"]["modifiers"] != "public abstract":
+    raise SystemExit(f"FAIL: H5 abstract modifiers wrong: {javap_by_name['get']!r}")
+if javap_by_name["get"]["start_line"] != javap_by_name["get"]["end_line"]:
+    raise SystemExit(f"FAIL: H5 declaration span wrong: {javap_by_name['get']!r}")
+if javap_by_name["clean"]["return_type"] != "java.lang.String":
+    raise SystemExit(f"FAIL: H5 qualified return type wrong: {javap_by_name['clean']!r}")
 print("OK: Maven decoder H3 and H5 regressions passed")
 PY
 }

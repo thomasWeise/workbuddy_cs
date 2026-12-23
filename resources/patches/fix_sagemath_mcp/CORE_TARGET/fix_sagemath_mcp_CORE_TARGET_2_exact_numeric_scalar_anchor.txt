@@ -1,0 +1,10 @@
+        if hasattr(_expr, 'n'):
+            try:
+                _numeric = float(_expr.n())
+            except (TypeError, ValueError):
+                _numeric = None
+        else:
+            try:
+                _numeric = float(_expr)
+            except (TypeError, ValueError):
+                _numeric = None

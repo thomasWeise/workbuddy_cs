@@ -1,0 +1,7 @@
+class COIN_CMD(LpSolver_CMD):
+    """COIN-OR CBC supplied in-process by CyLP.
+
+    The WorkBuddy image patches this solver to use the CBC library bundled with
+    ``cylp``, so no ``cbcbox`` package, separate CBC executable, or ``pulp[cbc]``
+    extra is needed.
+    """

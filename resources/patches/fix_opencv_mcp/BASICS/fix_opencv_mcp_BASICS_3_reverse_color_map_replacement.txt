@@ -1,0 +1,22 @@
+    # Create explicit forward and reverse mappings.
+    # OpenCV 5.x does not expose cv2.COLOR_HSL2BGR; the HSL name maps to
+    # OpenCV's HLS constants.
+    color_space_map.update({
+        "BGR_BGR": None,
+        "BGR_RGB": cv2.COLOR_BGR2RGB,
+        "BGR_GRAY": cv2.COLOR_BGR2GRAY,
+        "BGR_HSV": cv2.COLOR_BGR2HSV,
+        "BGR_LAB": cv2.COLOR_BGR2LAB,
+        "BGR_YCrCb": cv2.COLOR_BGR2YCrCb,
+        "BGR_XYZ": cv2.COLOR_BGR2XYZ,
+        "BGR_HSL": cv2.COLOR_BGR2HLS,
+        "BGR_YUV": cv2.COLOR_BGR2YUV,
+        "RGB_BGR": cv2.COLOR_RGB2BGR,
+        "GRAY_BGR": cv2.COLOR_GRAY2BGR,
+        "HSV_BGR": cv2.COLOR_HSV2BGR,
+        "LAB_BGR": cv2.COLOR_LAB2BGR,
+        "YCrCb_BGR": cv2.COLOR_YCrCb2BGR,
+        "XYZ_BGR": cv2.COLOR_XYZ2BGR,
+        "HSL_BGR": cv2.COLOR_HLS2BGR,
+        "YUV_BGR": cv2.COLOR_YUV2BGR,
+    })

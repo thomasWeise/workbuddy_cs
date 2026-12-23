@@ -1,0 +1,12 @@
+# WORKBUDDY_PAPERS_ARXIV_GUARD: never crash get_paper on arXiv transport errors.
+def _arxiv_request(params: dict) -> ET.Element | None:
+    """Return the parsed arXiv Atom feed, or None on transport failure."""
+    try:
+        resp = requests.get(API_URL, params=params, headers=DEFAULT_HEADERS, timeout=10)
+        resp.raise_for_status()
+        return ET.fromstring(resp.content)
+    except (requests.RequestException, ET.ParseError):
+        return None
+
+
+import requests

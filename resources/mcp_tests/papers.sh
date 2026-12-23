@@ -73,4 +73,28 @@ if not capped.get("truncated"):
     raise SystemExit("FAIL: get_paper truncation note is missing")
 print("OK: get_paper result cap and defaults are correct")
 PY
+
+  log "TEST: $name arXiv transport guard"
+  "${VIRTUAL_ENV}/bin/python3" - <<'PY' || return 1
+# ruff: noqa: RUF100
+# flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
+# pylint: disable=duplicate-code,line-too-long,missing-module-docstring,missing-function-docstring
+# pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
+# pylint: disable=protected-access
+"""Verify arXiv transport errors cannot crash get_paper."""
+
+from unittest import mock
+
+import requests
+from papers_mcp.sources import arxiv as arxiv_module
+
+timeout = requests.exceptions.ReadTimeout("simulated arXiv timeout")
+source = arxiv_module.ArxivSource()
+with mock.patch.object(arxiv_module.requests, "get", side_effect=timeout):
+    if source.get("2004.01389") is not None:
+        raise SystemExit("FAIL: ArxivSource.get did not return None on timeout")
+    if source.search("attention"):
+        raise SystemExit("FAIL: ArxivSource.search did not return [] on timeout")
+print("OK: arXiv transport guard returns empty results on timeout")
+PY
 }

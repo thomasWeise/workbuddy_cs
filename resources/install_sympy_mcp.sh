@@ -2,31 +2,30 @@
 
 # Complete sympy-mcp installation and fail-visible repair.
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if an uninitialized variable is used
-set -o errexit   # set -e : exit the script if any statement returns a non-true value
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 PYTHON="${VIRTUAL_ENV}/bin/python3"
 [ -x "$PYTHON" ] || fail "venv python3 not found at $PYTHON"
 VENV_SITE="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing Sympy MCP."
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Entering temp folder."
-cd /tmp/
+log "Now installing Sympy MCP."
+log "Entering temp folder."
+cd /tmp/ || fail "cannot change directory to /tmp/"
 
 SRC="/tmp/sympy-mcp"
 if [ -e "$SRC" ] || [ -L "$SRC" ]; then
   fail "$SRC already exists; remove the stale clone before rebuilding"
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning Sympy mcp server."
+log "Now cloning Sympy mcp server."
 git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/sdiehl/sympy-mcp.git" "$SRC"
 
 # Do the fail-fast fix before installing.
@@ -41,132 +40,42 @@ grep -Fq 'from sympy.physics.units import __dict__ as units_dict' "$SERVER" \
 grep -Fq '    # Add common units to local_vars' "$SERVER" \
   || fail "SymPy unit initialization anchor missing; upstream changed it"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching SymPy MCP (stdout + vector calculus + units)."
-"$PYTHON" - "$SERVER" <<'PY'
-"""Fail-fast patcher for sympy-mcp source."""
-# flake8: noqa
-# pylint: disable=invalid-name,redefined-outer-name
-import pathlib
-import sys
+log "Patching SymPy MCP (stdout + vector calculus + units)."
+/bin/bash "$PATCH_SH" \
+  "$SERVER" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_1_stdio_logging_anchor.txt" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_1_stdio_logging_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'logger.info("Starting MCP server with stdio transport")' \
+  --label 'stdio logging' \
+  || fail "patch failed: stdio logging"
 
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
+/bin/bash "$PATCH_SH" \
+  "$SERVER" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_2_coordinate_binding_anchor.txt" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_2_coordinate_binding_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# It also makes derivative operators treat components as independent symbols.' \
+  --label 'coordinate binding' \
+  || fail "patch failed: coordinate binding"
 
+/bin/bash "$PATCH_SH" \
+  "$SERVER" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_3_units_simplify_anchor.txt" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_3_units_simplify_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'from sympy.physics.units.util import quantity_simplify' \
+  --label 'units simplify' \
+  || fail "patch failed: units simplify"
 
-def replace_once(text, old, new, label):
-    """Replace one exact patch anchor or fail fast."""
-    count = text.count(old)
-    if count == 0:
-        raise SystemExit(
-            f"FAIL: {label}: exact patch anchor not found; upstream changed"
-        )
-    if count != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
-    print(f"OK: {label}")
-    return text.replace(old, new, 1)
-
-
-# 1) Keep stdio transport clean (existing patch).
-text = replace_once(
-    text,
-    '        print("Starting MCP server with stdio transport")',
-    '        logger.info("Starting MCP server with stdio transport")',
-    "stdout print -> logger",
-)
-
-# 2) Bind coordinate names to base SCALARS, not base vectors.
-old_vec = """        # Add the coordinate variables to local_vars for easier access
-        for i, base_vector in enumerate(cs.base_vectors()):
-            vector_name = (
-                f"{name}_{['x', 'y', 'z'][i]}"
-                if not coord_names
-                else f"{name}_{coord_names[i]}"
-            )
-            local_vars[vector_name] = base_vector
-"""
-new_vec = """        # Bind coordinate names to the coordinate system's SCALAR variables
-        # (R.x, R.y, R.z), not its base vectors (R.i, R.j, R.k).
-        # Binding to base vectors makes component expressions invalid.
-        # It also makes derivative operators treat components as independent symbols.
-        for i, base_scalar in enumerate(cs.base_scalars()):
-            scalar_name = (
-                f"{name}_{['x', 'y', 'z'][i]}"
-                if not coord_names
-                else f"{name}_{coord_names[i]}"
-            )
-            local_vars[scalar_name] = base_scalar
-"""
-text = replace_once(text, old_vec, new_vec, "coordinate names bound to base_scalars")
-
-# 3) Use SymPy's unit-aware simplifier.
-old_unit = "        result = expr.simplify()\n"
-new_unit = (
-    "        from sympy.physics.units.util import quantity_simplify\n"
-    '        result = quantity_simplify(expr, across_dimensions=True, unit_system="SI")\n'
-)
-text = replace_once(
-    text, old_unit, new_unit, "quantity_simplify_units uses quantity_simplify"
-)
-
-old_units = """    # Add common units to local_vars
-    unit_vars = {
-        "meter": meter,
-        "second": second,
-        "kilogram": kilogram,
-        "ampere": ampere,
-        "kelvin": kelvin,
-        "mole": mole,
-        "candela": candela,
-        "kilometer": kilometer,
-        "millimeter": millimeter,
-        "gram": gram,
-        "joule": joule,
-        "newton": newton,
-        "pascal": pascal,
-        "watt": watt,
-        "coulomb": coulomb,
-        "volt": volt,
-        "ohm": ohm,
-        "farad": farad,
-        "henry": henry,
-        "speed_of_light": speed_of_light,
-        "gravitational_constant": gravitational_constant,
-        "planck": planck,
-        "day": day,
-        "year": year,
-        "minute": minute,
-        "hour": hour,
-    }
-
-    # Add to local_vars
-    for name, unit in unit_vars.items():
-        if unit is not None:
-            local_vars[name] = unit
-"""
-new_units = """    # Register all named units exported by SymPy and their identifier-safe
-    # abbreviations.
-    # Exported names take priority when an abbreviation is ambiguous, such as
-    # g for gram and for acceleration_due_to_gravity.
-    import keyword
-
-    from sympy.physics.units import Quantity
-
-    for name, unit in units_dict.items():
-        if name.startswith("_") or not isinstance(unit, Quantity):
-            continue
-        if name.isidentifier() and not keyword.iskeyword(name):
-            local_vars[name] = unit
-        abbreviation = getattr(unit, "abbrev", None)
-        if abbreviation is not None:
-            abbreviation = str(abbreviation)
-            if abbreviation.isidentifier() and not keyword.iskeyword(abbreviation):
-                if abbreviation not in local_vars:
-                    local_vars[abbreviation] = unit
-"""
-text = replace_once(text, old_units, new_units, "full SymPy unit registry")
-
-path.write_text(text, encoding="utf-8")
-PY
+/bin/bash "$PATCH_SH" \
+  "$SERVER" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_4_unit_registry_anchor.txt" \
+  "${PATCH_DIR}/install_sympy_mcp/SERVER/install_sympy_mcp_SERVER_4_unit_registry_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# Exported names take priority when an abbreviation is ambiguous, such as' \
+  --label 'unit registry' \
+  || fail "patch failed: unit registry"
 
 grep -Fq 'logger.info("Starting MCP server with stdio transport")' "$SERVER" \
   || fail "stdout patch did not land in source"
@@ -191,7 +100,7 @@ if grep -Fq '"kg": kilogram' "$SERVER"; then
   fail "manual SI abbreviation subset is still present in source"
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching the SymPy MCP tool catalog."
+log "Patching the SymPy MCP tool catalog."
 [ -f /tmp/fix_sympy_mcp_catalog.py ] \
   || fail "fix_sympy_mcp_catalog.py was not mounted at /tmp/fix_sympy_mcp_catalog.py"
 "$PYTHON" /tmp/fix_sympy_mcp_catalog.py "$SERVER" \
@@ -203,7 +112,7 @@ grep -Fq 'def limit_expression(' "$SERVER" \
 grep -Fq 'def series_expansion(' "$SERVER" \
   || fail "series_expansion is missing from source tree"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it."
+log "Now installing it."
 "$PYTHON" -m pip install --no-cache-dir "$SRC"
 
 # Verify the installed copy too, not only the source tree.
@@ -241,7 +150,7 @@ grep -Fq 'def series_expansion(' "$INSTALLED_SERVER" \
   || fail "series_expansion is missing from installed server.py"
 
 # Fail fast on result-correctness regressions, not just patch text.
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying SymPy MCP vector calculus and unit results."
+log "Verifying SymPy MCP vector calculus and unit results."
 "$PYTHON" - <<'PY' || fail "SymPy MCP vector/unit result smoke test failed"
 import keyword
 
@@ -315,7 +224,7 @@ PY
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"
 printf '%s' "$COMMIT" > "${HOME}/.sympy_mcp_commit"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cleaning up."
+log "Now cleaning up."
 rm -rf "$SRC"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing Sympy MCP."
+log "Done installing Sympy MCP."

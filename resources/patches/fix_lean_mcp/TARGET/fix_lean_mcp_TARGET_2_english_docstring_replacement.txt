@@ -1,0 +1,11 @@
+    """Compile Lean 4 code with Mathlib and return the result.
+
+    Returns '[QED]' when the proof compiles without errors (returncode 0, no
+    output). Returns '[COMPILER_FEEDBACK]' (legacy marker
+    '[FEEDBACK DO COMPILADOR]') followed by compiler output on error. Returns
+    '[SYSTEM_ERROR]' (legacy marker '[ERRO_SISTEMA]') on infrastructure failure.
+
+    Args:
+        lean_code: Complete Lean 4 code block (including imports).
+        timeout: Compilation timeout in seconds (default: 120).
+    """

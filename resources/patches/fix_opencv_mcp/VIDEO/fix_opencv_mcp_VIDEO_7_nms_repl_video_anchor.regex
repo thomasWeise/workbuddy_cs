@@ -1,0 +1,1 @@
+(?P<indent>[ \t]+)# Ensure indices is properly formatted \(OpenCV 4\.5\.4\+ compatibility\)\n(?P=indent)if isinstance\(indices, np\.ndarray\):\n(?P=indent)    indices = indices\.flatten\(\)\n

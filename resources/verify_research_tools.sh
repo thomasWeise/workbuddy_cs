@@ -2,18 +2,13 @@
 
 # Explicit functional smoke tests for the additional research utilities.
 # This script is called by verify_cs_inner.sh in the post-build container.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 ok() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: $*"
+  log "OK: $*"
 }
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
@@ -27,7 +22,7 @@ WORK="$(mktemp -d)"
 PDF_WORK=""
 trap 'rm -rf "$WORK"; [ -z "${PDF_WORK:-}" ] || rm -rf "$PDF_WORK"' EXIT
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ===== Additional research tools smoke tests ====="
+log "===== Additional research tools smoke tests ====="
 
 mkdir -p "$WORK/fd"
 printf 'needle\n' > "$WORK/fd/a.txt"
@@ -326,5 +321,5 @@ if grep -Fq 'Error INPUTRD' <<< "$QEPCAD_EOF_OUT"; then
 fi
 ok "QEPCAD batch driver and EOF wrapper"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all additional research tools smoke tests passed"
+log "OK: all additional research tools smoke tests passed"
 exit 0

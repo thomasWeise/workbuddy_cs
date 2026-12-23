@@ -1,0 +1,9 @@
+---
+name: article
+description: A short article scaffold
+variables:
+  title: Article Template
+  author: Your Name
+  date: '\today'
+  abstract: This is a template for a basic article document.
+---

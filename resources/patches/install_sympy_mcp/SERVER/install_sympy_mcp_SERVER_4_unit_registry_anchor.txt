@@ -1,0 +1,34 @@
+    # Add common units to local_vars
+    unit_vars = {
+        "meter": meter,
+        "second": second,
+        "kilogram": kilogram,
+        "ampere": ampere,
+        "kelvin": kelvin,
+        "mole": mole,
+        "candela": candela,
+        "kilometer": kilometer,
+        "millimeter": millimeter,
+        "gram": gram,
+        "joule": joule,
+        "newton": newton,
+        "pascal": pascal,
+        "watt": watt,
+        "coulomb": coulomb,
+        "volt": volt,
+        "ohm": ohm,
+        "farad": farad,
+        "henry": henry,
+        "speed_of_light": speed_of_light,
+        "gravitational_constant": gravitational_constant,
+        "planck": planck,
+        "day": day,
+        "year": year,
+        "minute": minute,
+        "hour": hour,
+    }
+
+    # Add to local_vars
+    for name, unit in unit_vars.items():
+        if unit is not None:
+            local_vars[name] = unit

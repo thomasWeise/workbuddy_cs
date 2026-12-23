@@ -1,0 +1,8 @@
+---
+name: report
+description: A longer report scaffold
+variables:
+  title: Report Template
+  author: Your Name
+  date: '\today'
+---

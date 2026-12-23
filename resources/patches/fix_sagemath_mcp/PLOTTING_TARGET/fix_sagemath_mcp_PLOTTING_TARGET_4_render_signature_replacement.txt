@@ -1,0 +1,1 @@
+async def _render_image(session, code: str, image_format: str, output_path: str | None = None) -> Image:

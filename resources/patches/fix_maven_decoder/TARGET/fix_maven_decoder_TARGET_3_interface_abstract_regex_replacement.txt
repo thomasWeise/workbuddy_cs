@@ -1,0 +1,8 @@
+        # WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers, qualified
+        # return types, and interface or abstract declarations ending in ';'.
+        method_re = re.compile(
+            r"^\s*((?:(?:public|private|protected|static|final|abstract|synchronized|native|default|strictfp)\s+)*)"
+            r"(?:<[^>]+>\s+)?"
+            r"([A-Za-z_][\w$.]*(?:<[^>]*>)?(?:\[\])?)\s+"
+            r"([A-Za-z_]\w*)\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?(?:\{|;)"
+        )

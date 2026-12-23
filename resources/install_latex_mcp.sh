@@ -1,14 +1,13 @@
 #!/bin/bash -
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
-set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 PYTHON="${VIRTUAL_ENV}/bin/python3"
@@ -16,10 +15,10 @@ PYTHON="${VIRTUAL_ENV}/bin/python3"
 VENV_SITE="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 GRAPHICX_MARKER='install_latex_mcp.sh: graphicx is added by insert_figure'
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing MCP-LaTeX-Server."
-cd "$VENV_SITE"
+log "Now installing MCP-LaTeX-Server."
+cd "$VENV_SITE" || fail "cannot change directory to $VENV_SITE"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now cloning the server."
+log "Now cloning the server."
 [ ! -e mcp-latex-server ] || fail "mcp-latex-server already exists in $VENV_SITE"
 [ ! -e latex_server ] || fail "latex_server already exists in $VENV_SITE"
 git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/RobertoDure/mcp-latex-server.git" mcp-latex-server
@@ -66,221 +65,209 @@ grep -Fq 'def _write_generated(' "$AUTHORING_SRC" \
 grep -Fq '"Figure inserted",' "$AUTHORING_SRC" \
   || fail "insert_figure result message missing; upstream changed"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching mcp-latex-server (chktex, logging, graphicx and templates)."
-"$PYTHON" - "$QUALITY" "$SERVER_SRC" "$AUTHORING_SRC" <<'PY'
-import pathlib
-import sys
+log "Patching mcp-latex-server (chktex, logging, graphicx and templates)."
+/bin/bash "$PATCH_SH" \
+  "$QUALITY" \
+  "${PATCH_DIR}/install_latex_mcp/QUALITY/install_latex_mcp_QUALITY_1_chktex_call_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/QUALITY/install_latex_mcp_QUALITY_1_chktex_call_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '[chktex, "-q", path.name]' \
+  --label 'chktex call' \
+  || fail "patch failed: chktex call"
 
-quality_path = pathlib.Path(sys.argv[1])
-server_path = pathlib.Path(sys.argv[2])
-authoring_path = pathlib.Path(sys.argv[3])
+/bin/bash "$PATCH_SH" \
+  "$QUALITY" \
+  "${PATCH_DIR}/install_latex_mcp/QUALITY/install_latex_mcp_QUALITY_2_chktex_message_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/QUALITY/install_latex_mcp_QUALITY_2_chktex_message_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'if returncode in (0, 2)' \
+  --label 'chktex message' \
+  || fail "patch failed: chktex message"
 
-q = quality_path.read_text(encoding="utf-8")
-old_chktex = '[chktex, "-q", "-v0", path.name]'
-new_chktex = '[chktex, "-q", path.name]'
-old_message = 'message=f"chktex exited with code {returncode}",'
-new_message = """message=(
-            "chktex completed"
-            if returncode in (0, 2)
-            else f"chktex exited with code {returncode}"
-        ),"""
-if old_chktex not in q:
-    raise SystemExit("FAIL: chktex call pattern not found")
-if old_message not in q:
-    raise SystemExit("FAIL: chktex message pattern not found")
-q = q.replace(old_chktex, new_chktex, 1)
-q = q.replace(old_message, new_message, 1)
-old_format = '[latexindent, "-s", path.name]'
-new_format = '[latexindent, path.name]'
-if q.count(old_format) != 1:
-    raise SystemExit("FAIL: format_latex silent-mode anchor is not unique")
-q = q.replace(old_format, new_format, 1)
-quality_path.write_text(q, encoding="utf-8")
+/bin/bash "$PATCH_SH" \
+  "$QUALITY" \
+  "${PATCH_DIR}/install_latex_mcp/QUALITY/install_latex_mcp_QUALITY_3_latexindent_call_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/QUALITY/install_latex_mcp_QUALITY_3_latexindent_call_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '[latexindent, path.name]' \
+  --label 'latexindent call' \
+  || fail "patch failed: latexindent call"
 
-s = server_path.read_text(encoding="utf-8")
-replacements = {
-    (
-        'await ctx.info(f"Compiling {path.name} with {engine}...")'
-    ): (
-        'logger.info(f"Compiling {path.name} with {engine}...")'
-    ),
-    (
-        'await ctx.info(f"Compiling project {file_path} with {engine}...")'
-    ): (
-        'logger.info(f"Compiling project {file_path} with {engine}...")'
-    ),
-}
-for old, new in replacements.items():
-    if old not in s:
-        raise SystemExit(f"FAIL: logging pattern not found: {old}")
-    s = s.replace(old, new, 1)
-server_path.write_text(s, encoding="utf-8")
+/bin/bash "$PATCH_SH" \
+  "$SERVER_SRC" \
+  "${PATCH_DIR}/install_latex_mcp/SERVER_SRC/install_latex_mcp_SERVER_SRC_1_compiling_log_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/SERVER_SRC/install_latex_mcp_SERVER_SRC_1_compiling_log_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'logger.info(f"Compiling {path.name} with {engine}...")' \
+  --label 'compiling log' \
+  || fail "patch failed: compiling log"
 
-a = authoring_path.read_text(encoding="utf-8")
-graphicx_marker = "install_latex_mcp.sh: graphicx is added by insert_figure"
-if graphicx_marker not in a:
-    anchor = "def _write_generated(\n    file_path: str,\n    snippet: str,\n"
-    if a.count(anchor) != 1:
-        raise SystemExit("FAIL: _write_generated signature anchor is not unique")
-    helper = (
-        "def _ensure_package(content: str, package: str) -> str:\n"
-        '    """install_latex_mcp.sh: graphicx is added by insert_figure."""\n'
-        "    server = _server()\n"
-        "    loaded = [name.strip() for match in server._PACKAGE_RE.finditer(content)\n"
-        '              for name in match.group(1).split(",")]\n'
-        "    if package in loaded:\n"
-        "        return content\n"
-        "    match = server._DOCUMENTCLASS_RE.search(content)\n"
-        '    line = "\\\\usepackage{" + package + "}"\n'
-        "    if match:\n"
-        '        return content[:match.end()] + "\\n" + line + content[match.end():]\n'
-        '    return line + "\\n" + content\n\n\n'
-    )
-    a = a.replace(anchor, helper + anchor, 1)
+/bin/bash "$PATCH_SH" \
+  "$SERVER_SRC" \
+  "${PATCH_DIR}/install_latex_mcp/SERVER_SRC/install_latex_mcp_SERVER_SRC_2_compiling_project_log_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/SERVER_SRC/install_latex_mcp_SERVER_SRC_2_compiling_project_log_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'logger.info(f"Compiling project {file_path} with {engine}...")' \
+  --label 'compiling project log' \
+  || fail "patch failed: compiling project log"
 
-    sig = (
-        "    snapshot: bool,\n"
-        "    message: str,\n"
-        ") -> AuthoringResult:\n"
-        "    server = _server()\n"
-        "    path = server.get_safe_path(file_path)\n"
-        "    server._require_file(path)\n"
-        "    content = server._read_text_file(path)\n"
-        "    updated = _insert_snippet(content, snippet, section, section_level)\n"
-    )
-    new_sig = (
-        "    snapshot: bool,\n"
-        "    message: str,\n"
-        "    packages: tuple[str, ...] = (),\n"
-        ") -> AuthoringResult:\n"
-        "    server = _server()\n"
-        "    path = server.get_safe_path(file_path)\n"
-        "    server._require_file(path)\n"
-        "    content = server._read_text_file(path)\n"
-        "    for package in packages:\n"
-        "        content = _ensure_package(content, package)\n"
-        "    updated = _insert_snippet(content, snippet, section, section_level)\n"
-    )
-    if a.count(sig) != 1:
-        raise SystemExit("FAIL: _write_generated body anchor is not unique")
-    a = a.replace(sig, new_sig, 1)
+/bin/bash "$PATCH_SH" \
+  "$AUTHORING_SRC" \
+  "${PATCH_DIR}/install_latex_mcp/AUTHORING_SRC/install_latex_mcp_AUTHORING_SRC_1_ensure_package_helper_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/AUTHORING_SRC/install_latex_mcp_AUTHORING_SRC_1_ensure_package_helper_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'loaded = [name.strip() for match in server._PACKAGE_RE.finditer(content)' \
+  --label 'ensure package helper' \
+  || fail "patch failed: ensure package helper"
 
-    call = '        snapshot,\n        "Figure inserted",\n    )\n'
-    new_call = (
-        '        snapshot,\n        "Figure inserted",\n'
-        '        packages=("graphicx",),\n    )\n'
-    )
-    if a.count(call) != 1:
-        raise SystemExit("FAIL: insert_figure call anchor is not unique")
-    a = a.replace(call, new_call, 1)
-    authoring_path.write_text(a, encoding="utf-8")
-PY
+/bin/bash "$PATCH_SH" \
+  "$AUTHORING_SRC" \
+  "${PATCH_DIR}/install_latex_mcp/AUTHORING_SRC/install_latex_mcp_AUTHORING_SRC_2_write_generated_signature_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/AUTHORING_SRC/install_latex_mcp_AUTHORING_SRC_2_write_generated_signature_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'content = _ensure_package(content, package)' \
+  --label 'write generated signature' \
+  || fail "patch failed: write generated signature"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Adding placeholders to built-in LaTeX templates."
-"$PYTHON" - "$ARTICLE_TPL" "$REPORT_TPL" "$BEAMER_TPL" <<'PY'
-import pathlib
-import sys
+/bin/bash "$PATCH_SH" \
+  "$AUTHORING_SRC" \
+  "${PATCH_DIR}/install_latex_mcp/AUTHORING_SRC/install_latex_mcp_AUTHORING_SRC_3_insert_figure_call_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/AUTHORING_SRC/install_latex_mcp_AUTHORING_SRC_3_insert_figure_call_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'packages=("graphicx",),' \
+  --label 'insert figure call' \
+  || fail "patch failed: insert figure call"
 
+log "Adding placeholders to built-in LaTeX templates."
+/bin/bash "$PATCH_SH" \
+  "$ARTICLE_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_1_article_title_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_1_article_title_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\title{{{title}}}' \
+  --label 'article title' \
+  || fail "patch failed: article title"
 
-def replace_once(text, old, new, label):
-    count = text.count(old)
-    if count == 0:
-        raise SystemExit(
-            f"FAIL: {label}: exact patch anchor not found; upstream changed"
-        )
-    if count != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
-    print(f"OK: {label}")
-    return text.replace(old, new, 1)
+/bin/bash "$PATCH_SH" \
+  "$ARTICLE_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_2_article_author_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_2_article_author_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\author{{{author}}}' \
+  --label 'article author' \
+  || fail "patch failed: article author"
 
+/bin/bash "$PATCH_SH" \
+  "$ARTICLE_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_3_article_date_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_3_article_date_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\date{{{date}}}' \
+  --label 'article date' \
+  || fail "patch failed: article date"
 
-def patch(path, pairs, front_matter):
-    text = path.read_text(encoding="utf-8")
-    for old, new, label in pairs:
-        text = replace_once(text, old, new, label)
-    path.write_text(front_matter + text, encoding="utf-8")
-    updated = path.read_text(encoding="utf-8")
-    if "{{title}}" not in updated or "variables:" not in updated:
-        raise SystemExit(f"FAIL: {path.name}: placeholder patch did not land")
+/bin/bash "$PATCH_SH" \
+  "$ARTICLE_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_4_article_abstract_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_4_article_abstract_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '{{abstract}}' \
+  --label 'article abstract' \
+  || fail "patch failed: article abstract"
 
+/bin/bash "$PATCH_SH" \
+  "$REPORT_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_1_report_title_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_1_report_title_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\title{{{title}}}' \
+  --label 'report title' \
+  || fail "patch failed: report title"
 
-article_front = r"""---
-name: article
-description: A short article scaffold
-variables:
-  title: Article Template
-  author: Your Name
-  date: '\today'
-  abstract: This is a template for a basic article document.
----
-"""
-report_front = r"""---
-name: report
-description: A longer report scaffold
-variables:
-  title: Report Template
-  author: Your Name
-  date: '\today'
----
-"""
-beamer_front = r"""---
-name: beamer
-description: A presentation scaffold
-variables:
-  title: Presentation Template
-  author: Your Name
-  institute: Your Institution
-  date: '\today'
----
-"""
+/bin/bash "$PATCH_SH" \
+  "$REPORT_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_2_report_author_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_2_report_author_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\author{{{author}}}' \
+  --label 'report author' \
+  || fail "patch failed: report author"
 
-patch(
-    pathlib.Path(sys.argv[1]),
-    [
-        (
-            r"\title{Article Template}",
-            r"\title{{{title}}}",
-            "article title placeholder",
-        ),
-        (r"\author{Your Name}", r"\author{{{author}}}", "article author placeholder"),
-        (r"\date{\today}", r"\date{{{date}}}", "article date placeholder"),
-        (
-            "This is a template for a basic article document.",
-            "{{abstract}}",
-            "article abstract placeholder",
-        ),
-    ],
-    article_front,
-)
-patch(
-    pathlib.Path(sys.argv[2]),
-    [
-        (r"\title{Report Template}", r"\title{{{title}}}", "report title placeholder"),
-        (r"\author{Your Name}", r"\author{{{author}}}", "report author placeholder"),
-        (r"\date{\today}", r"\date{{{date}}}", "report date placeholder"),
-    ],
-    report_front,
-)
-patch(
-    pathlib.Path(sys.argv[3]),
-    [
-        (
-            r"\title{Presentation Template}",
-            r"\title{{{title}}}",
-            "beamer title placeholder",
-        ),
-        (r"\author{Your Name}", r"\author{{{author}}}", "beamer author placeholder"),
-        (
-            r"\institute{Your Institution}",
-            r"\institute{{{institute}}}",
-            "beamer institute placeholder",
-        ),
-        (r"\date{\today}", r"\date{{{date}}}", "beamer date placeholder"),
-    ],
-    beamer_front,
-)
-PY
+/bin/bash "$PATCH_SH" \
+  "$REPORT_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_3_report_date_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_3_report_date_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\date{{{date}}}' \
+  --label 'report date' \
+  || fail "patch failed: report date"
 
+/bin/bash "$PATCH_SH" \
+  "$BEAMER_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_1_beamer_title_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_1_beamer_title_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\title{{{title}}}' \
+  --label 'beamer title' \
+  || fail "patch failed: beamer title"
+
+/bin/bash "$PATCH_SH" \
+  "$BEAMER_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_2_beamer_institute_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_2_beamer_institute_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\institute{{{institute}}}' \
+  --label 'beamer institute' \
+  || fail "patch failed: beamer institute"
+
+/bin/bash "$PATCH_SH" \
+  "$BEAMER_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_3_beamer_author_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_3_beamer_author_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\author{{{author}}}' \
+  --label 'beamer author' \
+  || fail "patch failed: beamer author"
+
+/bin/bash "$PATCH_SH" \
+  "$BEAMER_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_4_beamer_date_anchor.txt" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_4_beamer_date_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '\date{{{date}}}' \
+  --label 'beamer date' \
+  || fail "patch failed: beamer date"
+
+log "Adding YAML front matter to built-in LaTeX templates."
+/bin/bash "$PATCH_SH" \
+  "$ARTICLE_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_5_article_front_matter_anchor.regex" \
+  "${PATCH_DIR}/install_latex_mcp/ARTICLE_TPL/install_latex_mcp_ARTICLE_TPL_5_article_front_matter_replacement.txt" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --marker 'name: article' \
+  --label 'article front matter' \
+  || fail "patch failed: article front matter"
+
+/bin/bash "$PATCH_SH" \
+  "$REPORT_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_4_report_front_matter_anchor.regex" \
+  "${PATCH_DIR}/install_latex_mcp/REPORT_TPL/install_latex_mcp_REPORT_TPL_4_report_front_matter_replacement.txt" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --marker 'name: report' \
+  --label 'report front matter' \
+  || fail "patch failed: report front matter"
+
+/bin/bash "$PATCH_SH" \
+  "$BEAMER_TPL" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_5_beamer_front_matter_anchor.regex" \
+  "${PATCH_DIR}/install_latex_mcp/BEAMER_TPL/install_latex_mcp_BEAMER_TPL_5_beamer_front_matter_replacement.txt" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --marker 'name: beamer' \
+  --label 'beamer front matter' \
+  || fail "patch failed: beamer front matter"
 grep -Fq '[chktex, "-q", path.name]' "$QUALITY" \
   || fail "chktex patch did not land"
 grep -Fq 'message=(' "$QUALITY" \
@@ -311,7 +298,7 @@ grep -Fq 'variables:' "$ARTICLE_TPL" \
 grep -Fq '{{institute}}' "$BEAMER_TPL" \
   || fail "beamer placeholder patch did not land"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing it directly."
+log "Now installing it directly."
 mv mcp-latex-server latex_server
 "$PYTHON" -m pip install --no-cache-dir -e ./latex_server
 
@@ -348,7 +335,7 @@ grep -Fq '{{institute}}' "$TPL_INSTALLED/beamer_template.tex" \
 
 # Functional check: the patched insert_figure adds graphicx exactly once and
 # keeps the generated document compilable.
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying patched insert_figure."
+log "Verifying patched insert_figure."
 TMP="$("$PYTHON" -c 'import tempfile; print(tempfile.mkdtemp(prefix="latex_graphicx_"))')"
 trap 'rm -rf "$TMP"' EXIT
 LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TMP" <<'PY'
@@ -383,7 +370,7 @@ PY
 # Functional check for format_latex.
 # The silent mode of latexindent produces no stdout.
 # The patch must return and write the formatted document.
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying patched format_latex."
+log "Verifying patched format_latex."
 LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TMP" <<'PY'
 import asyncio
 import pathlib
@@ -419,7 +406,7 @@ if second.changed or second.content != original.replace("\\item", "\t\\item"):
 print("OK: patched format_latex returns and writes formatted content")
 PY
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Verifying built-in template variables."
+log "Verifying built-in template variables."
 LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TPL_INSTALLED" <<'PY'
 import pathlib
 import sys
@@ -441,7 +428,7 @@ PY
 COMMIT="$(git -C "$INSTALLED_SRC" rev-parse HEAD)"
 printf '%s' "$COMMIT" > "${HOME}/.mcp_latex_server_commit"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Returning to temp folder."
-cd /tmp/
+log "Returning to temp folder."
+cd /tmp/ || fail "cannot change directory to /tmp/"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing MCP-LaTeX-Server."
+log "Done installing MCP-LaTeX-Server."

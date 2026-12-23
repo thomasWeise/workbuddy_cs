@@ -1,17 +1,17 @@
 #!/bin/bash -
 
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
-set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now installing additional NLP tools."
+log "Now installing additional NLP tools."
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading en_core_web_sm."
+log "Downloading en_core_web_sm."
 python -m spacy download en_core_web_sm
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Downloading more packages."
+log "Downloading more packages."
 python - <<'PY'
 import sys
 
@@ -38,4 +38,4 @@ if failed:
     sys.exit(1)
 PY
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done installing additional NLP tools."
+log "Done installing additional NLP tools."

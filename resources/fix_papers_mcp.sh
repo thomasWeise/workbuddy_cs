@@ -1,132 +1,116 @@
 #!/bin/bash -
 # Bound get_paper result size in papers_mcp and default both graph legs off.
 # Error-shaped results stay unchanged and retracted relays are capped too.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
 VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 TARGET="$VENV_SITE/papers_mcp/server.py"
+ARXIV_TARGET="$VENV_SITE/papers_mcp/sources/arxiv.py"
 MARKER="WORKBUDDY_PAPERS_RESULT_CAP"
+ARXIV_MARKER="WORKBUDDY_PAPERS_ARXIV_GUARD"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching papers_mcp get_paper in $TARGET."
+log "Patching papers_mcp get_paper in $TARGET."
 [ -f "$TARGET" ] || fail "papers_mcp/server.py not found at $TARGET"
 
-"${VIRTUAL_ENV}/bin/python3" - "$TARGET" <<'PY'
-# ruff: noqa: RUF100
-# flake8: noqa: E501, LN001, LN002, TRY003
-# pylint: disable=line-too-long
-"""Patch papers_mcp/server.py with exact anchors and a bounded-result helper."""
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_1_result_cap_helper_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_1_result_cap_helper_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# WORKBUDDY_PAPERS_RESULT_CAP: keep get_paper payloads within the MCP frame budget.' \
+  --label 'result cap helper' \
+  || fail "patch failed: result cap helper"
 
-import pathlib
-import sys
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_2_get_paper_defaults_anchor_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_2_get_paper_defaults_anchor_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'include_references: bool = False,' \
+  --label 'get paper defaults anchor' \
+  || fail "patch failed: get paper defaults anchor"
 
-MARKER = "WORKBUDDY_PAPERS_RESULT_CAP"
-IMPORT_ANCHOR = 'SERVER_NAME = "find-research-papers-mcp"\n'
-DEFAULTS_ANCHOR = (
-    'async def get_paper(identifier: str, id_type: str = "auto",\n'
-    '                    include_references: bool = True,\n'
-    '                    include_citations: bool = True,\n'
-)
-RELAY_ANCHOR = "            return _result_with_user_relay(result, RETRACTED_RELAY)\n"
-RETURN_ANCHOR = "    return result\n\n\nRESEARCH_METHOD = {\n"
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_3_include_citations_default_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_3_include_citations_default_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'include_citations: bool = False' \
+  --label 'include citations default' \
+  || fail "patch failed: include citations default"
 
-HELPER = '''# WORKBUDDY_PAPERS_RESULT_CAP: keep get_paper payloads within the MCP frame budget.
-def _cap_get_paper_result(result: dict, max_chars: int = 24000) -> dict:
-    """Truncate references and citations when a get_paper result is too large."""
-    # Error-shaped results are preserved unchanged so callers can diagnose them.
-    if not isinstance(result, dict) or "error" in result:
-        return result
-    if len(json.dumps(result, default=str)) <= max_chars:
-        return result
-    capped = dict(result)
-    capped["truncated"] = True
-    notes = list(capped.get("notes") or [])
-    notes.append(
-        "WORKBUDDY_PAPERS_RESULT_CAP: references and citations truncated "
-        "to fit the response budget"
-    )
-    capped["notes"] = notes
-    for key in ("references", "citations"):
-        values = capped.get(key)
-        if not isinstance(values, list) or not values:
-            continue
-        low, high = 0, len(values)
-        while low < high:
-            mid = (low + high + 1) // 2
-            trial = dict(capped)
-            trial[key] = values[:mid]
-            if len(json.dumps(trial, default=str)) <= max_chars:
-                low = mid
-            else:
-                high = mid - 1
-        capped[key] = values[:low]
-    if len(json.dumps(capped, default=str)) <= max_chars:
-        return capped
-    minimal = {
-        "paper": capped.get("paper"),
-        "notes": notes + ["WORKBUDDY_PAPERS_RESULT_CAP: metadata fields omitted"],
-        "truncated": True,
-    }
-    if len(json.dumps(minimal, default=str)) > max_chars:
-        minimal["paper"] = None
-    return minimal
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_4_include_references_default_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_4_include_references_default_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'include_references: bool = False' \
+  --label 'include references default' \
+  || fail "patch failed: include references default"
 
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_5_retracted_relay_cap_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_5_retracted_relay_cap_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'return _result_with_user_relay(_cap_get_paper_result(result), RETRACTED_RELAY)' \
+  --label 'retracted relay cap' \
+  || fail "patch failed: retracted relay cap"
 
-'''
-
-
-def replace_once(text: str, anchor: str, replacement: str, label: str) -> str:
-    """Replace a single exact anchor and abort if the count is not one."""
-    count = text.count(anchor)
-    if count != 1:
-        raise SystemExit(f"FAIL: {label} anchor found {count} times; expected exactly 1")
-    return text.replace(anchor, replacement, 1)
-
-
-path = pathlib.Path(sys.argv[1])
-source = path.read_text(encoding="utf-8")
-if MARKER in source:
-    if "def _cap_get_paper_result(" not in source or DEFAULTS_ANCHOR in source:
-        raise SystemExit("FAIL: partial or inconsistent papers result-cap fix detected")
-    print("OK: papers result-cap fix already present")
-    raise SystemExit(0)
-source = replace_once(source, IMPORT_ANCHOR, HELPER + IMPORT_ANCHOR, "helper insertion")
-source = replace_once(
-    source,
-    DEFAULTS_ANCHOR,
-    DEFAULTS_ANCHOR.replace("include_references: bool = True", "include_references: bool = False")
-    .replace("include_citations: bool = True", "include_citations: bool = False"),
-    "get_paper defaults",
-)
-source = replace_once(
-    source,
-    RELAY_ANCHOR,
-    "            return _result_with_user_relay(_cap_get_paper_result(result), RETRACTED_RELAY)\n",
-    "retracted relay cap",
-)
-source = replace_once(
-    source,
-    RETURN_ANCHOR,
-    "    return _cap_get_paper_result(result)\n\n\nRESEARCH_METHOD = {\n",
-    "plain result cap",
-)
-path.write_text(source, encoding="utf-8")
-print("OK: papers result-cap fix applied")
-PY
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_6_plain_result_cap_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/TARGET/fix_papers_mcp_TARGET_6_plain_result_cap_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'return _cap_get_paper_result(result)' \
+  --label 'plain result cap' \
+  || fail "patch failed: plain result cap"
 
 grep -Fq "$MARKER" "$TARGET" || fail "papers result-cap patch did not land"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Running papers_mcp result-cap smoke test."
+log "Patching papers_mcp arXiv transport guard in $ARXIV_TARGET."
+[ -f "$ARXIV_TARGET" ] || fail "papers_mcp/sources/arxiv.py not found at $ARXIV_TARGET"
+
+/bin/bash "$PATCH_SH" \
+  "$ARXIV_TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/ARXIV_TARGET/fix_papers_mcp_ARXIV_TARGET_1_arxiv_guard_helper_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/ARXIV_TARGET/fix_papers_mcp_ARXIV_TARGET_1_arxiv_guard_helper_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# WORKBUDDY_PAPERS_ARXIV_GUARD: never crash get_paper on arXiv transport errors.' \
+  --label 'arxiv guard helper' \
+  || fail "patch failed: arxiv guard helper"
+
+/bin/bash "$PATCH_SH" \
+  "$ARXIV_TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/ARXIV_TARGET/fix_papers_mcp_ARXIV_TARGET_2_arxiv_search_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/ARXIV_TARGET/fix_papers_mcp_ARXIV_TARGET_2_arxiv_search_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'root = _arxiv_request(params)' \
+  --label 'arxiv search' \
+  || fail "patch failed: arxiv search"
+
+/bin/bash "$PATCH_SH" \
+  "$ARXIV_TARGET" \
+  "${PATCH_DIR}/fix_papers_mcp/ARXIV_TARGET/fix_papers_mcp_ARXIV_TARGET_3_arxiv_get_anchor.txt" \
+  "${PATCH_DIR}/fix_papers_mcp/ARXIV_TARGET/fix_papers_mcp_ARXIV_TARGET_3_arxiv_get_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'root = _arxiv_request(params)' \
+  --label 'arxiv get' \
+  || fail "patch failed: arxiv get"
+
+grep -Fq "$ARXIV_MARKER" "$ARXIV_TARGET" || fail "arXiv transport guard patch did not land"
+
+log "Running papers_mcp result-cap smoke test."
 "${VIRTUAL_ENV}/bin/python3" - "$VENV_SITE" <<'PY'
 # ruff: noqa: RUF100
 # flake8: noqa: E402, E501, LN001, LN002, TRY003
@@ -174,4 +158,30 @@ if len(capped.get("references", [])) == 400 or len(capped.get("citations", [])) 
 print("OK: papers_mcp result-cap smoke test passed")
 PY
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching papers_mcp."
+log "Running papers_mcp arXiv transport guard smoke test."
+"${VIRTUAL_ENV}/bin/python3" - "$VENV_SITE" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: E402, E501, LN001, LN002, TRY003
+# pylint: disable=duplicate-code,line-too-long,protected-access,wrong-import-position
+"""Verify arXiv transport errors produce an error-shaped result instead of a crash."""
+
+import sys
+from unittest import mock
+
+import requests
+
+sys.path.insert(0, sys.argv[1])
+
+from papers_mcp.sources import arxiv as arxiv_module
+
+timeout = requests.exceptions.ReadTimeout("simulated arXiv timeout")
+source = arxiv_module.ArxivSource()
+with mock.patch.object(arxiv_module.requests, "get", side_effect=timeout):
+    if source.get("2004.01389") is not None:
+        raise SystemExit("FAIL: ArxivSource.get did not return None on timeout")
+    if source.search("attention"):
+        raise SystemExit("FAIL: ArxivSource.search did not return [] on timeout")
+print("OK: papers_mcp arXiv transport guard smoke test passed")
+PY
+
+log "Done patching papers_mcp."

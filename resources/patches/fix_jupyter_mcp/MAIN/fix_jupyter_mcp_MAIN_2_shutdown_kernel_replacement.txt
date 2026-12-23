@@ -1,0 +1,7 @@
+    async def shutdown_kernel(
+        kernel_id: str, now: bool = False, restart: bool = False
+    ) -> dict[str, str]:
+        """Shutdown a managed kernel and release bound clients."""
+        await session_manager.release_kernel(kernel_id)
+        await mkm.shutdown_kernel(kernel_id, now=now, restart=restart)
+        return {"kernel_id": kernel_id, "action": "shutdown"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict

@@ -4,15 +4,10 @@
 # start_session.sh drops privileges to user 'user' before executing this file,
 # so the same record_versions.sh checks that ran during the build are repeated
 # inside the fully assembled image under the real session environment.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 [ "$(id -un)" = "user" ] \
   || fail "verify_cs_inner.sh must run as user 'user'"
@@ -61,14 +56,14 @@ check_runtime_aliases() {
   done
   [ -d /home/user/.workbuddy/binaries/node/cli-connector-packages/bin ] \
     || fail "WorkBuddy connector PATH directory missing"
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: managed runtimes resolve to $venv_real"
+  log "OK: managed runtimes resolve to $venv_real"
 }
 
 check_runtime_aliases
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ===== Post-build verification of workbuddy_cs ====="
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): User: $(id)"
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VIRTUAL_ENV: $VIRTUAL_ENV"
+log "===== Post-build verification of workbuddy_cs ====="
+log "User: $(id)"
+log "VIRTUAL_ENV: $VIRTUAL_ENV"
 
 rc_record=0
 /bin/bash /tmp/record_versions.sh --verify-only || rc_record=$?
@@ -89,7 +84,7 @@ rc_skills=0
 /bin/bash "$skills" || rc_skills=$?
 
 if [ "$rc_record" -ne 0 ] || [ "$rc_tools" -ne 0 ] || [ "$rc_mcp" -ne 0 ] || [ "$rc_skills" -ne 0 ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: record_versions=$rc_record, research_tools=$rc_tools, mcp_servers=$rc_mcp, skills=$rc_skills" >&2
+  log "FAIL: record_versions=$rc_record, research_tools=$rc_tools, mcp_servers=$rc_mcp, skills=$rc_skills" >&2
   exit 1
 fi
 exit 0

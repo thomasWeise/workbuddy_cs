@@ -1,0 +1,11 @@
+        # Bind coordinate names to the coordinate system's SCALAR variables
+        # (R.x, R.y, R.z), not its base vectors (R.i, R.j, R.k).
+        # Binding to base vectors makes component expressions invalid.
+        # It also makes derivative operators treat components as independent symbols.
+        for i, base_scalar in enumerate(cs.base_scalars()):
+            scalar_name = (
+                f"{name}_{['x', 'y', 'z'][i]}"
+                if not coord_names
+                else f"{name}_{coord_names[i]}"
+            )
+            local_vars[scalar_name] = base_scalar

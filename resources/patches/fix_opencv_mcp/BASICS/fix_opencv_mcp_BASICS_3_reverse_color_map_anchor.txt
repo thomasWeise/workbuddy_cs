@@ -1,0 +1,4 @@
+    # Create reverse mappings
+    for src, code in list(color_space_map.items()):
+        if src != "BGR":
+            color_space_map[src + "_BGR"] = eval(f"cv2.COLOR_{src}2BGR")

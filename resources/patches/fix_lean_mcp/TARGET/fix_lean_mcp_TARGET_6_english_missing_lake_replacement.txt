@@ -1,0 +1,4 @@
+        return (
+            "[SYSTEM_ERROR] (legacy marker [ERRO_SISTEMA]) Executable 'lake' "
+            "not found. Verify that Elan/Lean is installed and on PATH."
+        )

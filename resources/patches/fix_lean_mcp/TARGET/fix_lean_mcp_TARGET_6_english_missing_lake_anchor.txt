@@ -1,0 +1,4 @@
+        return (
+            "[ERRO_SISTEMA] Executavel 'lake' nao encontrado. "
+            "Verifique se Elan/Lean esta instalado e no PATH."
+        )

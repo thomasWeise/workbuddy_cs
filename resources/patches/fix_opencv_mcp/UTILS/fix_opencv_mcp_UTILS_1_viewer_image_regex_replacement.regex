@@ -1,0 +1,5 @@
+def open_image_with_system_viewer(image_path: str) -> None:
+    """Disabled for MCP: do not launch a GUI image viewer."""
+    logger.debug("GUI image viewer launch disabled: %s", image_path)
+    return None
+

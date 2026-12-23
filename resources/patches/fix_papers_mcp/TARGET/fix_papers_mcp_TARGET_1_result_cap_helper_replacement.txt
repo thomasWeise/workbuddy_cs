@@ -1,0 +1,43 @@
+# WORKBUDDY_PAPERS_RESULT_CAP: keep get_paper payloads within the MCP frame budget.
+def _cap_get_paper_result(result: dict, max_chars: int = 24000) -> dict:
+    """Truncate references and citations when a get_paper result is too large."""
+    # Error-shaped results are preserved unchanged so callers can diagnose them.
+    if not isinstance(result, dict) or "error" in result:
+        return result
+    if len(json.dumps(result, default=str)) <= max_chars:
+        return result
+    capped = dict(result)
+    capped["truncated"] = True
+    notes = list(capped.get("notes") or [])
+    notes.append(
+        "WORKBUDDY_PAPERS_RESULT_CAP: references and citations truncated "
+        "to fit the response budget"
+    )
+    capped["notes"] = notes
+    for key in ("references", "citations"):
+        values = capped.get(key)
+        if not isinstance(values, list) or not values:
+            continue
+        low, high = 0, len(values)
+        while low < high:
+            mid = (low + high + 1) // 2
+            trial = dict(capped)
+            trial[key] = values[:mid]
+            if len(json.dumps(trial, default=str)) <= max_chars:
+                low = mid
+            else:
+                high = mid - 1
+        capped[key] = values[:low]
+    if len(json.dumps(capped, default=str)) <= max_chars:
+        return capped
+    minimal = {
+        "paper": capped.get("paper"),
+        "notes": notes + ["WORKBUDDY_PAPERS_RESULT_CAP: metadata fields omitted"],
+        "truncated": True,
+    }
+    if len(json.dumps(minimal, default=str)) > max_chars:
+        minimal["paper"] = None
+    return minimal
+
+
+SERVER_NAME = "find-research-papers-mcp"

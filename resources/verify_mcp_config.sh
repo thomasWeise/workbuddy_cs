@@ -2,15 +2,10 @@
 # Verify that the generated MCP configuration keeps Maven's analysis roots unified.
 # The Maven decoder server otherwise caches downloads in a separate directory
 # and list_artifacts cannot see them.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 [ "$#" -eq 1 ] || fail "usage: verify_mcp_config.sh <mcp-config-path>"
 CONFIG="$1"
@@ -62,4 +57,4 @@ finally:
 print("OK: Maven repository and decoder cache are unified")
 PY
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Maven MCP configuration verified."
+log "Maven MCP configuration verified."

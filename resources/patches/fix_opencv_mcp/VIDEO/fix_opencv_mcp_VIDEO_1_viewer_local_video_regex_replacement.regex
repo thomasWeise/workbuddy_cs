@@ -1,0 +1,5 @@
+def open_video_with_system_viewer(video_path: str) -> None:
+    """Disabled for MCP: do not launch a GUI video player."""
+    logger.debug("GUI video player launch disabled: %s", video_path)
+    return None
+

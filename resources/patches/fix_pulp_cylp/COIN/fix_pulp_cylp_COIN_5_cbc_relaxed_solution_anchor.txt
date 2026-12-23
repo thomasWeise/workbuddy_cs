@@ -1,0 +1,5 @@
+                solver_status = cbc.status
+                has_solution = solver_status == "solution" or (
+                    str(solver_status).startswith("stopped") and cbc.solutionCount > 0
+                )
+                column_values = cbc.primalColumnSolution

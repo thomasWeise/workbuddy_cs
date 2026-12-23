@@ -1,0 +1,52 @@
+    def _extract_methods_from_source(self, source_code: str,
+                                     method_pattern: Optional[str] = None,
+                                     max_methods: int = 10) -> List[Dict[str, Any]]:
+        """Extract method information from Java source code."""
+        # WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers and balance braces from signature.
+        method_re = re.compile(
+            r"^\s*((?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\s+)*)"
+            r"(?:<[^>]+>\s+)?"
+            r"([A-Za-z_]\w*(?:<[^>]*>)?(?:\[\])?)\s+"
+            r"([A-Za-z_]\w*)\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\{"
+        )
+        methods: List[Dict[str, Any]] = []
+        lines = source_code.split("\n")
+        index = 0
+        while index < len(lines):
+            line = lines[index]
+            stripped = line.strip()
+            if not stripped or stripped.startswith(("//", "/*", "*", "@")):
+                index += 1
+                continue
+            match = method_re.match(line)
+            if not match:
+                index += 1
+                continue
+            modifiers = match.group(1).strip()
+            return_type = match.group(2)
+            name = match.group(3)
+            if method_pattern and not re.search(method_pattern, name):
+                index += 1
+                continue
+            body_lines = [line]
+            brace_count = line.count("{") - line.count("}")
+            cursor = index + 1
+            while brace_count > 0 and cursor < len(lines):
+                body_lines.append(lines[cursor])
+                brace_count += lines[cursor].count("{") - lines[cursor].count("}")
+                cursor += 1
+            methods.append({
+                "name": name,
+                "return_type": return_type,
+                "modifiers": modifiers,
+                "signature": stripped,
+                "start_line": index + 1,
+                "end_line": cursor,
+                "body": "\n".join(body_lines),
+            })
+            index = cursor
+            if len(methods) >= max_methods:
+                break
+        return methods
+
+    async def _extract_source_code_internal(self, jar_path: Path, class_name: str) -> Optional[str]:

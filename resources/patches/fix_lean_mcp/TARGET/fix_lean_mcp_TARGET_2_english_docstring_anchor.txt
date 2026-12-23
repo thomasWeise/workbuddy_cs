@@ -1,0 +1,10 @@
+    """Compila codigo Lean 4 com Mathlib e retorna o resultado.
+
+    Retorna '[QED]' se a prova compila sem erros (returncode 0, sem output).
+    Retorna '[FEEDBACK DO COMPILADOR]' seguido do output em caso de erro.
+    Retorna '[ERRO_SISTEMA]' em caso de falha de infraestrutura.
+
+    Args:
+        lean_code: Bloco de codigo Lean 4 completo (incluindo imports).
+        timeout: Timeout em segundos para compilacao (padrao: 120).
+    """

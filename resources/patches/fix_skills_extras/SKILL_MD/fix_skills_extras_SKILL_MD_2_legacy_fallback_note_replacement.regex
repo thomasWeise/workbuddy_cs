@@ -1,0 +1,3 @@
+The script auto-detects column types, chooses appropriate chart type, applies Nature style, and saves PDF + PNG.
+> Fallback: `~/.openclaw/workspace/skills/nature-paper-hub/scripts/auto_figure.py` is the legacy path.
+WORKBUDDY_SKILL_EXTRAS_FIX

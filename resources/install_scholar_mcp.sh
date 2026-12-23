@@ -2,24 +2,15 @@
 # Clone monad_scholarkit and install its WorkBuddy MCP server and skills.
 # The upstream installer reads SCHOLAR_BOOTSTRAP_PYTHON to build its runtime.
 # The MCP server entry itself is supplied by the resources/mcp.json template.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 REPO_URL="${GITHUB_PROXY:-}https://github.com/daisyluvr42/monad_scholarkit.git"
 REPO_DIR="${SCHOLAR_REPO_DIR:-${HOME}/monad_scholarkit}"
 MARKER='WORKBUDDY_SCHOLAR_MCP_INSTALL'
 MARKER_FILE="${HOME}/.workbuddy/${MARKER}"
-
-log() {
-  printf '%s: %s\n' "$(date +'%Y-%m-%d %H:%M:%S')" "$*"
-}
-
-fail() {
-  printf '%s: FAIL: %s\n' "$(date +'%Y-%m-%d %H:%M:%S')" "$*" >&2
-  exit 1
-}
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 
@@ -85,7 +76,7 @@ verify_repo || fail "monad_scholarkit verification failed at $REPO_DIR"
 export SCHOLAR_BOOTSTRAP_PYTHON="${VIRTUAL_ENV}/bin/python3"
 log "Running the WorkBuddy installer for Scholar."
 (
-  cd "$REPO_DIR"
+  cd "$REPO_DIR" || fail "cannot change directory to $REPO_DIR"
   "$PYTHON_BIN" mcp/scholar.py install workbuddy
 ) || fail "scholar.py install workbuddy failed"
 
@@ -93,6 +84,6 @@ verify_commands || fail "scholar.py --help does not list install, update, and un
 
 log "Writing the installation marker."
 mkdir -p "$(dirname "$MARKER_FILE")"
-printf '%s applied at %s\n' "$MARKER" "$(date +'%Y-%m-%d %H:%M:%S')" \
+printf '%s applied at %s\n' "$MARKER" "$(ts)" \
   > "$MARKER_FILE"
 log "OK: Scholar MCP and skills are installed."

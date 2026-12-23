@@ -1,0 +1,5 @@
+        resp = requests.get(API_URL, params=params, headers=DEFAULT_HEADERS, timeout=10)
+        resp.raise_for_status()
+        root = ET.fromstring(resp.content)
+
+        hits: list[PaperHit] = []

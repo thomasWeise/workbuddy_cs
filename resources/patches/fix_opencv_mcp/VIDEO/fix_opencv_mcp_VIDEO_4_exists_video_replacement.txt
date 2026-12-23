@@ -1,0 +1,1 @@
+model_files_exist = os.path.exists(model_path)

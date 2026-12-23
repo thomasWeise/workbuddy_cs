@@ -1,0 +1,1 @@
+        return f"[ERRO_SISTEMA] Falha na execucao: {e}"

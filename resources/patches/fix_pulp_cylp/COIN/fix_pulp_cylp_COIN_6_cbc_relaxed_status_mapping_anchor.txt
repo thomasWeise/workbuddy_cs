@@ -1,0 +1,7 @@
+            if not has_solution or status not in (
+                S.Optimal,
+                S.GapLimit,
+                S.TimeLimit,
+                S.NodeLimit,
+                S.Stopped,
+            ):

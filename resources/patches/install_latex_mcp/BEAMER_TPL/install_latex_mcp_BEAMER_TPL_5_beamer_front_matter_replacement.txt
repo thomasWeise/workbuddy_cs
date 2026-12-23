@@ -1,0 +1,9 @@
+---
+name: beamer
+description: A presentation scaffold
+variables:
+  title: Presentation Template
+  author: Your Name
+  institute: Your Institution
+  date: '\today'
+---

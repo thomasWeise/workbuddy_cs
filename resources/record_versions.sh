@@ -1,15 +1,15 @@
 #!/bin/bash -
 
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
-set -o errexit   # set -e : exit the script if any statement returns a non-true return value
-
 # Default mode records the version report after running the checks.
 # The --verify-only mode runs exactly the same functionality checks but does not
 # write a report.
 # It is used by the build-time and post-build verifiers.
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
+
 case "${1:-report}" in
   report|--report) VERIFY_ONLY=0 ;;
   --verify-only) VERIFY_ONLY=1 ;;
@@ -19,10 +19,10 @@ case "${1:-report}" in
     ;;
 esac
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Now recording tool versions."
+log "Now recording tool versions."
 
 if [ "$(id -un)" != "user" ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: record_versions.sh must run as user 'user'." >&2
+  log "ERROR: record_versions.sh must run as user 'user'." >&2
   exit 1
 fi
 
@@ -59,7 +59,7 @@ record_cmd() {
   else
     printf -- '- %s, not installed\n' "$label" >> "$TMP"
     if [ "$critical" = "yes" ]; then
-      echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing critical tool '$label' ($cmd)." >&2
+      log "ERROR: missing critical tool '$label' ($cmd)." >&2
       exit 1
     fi
   fi
@@ -113,7 +113,7 @@ record_pypi() {
 require_python_import() {
   local module="$1"
   if ! "$PYTHON" -c "import $module" >/dev/null 2>&1; then
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot import Python module '$module'." >&2
+    log "ERROR: cannot import Python module '$module'." >&2
     exit 1
   fi
 }
@@ -121,7 +121,7 @@ require_python_import() {
 require_nltk_data() {
   local resource="$1"
   if ! "$PYTHON" -c 'import nltk, sys; nltk.data.find(sys.argv[1])' "$resource" >/dev/null 2>&1; then
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing NLTK resource '$resource'." >&2
+    log "ERROR: missing NLTK resource '$resource'." >&2
     exit 1
   fi
 }
@@ -255,7 +255,7 @@ require_python_import "pulp"
 # PuLP 4.x removed the old LpProblem.add_var and no longer bundles CBC.
 # The image patches COIN_CMD to use CBC from cylp, so verify the current
 # formulation API and an actual COIN_CMD solve together.
-"${PYTHON}" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: PuLP COIN_CMD and CyLP CBC verification failed." >&2; exit 1; }
+"${PYTHON}" - <<'PY' || { log "ERROR: PuLP COIN_CMD and CyLP CBC verification failed." >&2; exit 1; }
 # ruff: noqa: RUF100
 # flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
 # pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
@@ -336,7 +336,7 @@ require_python_import "openpyxl"
 require_python_import "bs4"
 require_python_import "sense2vec"
 
-"${PYTHON}" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: sense2vec cosine verification failed." >&2; exit 1; }
+"${PYTHON}" - <<'PY' || { log "ERROR: sense2vec cosine verification failed." >&2; exit 1; }
 # ruff: noqa: RUF100
 # flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
 # pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
@@ -361,7 +361,7 @@ require_nltk_data "taggers/averaged_perceptron_tagger_eng"
 require_nltk_data "chunkers/maxent_ne_chunker_tab"
 
 if ! "$PYTHON" -c 'import spacy; spacy.load("en_core_web_sm")' >/dev/null 2>&1; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: spaCy model en_core_web_sm is missing." >&2
+  log "ERROR: spaCy model en_core_web_sm is missing." >&2
   exit 1
 fi
 
@@ -369,7 +369,7 @@ fi
 # This catches the Python 3.14 argparse incompatibility fixed by
 # resources/fix_hydra.sh.
 HYDRA_CLI_WORK="$(mktemp -d "${TMPDIR:-/tmp}/hydra_cli_check.XXXXXX")" \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create Hydra CLI check directory." >&2; exit 1; }
+  || { log "ERROR: cannot create Hydra CLI check directory." >&2; exit 1; }
 # Extend the existing TMP cleanup instead of replacing it.
 # Hydra writes outputs/ relative to the current directory, so the CLI runs from
 # this private scratch directory and the whole directory is removed on exit.
@@ -401,12 +401,12 @@ PY
   if ! "$PYTHON" ./cli.py +x=42 > run.out 2>&1 \
      || ! grep -q 'hydra-cli-ok 42' run.out; then
     cat run.out >&2
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI override smoke test failed." >&2
+    log "ERROR: Hydra CLI override smoke test failed." >&2
     exit 1
   fi
   if ! "$PYTHON" ./cli.py --help > help.out 2>&1; then
     cat help.out >&2
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Hydra CLI --help smoke test failed." >&2
+    log "ERROR: Hydra CLI --help smoke test failed." >&2
     exit 1
   fi
 )
@@ -416,41 +416,41 @@ PY
 for cmd in qpdf gs; do
   launcher="${HOME}/.local/bin/${cmd}"
   if [ "$(command -v "$cmd" 2>/dev/null || true)" != "$launcher" ]; then
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: '$cmd' does not resolve to '$launcher'." >&2
+    log "ERROR: '$cmd' does not resolve to '$launcher'." >&2
     exit 1
   fi
   [ -x "$launcher" ] \
-    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: launcher '$launcher' is missing." >&2; exit 1; }
+    || { log "ERROR: launcher '$launcher' is missing." >&2; exit 1; }
   grep -Fq 'fix_sandbox_tools.sh: neutral launcher' "$launcher" \
-    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: launcher '$launcher' has no sandbox marker." >&2; exit 1; }
+    || { log "ERROR: launcher '$launcher' has no sandbox marker." >&2; exit 1; }
 done
 
 # poppler-utils must be installed and able to render/extract a real PDF.
 for cmd in pdftoppm pdftotext pdfinfo gs; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
+    log "ERROR: critical command '$cmd' is missing." >&2
     exit 1
   fi
 done
 POPPLER_WORK="$(mktemp -d "${TMPDIR:-/tmp}/poppler_check.XXXXXX")" \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: cannot create poppler check directory." >&2; exit 1; }
+  || { log "ERROR: cannot create poppler check directory." >&2; exit 1; }
 printf '%%!PS\n/Helvetica findfont 24 scalefont setfont\n72 700 moveto (poppler-ok) show\nshowpage\n' \
   > "$POPPLER_WORK/smoke.ps"
 gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="$POPPLER_WORK/smoke.pdf" \
   "$POPPLER_WORK/smoke.ps" >/dev/null 2>&1 \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: could not create poppler test PDF." >&2; exit 1; }
+  || { log "ERROR: could not create poppler test PDF." >&2; exit 1; }
 pdftoppm -f 1 -l 1 -r 20 -png -singlefile "$POPPLER_WORK/smoke.pdf" \
   "$POPPLER_WORK/page" >/dev/null 2>&1 \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftoppm could not render a PDF page." >&2; exit 1; }
+  || { log "ERROR: pdftoppm could not render a PDF page." >&2; exit 1; }
 [ -s "$POPPLER_WORK/page.png" ] \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftoppm produced an empty image." >&2; exit 1; }
+  || { log "ERROR: pdftoppm produced an empty image." >&2; exit 1; }
 pdftotext "$POPPLER_WORK/smoke.pdf" "$POPPLER_WORK/page.txt" >/dev/null 2>&1 \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftotext could not extract PDF text." >&2; exit 1; }
+  || { log "ERROR: pdftotext could not extract PDF text." >&2; exit 1; }
 grep -q 'poppler-ok' "$POPPLER_WORK/page.txt" \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: pdftotext output is missing the test text." >&2; exit 1; }
+  || { log "ERROR: pdftotext output is missing the test text." >&2; exit 1; }
 
 # Python compatibility shims and OpenCV 5 ONNX models.
-"$PYTHON" - <<'PY' || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Python compatibility shim check failed." >&2; exit 1; }
+"$PYTHON" - <<'PY' || { log "ERROR: Python compatibility shim check failed." >&2; exit 1; }
 # ruff: noqa: RUF100
 # flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003
 # pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
@@ -467,7 +467,7 @@ PY
 MODEL_DIR="${HOME}/.local/share/opencv-mcp-models"
 for model in yolov3-10.onnx face_detection_yunet_2023mar.onnx coco.names; do
   if [ ! -s "$MODEL_DIR/$model" ]; then
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: missing OpenCV DNN model '$model'." >&2
+    log "ERROR: missing OpenCV DNN model '$model'." >&2
     exit 1
   fi
 done
@@ -475,17 +475,17 @@ done
 for cmd in python3 cvc5 prism storm lean julia java javac mvn rustc cargo gcc g++ clang cmake make \
            fd hyperfine shfmt parallel just valgrind octave octave-cli; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: critical command '$cmd' is missing." >&2
+    log "ERROR: critical command '$cmd' is missing." >&2
     exit 1
   fi
 done
 
 if [ ! -x /usr/bin/time ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: GNU time '/usr/bin/time' is missing." >&2
+  log "ERROR: GNU time '/usr/bin/time' is missing." >&2
   exit 1
 fi
 /usr/bin/time --version >/dev/null 2>&1 \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: GNU time --version failed." >&2; exit 1; }
+  || { log "ERROR: GNU time --version failed." >&2; exit 1; }
 
 "${PYTHON}" - "$SITE_DIR" <<'PY'
 # ruff: noqa: RUF100
@@ -569,6 +569,11 @@ check(
     "_dest.write_bytes(data)",
     "SageMath MCP plot output-path patch",
 )
+check(
+    "sagemath_mcp/tools/plotting.py",
+    "rsvg-convert",
+    "SageMath MCP SVG rasterization patch",
+)
 for name in ("article_template.tex", "report_template.tex", "beamer_template.tex"):
     check(
         f"latex_server/src/mcp_latex_server/resources/templates/{name}",
@@ -621,9 +626,29 @@ check(
     "Maven decoder artifact and method patch",
 )
 check(
+    "maven_decoder_mcp/maven_decoder_server.py",
+    "WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers, qualified",
+    "Maven decoder javap and interface method patch",
+)
+check(
     "papers_mcp/server.py",
     "WORKBUDDY_PAPERS_RESULT_CAP",
     "Papers MCP result cap patch",
+)
+check(
+    "papers_mcp/sources/arxiv.py",
+    "WORKBUDDY_PAPERS_ARXIV_GUARD",
+    "Papers MCP arXiv transport guard patch",
+)
+check(
+    "opencv_mcp_server/image_processing.py",
+    "WORKBUDDY_OPENCV_LINES_P_FIX",
+    "OpenCV MCP HoughLinesP shape patch",
+)
+check(
+    "clangd_mcp/server.py",
+    "WORKBUDDY_CLANGD_LIST_FUNCTIONS_FIX",
+    "Clangd MCP compact function definition patch",
 )
 print("OK: MCP result and output patches present")
 PY
@@ -742,16 +767,16 @@ print("OK: SymPy and SageMath tool-name and result contracts hold")
 PY
 
 if [ ! -x /usr/local/bin/cvc5 ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
+  log "ERROR: source-built cvc5 CLI '/usr/local/bin/cvc5' is missing." >&2
   exit 1
 fi
 
 for cmd in cvc5 gimp; do
   launcher="${HOME}/.local/bin/${cmd}"
   [ "$(command -v "$cmd" 2>/dev/null || true)" = "$launcher" ] \
-    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: '$cmd' does not resolve to '$launcher'." >&2; exit 1; }
+    || { log "ERROR: '$cmd' does not resolve to '$launcher'." >&2; exit 1; }
   grep -Fq 'fix_research_cli.sh: neutral launcher' "$launcher" \
-    || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: '$launcher' is missing its marker." >&2; exit 1; }
+    || { log "ERROR: '$launcher' is missing its marker." >&2; exit 1; }
 done
 
 RESEARCH_SMOKE="$(mktemp)"
@@ -795,7 +820,7 @@ fi
 rm -f "$RESEARCH_SMOKE"
 
 if [ "$VERIFY_ONLY" -eq 1 ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: all workbuddy_cs functionality checks passed."
+  log "OK: all workbuddy_cs functionality checks passed."
   exit 0
 fi
 
@@ -1042,7 +1067,7 @@ record_cmd "Java compiler" yes javac -version
 record_cmd "Apache Maven" yes mvn -version
 record_file_path "Maven settings" "/home/user/.m2/settings.xml"
 [ -d /home/user/.m2/repository ] \
-  || { echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: Maven local repository is missing." >&2; exit 1; }
+  || { log "ERROR: Maven local repository is missing." >&2; exit 1; }
 printf -- '- Maven local repository, present, /home/user/.m2/repository\n' >> "$TMP"
 record_dpkg "OpenJDK headless" "default-jdk-headless"
 
@@ -1128,7 +1153,7 @@ if ! libreoffice \
       -env:UserInstallation="file://$LO_SMOKE/profile" \
       --headless --convert-to pdf --outdir "$LO_SMOKE" "$LO_SMOKE/in.html" \
       >/dev/null 2>&1 || [ ! -s "$LO_SMOKE/in.pdf" ]; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ERROR: LibreOffice headless conversion failed." >&2
+  log "ERROR: LibreOffice headless conversion failed." >&2
   exit 1
 fi
 rm -rf "$LO_SMOKE"
@@ -1152,4 +1177,4 @@ mv "$TMP" "$OUT"
 chmod 0644 "$OUT"
 trap - EXIT
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Wrote '$OUT'."
+log "Wrote '$OUT'."

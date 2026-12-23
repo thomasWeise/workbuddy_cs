@@ -1,0 +1,15 @@
+    async def list_tools(ctx, params):
+        del ctx, params
+        return ListToolsResult(tools=TOOLS)
+
+    async def call_tool(ctx, params):
+        del ctx
+        result = await handle_tool_call(params.name, dict(params.arguments or {}))
+        return CallToolResult(content=[TextContent(type="text", text=result)])
+
+    return Server(
+        "z3smt-mcp",
+        lifespan=server_lifespan,
+        on_list_tools=list_tools,
+        on_call_tool=call_tool,
+    )

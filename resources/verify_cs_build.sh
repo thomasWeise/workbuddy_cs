@@ -7,15 +7,10 @@
 # record_versions.sh.
 # This wrapper guards the build preconditions and invokes that script in
 # verify-only mode.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 [ "$(id -un)" = "user" ] \
   || fail "verify_cs_build.sh must run as user 'user'"
@@ -66,18 +61,18 @@ check_runtime_aliases() {
   done
   [ -d /home/user/.workbuddy/binaries/node/cli-connector-packages/bin ] \
     || fail "WorkBuddy connector PATH directory missing"
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: managed runtimes resolve to $venv_real"
+  log "OK: managed runtimes resolve to $venv_real"
 }
 
 check_runtime_aliases
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): ===== Build-time verification of workbuddy_cs ====="
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VIRTUAL_ENV: $VIRTUAL_ENV"
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Version report: $VERSION_REPORT"
+log "===== Build-time verification of workbuddy_cs ====="
+log "VIRTUAL_ENV: $VIRTUAL_ENV"
+log "Version report: $VERSION_REPORT"
 
 /bin/bash /tmp/record_versions.sh --verify-only \
   || fail "workbuddy_cs functionality checks failed"
 grep -Fqx -- '# Python' "$VERSION_REPORT" \
   || fail "version report has no '# Python' section"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): OK: build-time workbuddy_cs verification passed"
+log "OK: build-time workbuddy_cs verification passed"

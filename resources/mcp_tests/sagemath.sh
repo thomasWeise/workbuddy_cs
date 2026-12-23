@@ -87,5 +87,11 @@ mcp_specific_sagemath() {
       [ -s "$plot_out" ] || { log "FAIL: plot_expression did not write $plot_out"; return 1; }
     done
     rm -f "$plot_out"
+    for client in python node; do
+      log "TEST: $name plot_expression SVG renders as PNG via $client"
+      mcp_call "$client" "$config" tool plot_expression \
+        '{"expression":"sin(x)","image_format":"svg"}' || return 1
+      mcp_result_contains '"iVBORw0KGgo' || return 1
+    done
   fi
 }

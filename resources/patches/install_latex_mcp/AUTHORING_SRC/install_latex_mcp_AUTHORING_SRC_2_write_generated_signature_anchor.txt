@@ -1,0 +1,8 @@
+    snapshot: bool,
+    message: str,
+) -> AuthoringResult:
+    server = _server()
+    path = server.get_safe_path(file_path)
+    server._require_file(path)
+    content = server._read_text_file(path)
+    updated = _insert_snippet(content, snippet, section, section_level)

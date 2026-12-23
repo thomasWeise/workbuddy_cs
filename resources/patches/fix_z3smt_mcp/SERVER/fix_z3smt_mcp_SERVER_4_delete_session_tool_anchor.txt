@@ -1,0 +1,9 @@
+    Tool(
+        name="list_sessions",
+        description="""List all active solver sessions.""",
+        inputSchema={
+            "type": "object",
+            "properties": {}
+        }
+    ),
+]

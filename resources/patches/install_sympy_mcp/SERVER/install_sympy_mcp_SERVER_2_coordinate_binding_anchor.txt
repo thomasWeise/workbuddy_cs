@@ -1,0 +1,8 @@
+        # Add the coordinate variables to local_vars for easier access
+        for i, base_vector in enumerate(cs.base_vectors()):
+            vector_name = (
+                f"{name}_{['x', 'y', 'z'][i]}"
+                if not coord_names
+                else f"{name}_{coord_names[i]}"
+            )
+            local_vars[vector_name] = base_vector

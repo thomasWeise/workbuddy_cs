@@ -1,0 +1,4 @@
+        snapshot,
+        "Figure inserted",
+        packages=("graphicx",),
+    )

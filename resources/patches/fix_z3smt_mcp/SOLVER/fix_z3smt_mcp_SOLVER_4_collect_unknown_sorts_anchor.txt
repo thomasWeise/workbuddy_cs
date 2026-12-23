@@ -1,0 +1,3 @@
+        self.declared_functions = function_declarations
+
+    def to_z3_code(self) -> str:

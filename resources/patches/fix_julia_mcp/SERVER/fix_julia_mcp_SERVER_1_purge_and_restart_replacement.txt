@@ -1,0 +1,26 @@
+    async def _purge(self, key: str) -> bool:
+        """Remove every registry entry for `key`, returning True if a session existed.
+        # fix_julia_mcp.sh: explicit session deletion
+        """
+        session = self._sessions.pop(key, None)
+        self._create_locks.pop(key, None)
+        log_file = self._log_files.pop(key, None)
+        if log_file is not None:
+            try:
+                log_file.close()
+            except Exception:
+                pass
+        if session is None:
+            return False
+        await session.kill()
+        return True
+
+    async def restart(self, env_path: str | None) -> bool:
+        """Kill and fully unregister the session for `env_path`."""
+        return await self._purge(self._key(env_path))
+
+    async def delete_session(self, env_path: str | None) -> bool:
+        """Delete a Julia session entirely, including lock and log registrations.
+        # fix_julia_mcp.sh: explicit session deletion
+        """
+        return await self._purge(self._key(env_path))

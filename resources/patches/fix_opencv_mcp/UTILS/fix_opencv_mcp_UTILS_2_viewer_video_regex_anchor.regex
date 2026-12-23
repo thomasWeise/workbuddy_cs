@@ -1,0 +1,1 @@
+def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\ndef get_video_output_folder)

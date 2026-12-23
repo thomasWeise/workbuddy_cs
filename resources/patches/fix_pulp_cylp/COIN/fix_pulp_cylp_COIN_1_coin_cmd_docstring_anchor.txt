@@ -1,0 +1,7 @@
+class COIN_CMD(LpSolver_CMD):
+    """COIN-OR CBC invoked as a command-line executable.
+
+    The default binary is resolved from the optional ``cbcbox`` package (install
+    ``pulp[cbc]``) when present, otherwise from ``cbc`` / ``cbc.exe`` on ``PATH``.
+    Pass ``path=`` to use a specific CBC binary.
+    """

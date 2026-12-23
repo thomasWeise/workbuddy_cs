@@ -2,15 +2,10 @@
 # Install a wrapper that runs Autotools with native file-deletion utilities.
 # WorkBuddy's safe-delete shims intercept rm/rmdir/unlink and can break the
 # many small temporary-file removals performed by configure and libtool.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 MARKER="fix_autotools_sandbox.sh: native rm wrapper"
 
@@ -28,7 +23,7 @@ for name in rm rmdir unlink; do
   [ -x "/usr/bin/$name" ] || fail "native /usr/bin/$name is missing"
 done
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Installing native rm wrapper in $NATIVE_BIN."
+log "Installing native rm wrapper in $NATIVE_BIN."
 install -d -m 0755 "$BINDIR" "$LIBEXEC" "$NATIVE_BIN"
 if [ "$(id -u)" -eq 0 ]; then
   chown "$USER_ACCOUNT:$USER_ACCOUNT" "$BINDIR" "$LIBEXEC" "$NATIVE_BIN"
@@ -63,4 +58,4 @@ RESOLVED_RM="$("$WRAPPER" /bin/sh -c 'command -v rm')" \
 [ "$RESOLVED_RM" = "$NATIVE_BIN/rm" ] \
   || fail "wb-autotools resolves rm to '$RESOLVED_RM', expected '$NATIVE_BIN/rm'"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: native rm wrapper installed at $WRAPPER."
+log "OK: native rm wrapper installed at $WRAPPER."

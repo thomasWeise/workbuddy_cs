@@ -1,0 +1,47 @@
+    async def _list_artifacts(self, group_id: Optional[str] = None,
+                              artifact_id: Optional[str] = None,
+                              version: Optional[str] = None,
+                              limit: int = 50,
+                              page: int = 1,
+                              items_per_page: int = 20) -> List[TextContent]:
+        """List Maven artifacts with optional filtering."""
+        # WORKBUDDY_MAVEN_DECODER_FIX: walk jars recursively to support multi-segment groups.
+        try:
+            artifacts_by_key: Dict[tuple, Dict[str, Any]] = {}
+            for jar_path in sorted(self.maven_home.rglob("*.jar")):
+                version_dir = jar_path.parent
+                artifact_dir = version_dir.parent
+                group_path = version_dir.parent.parent
+                if not group_path.is_relative_to(self.maven_home) or group_path == self.maven_home:
+                    continue
+                candidate_group = self._path_to_group_id(group_path)
+                candidate_artifact = artifact_dir.name
+                candidate_version = version_dir.name
+                if group_id and group_id not in candidate_group:
+                    continue
+                if artifact_id and artifact_id not in candidate_artifact:
+                    continue
+                if version and version not in candidate_version:
+                    continue
+                key = (candidate_group, candidate_artifact, candidate_version)
+                entry = artifacts_by_key.get(key)
+                if entry is None:
+                    entry = {
+                        "group_id": candidate_group,
+                        "artifact_id": candidate_artifact,
+                        "version": candidate_version,
+                        "jar_files": [],
+                        "path": str(version_dir),
+                    }
+                    artifacts_by_key[key] = entry
+                entry["jar_files"].append(jar_path.name)
+            result = {
+                "total_found": len(artifacts_by_key),
+                "artifacts": list(artifacts_by_key.values())[:limit],
+            }
+            logger.info(f"Found {len(artifacts_by_key)} artifacts matching criteria")
+            return [TextContent(type="text", text=json.dumps(result, indent=2))]
+        except Exception as e:
+            return [TextContent(type="text", text=f"Error listing artifacts: {str(e)}")]
+
+    def _path_to_group_id(self, path: Path) -> str:

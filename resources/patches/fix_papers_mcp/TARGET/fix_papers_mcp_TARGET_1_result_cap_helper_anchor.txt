@@ -1,0 +1,1 @@
+SERVER_NAME = "find-research-papers-mcp"

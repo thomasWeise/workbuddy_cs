@@ -1,15 +1,14 @@
 #!/bin/bash -
 # Patch sense2vec's cosine_similarity zero-vector guard.
 # The original guard calls ndarray.all() and almost always returns False.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
@@ -18,54 +17,21 @@ VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.
 TARGET="$VENV_SITE/sense2vec/util.py"
 MARKER="WORKBUDDY_SENSE2VEC_COSINE_FIX"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching sense2vec cosine_similarity in $TARGET."
+log "Patching sense2vec cosine_similarity in $TARGET."
 [ -f "$TARGET" ] || fail "sense2vec/util.py not found at $TARGET"
 
-"${VIRTUAL_ENV}/bin/python3" - "$TARGET" <<'PY'
-# ruff: noqa: RUF100
-# flake8: noqa: E501, LN001, LN002, TRY003
-# pylint: disable=line-too-long
-"""Patch the sense2vec cosine_similarity zero-vector guard with exact anchors."""
-
-import pathlib
-import sys
-
-MARKER = "WORKBUDDY_SENSE2VEC_COSINE_FIX"
-OLD = """def cosine_similarity(vec1, vec2) -> float:
-    \"\"\"Compute the cosine similarity of two vectors.\"\"\"
-    if vec1.all() == 0 or vec2.all() == 0:
-        return 0.0
-"""
-NEW = """def cosine_similarity(vec1, vec2) -> float:
-    \"\"\"Compute the cosine similarity of two vectors.\"\"\"
-    # WORKBUDDY_SENSE2VEC_COSINE_FIX: detect zero vectors via any().
-    if not vec1.any() or not vec2.any():
-        return 0.0
-"""
-
-
-def replace_once(text: str, anchor: str, replacement: str, label: str) -> str:
-    """Replace a single exact anchor and abort if the count is not one."""
-    count = text.count(anchor)
-    if count != 1:
-        raise SystemExit(f"FAIL: {label} anchor found {count} times; expected exactly 1")
-    return text.replace(anchor, replacement, 1)
-
-
-path = pathlib.Path(sys.argv[1])
-source = path.read_text(encoding="utf-8")
-if MARKER in source:
-    if OLD in source:
-        raise SystemExit("FAIL: marker present but the unpatched guard still exists")
-    print("OK: sense2vec cosine_similarity fix already present")
-    raise SystemExit(0)
-path.write_text(replace_once(source, OLD, NEW, "cosine_similarity"), encoding="utf-8")
-print("OK: sense2vec cosine_similarity fix applied")
-PY
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_sense2vec/TARGET/fix_sense2vec_TARGET_1_cosine_similarity_anchor.txt" \
+  "${PATCH_DIR}/fix_sense2vec/TARGET/fix_sense2vec_TARGET_1_cosine_similarity_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# WORKBUDDY_SENSE2VEC_COSINE_FIX: detect zero vectors via any().' \
+  --label 'cosine similarity' \
+  || fail "patch failed: cosine similarity"
 
 grep -Fq "$MARKER" "$TARGET" || fail "sense2vec cosine_similarity patch did not land"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Running sense2vec cosine_similarity smoke test."
+log "Running sense2vec cosine_similarity smoke test."
 "${VIRTUAL_ENV}/bin/python3" - "$VENV_SITE" <<'PY'
 # ruff: noqa: RUF100
 # flake8: noqa: E402, E501, LN001, LN002, TRY003
@@ -92,4 +58,4 @@ if zero_left != 0.0 or zero_right != 0.0:
 print("OK: sense2vec cosine_similarity smoke test passed")
 PY
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching sense2vec."
+log "Done patching sense2vec."

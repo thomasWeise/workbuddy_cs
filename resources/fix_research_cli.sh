@@ -3,15 +3,10 @@
 # cvc5 must enable model production before get-value can work.
 # GIMP 3 uses Python-Fu as its supported batch interpreter.
 # GIMP 2 keeps the older Script-Fu compatibility prelude.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 TARGET_HOME="${WB_TARGET_HOME:-/home/user}"
 MARKER="fix_research_cli.sh: neutral launcher"
@@ -126,4 +121,4 @@ else
     || { tail -40 "$GIMP_LOG" >&2; fail "GIMP Script-Fu batch produced no marker"; }
 fi
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: Research CLI launchers installed for GIMP $GIMP_MAJOR."
+log "OK: Research CLI launchers installed for GIMP $GIMP_MAJOR."

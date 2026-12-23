@@ -45,6 +45,7 @@ PY
   [ -f "$object_image" ] \
     || fail "$name: object detection test image missing at $object_image"
   object_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"image_path":sys.argv[1],"confidence_threshold":0.5,"draw":False}))' "$object_image")"
+  lines_p_args="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.dumps({"image_path":sys.argv[1],"shape_type":"lines_p","threshold":100,"min_line_length":60,"max_line_gap":5,"draw":False}))' "$object_image")"
 
   for client in python node; do
     if mcp_has_tool "$config" get_image_stats_tool; then
@@ -67,6 +68,15 @@ PY
       mcp_result_not_contains 'Error' || return 1
     else
       skip "$name: convert_color_space_tool tool not advertised"
+    fi
+
+    if mcp_has_tool "$config" find_shapes_tool; then
+      log "TEST: $name specific find_shapes_tool lines_p via $client"
+      mcp_call "$client" "$config" tool find_shapes_tool "$lines_p_args" || return 1
+      mcp_result_contains '"shape_count"' || return 1
+      mcp_result_not_contains '"error"' || return 1
+    else
+      skip "$name: find_shapes_tool tool not advertised"
     fi
 
     if mcp_has_tool "$config" detect_objects_tool; then

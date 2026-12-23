@@ -13,6 +13,18 @@
 # This script never aborts early: all errors are logged with context and the
 # final exit code is computed only at the end.
 
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
+
+# This verifier intentionally runs without strict mode: it never aborts early
+# and computes its exit code only at the end. Restore that frozen behavior.
+set +o pipefail
+set +o errtrace
+set +o nounset
+set +o errexit
+
 MCP_CONFIG="${MCP_CONFIG:-${HOME}/workbuddy_cs_mcp.json}"
 if [ ! -f "$MCP_CONFIG" ]; then
   MCP_CONFIG="${HOME}/.workbuddy/mcp.json"
@@ -30,13 +42,12 @@ TIMEOUT="${MCP_VERIFY_TIMEOUT:-20}"
 MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS="${MCP_DIAGNOSTIC_FAIL_ON_TOOL_ERRORS:-0}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/verify_mcp.XXXXXX")" || {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: cannot create temporary work directory"
+  log "FAIL: cannot create temporary work directory"
   exit 1
 }
 trap 'rm -rf "$WORK"' EXIT
 
-TS() { date +'%0Y-%0m-%0d %0R:%0S'; }
-log() { printf '%s %s\n' "$(TS)" "$*"; }
+TS() { ts; }
 fail() { printf '%s FAIL: %s\n' "$(TS)" "$*" >&2; failures=$((failures + 1)); }
 skip() { printf '%s SKIP: %s\n' "$(TS)" "$*"; }
 

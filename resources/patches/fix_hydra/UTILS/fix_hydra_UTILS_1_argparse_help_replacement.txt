@@ -1,0 +1,1 @@
+        help=str(LazyCompletionHelp()),  # fix_hydra.sh: Python 3.14 argparse compatibility

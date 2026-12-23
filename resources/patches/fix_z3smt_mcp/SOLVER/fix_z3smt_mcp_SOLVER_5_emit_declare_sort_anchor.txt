@@ -1,0 +1,2 @@
+        # Translate functions
+        for name, args in self.declared_functions.items():

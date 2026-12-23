@@ -1,0 +1,1 @@
+idx = int(i)  # OpenCV 5 NMS indices are already plain integers

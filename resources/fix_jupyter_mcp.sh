@@ -3,15 +3,14 @@
 # the configured workspace root, reject escapes and unsafe paths, and make raw
 # kernel lifecycle tools return caller-visible confirmation data.
 # If the expected source is not found, the build must fail so this fix is reviewed.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
@@ -19,71 +18,17 @@ fail() {
 VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 STORE="$VENV_SITE/jupymcp/store.py"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp notebook path handling."
+log "Patching jupymcp notebook path handling."
 [ -f "$STORE" ] || fail "jupymcp store.py not found at $STORE"
 
-"${VIRTUAL_ENV}/bin/python3" - "$STORE" <<'PY'
-import pathlib
-import sys
-
-p = pathlib.Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-marker = "fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root"
-
-if marker in s:
-    print("OK: jupymcp absolute-path fix already present")
-    raise SystemExit(0)
-
-old = """    def resolve(self, path: Path | str) -> Path:
-        raw = str(path)
-        candidate = Path(path)
-        portable_parts = raw.replace("\\\\", "/").split("/")
-        windows_path = PureWindowsPath(raw)
-        if (
-            "\\0" in raw
-            or candidate.is_absolute()
-            or windows_path.drive
-            or windows_path.root
-            or ".." in portable_parts
-        ):
-            raise ValueError(f"Notebook path must be within workspace root: {path}")
-        resolved = (self.root / candidate).resolve()
-        if not resolved.is_relative_to(self.root):
-            raise ValueError(f"Notebook path must be within workspace root: {path}")
-        return resolved
-"""
-
-new = """    def resolve(self, path: Path | str) -> Path:
-        # fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root.
-        raw = str(path)
-        candidate = Path(path)
-        if candidate.is_absolute():
-            resolved = candidate.resolve()
-            if not resolved.is_relative_to(self.root):
-                raise ValueError(f"Notebook path must be within workspace root: {path}")
-            return resolved
-        portable_parts = raw.replace("\\\\", "/").split("/")
-        windows_path = PureWindowsPath(raw)
-        if (
-            "\\0" in raw
-            or windows_path.drive
-            or windows_path.root
-            or ".." in portable_parts
-        ):
-            raise ValueError(f"Notebook path must be within workspace root: {path}")
-        resolved = (self.root / candidate).resolve()
-        if not resolved.is_relative_to(self.root):
-            raise ValueError(f"Notebook path must be within workspace root: {path}")
-        return resolved
-"""
-
-if s.count(old) != 1:
-    raise SystemExit(
-        "FAIL: jupymcp resolve() target not found exactly once; upstream changed"
-    )
-p.write_text(s.replace(old, new, 1), encoding="utf-8")
-print("OK: jupymcp absolute-path fix applied")
-PY
+/bin/bash "$PATCH_SH" \
+  "$STORE" \
+  "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_1_resolve_absolute_paths_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_1_resolve_absolute_paths_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root.' \
+  --label 'resolve absolute paths' \
+  || fail "patch failed: resolve absolute paths"
 
 grep -Fq 'fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root' "$STORE" \
   || fail "jupymcp absolute-path patch did not land"
@@ -115,294 +60,94 @@ PY
 MAIN="$VENV_SITE/jupymcp/main.py"
 [ -f "$MAIN" ] || fail "jupymcp main.py not found at $MAIN"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp lifecycle tool return values."
-"${VIRTUAL_ENV}/bin/python3" - "$MAIN" <<'PY'
-import pathlib
-import sys
+log "Patching jupymcp lifecycle tool return values."
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_1_restart_kernel_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_1_restart_kernel_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'async def restart_kernel(kernel_id: str, now: bool = False) -> dict[str, str]:' \
+  --label 'restart kernel' \
+  || fail "patch failed: restart kernel"
 
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-marker = "fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict"
-marker_count = text.count(marker)
-if marker_count:
-    if marker_count != 4:
-        raise SystemExit(
-            f"FAIL: jupymcp lifecycle patch marker count is {marker_count}, expected 4"
-        )
-    print("OK: jupymcp lifecycle confirmation patch already present")
-    raise SystemExit(0)
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_2_shutdown_kernel_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_2_shutdown_kernel_replacement.txt" \
+  --include-trailing-newline \
+  --marker ') -> dict[str, str]:' \
+  --label 'shutdown kernel' \
+  || fail "patch failed: shutdown kernel"
 
-patches = [
-    (
-        '''    async def restart_kernel(kernel_id: str, now: bool = False) -> None:
-        """Restart a managed kernel."""
-        await mkm.restart_kernel(kernel_id, now=now)
-''',
-        '''    async def restart_kernel(kernel_id: str, now: bool = False) -> dict[str, str]:
-        """Restart a managed kernel."""
-        await mkm.restart_kernel(kernel_id, now=now)
-        return {"kernel_id": kernel_id, "action": "restarted"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
-''',
-        "restart_kernel confirmation",
-    ),
-    (
-        '''    async def shutdown_kernel(
-        kernel_id: str, now: bool = False, restart: bool = False
-    ) -> None:
-        """Shutdown a managed kernel and release bound clients."""
-        await session_manager.release_kernel(kernel_id)
-        await mkm.shutdown_kernel(kernel_id, now=now, restart=restart)
-''',
-        '''    async def shutdown_kernel(
-        kernel_id: str, now: bool = False, restart: bool = False
-    ) -> dict[str, str]:
-        """Shutdown a managed kernel and release bound clients."""
-        await session_manager.release_kernel(kernel_id)
-        await mkm.shutdown_kernel(kernel_id, now=now, restart=restart)
-        return {"kernel_id": kernel_id, "action": "shutdown"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
-''',
-        "shutdown_kernel confirmation",
-    ),
-    (
-        '''    async def shutdown_all(now: bool = False) -> None:
-        """Shutdown all managed kernels and release bound clients."""
-        await session_manager.aclose()
-        await mkm.shutdown_all(now=now)
-''',
-        '''    async def shutdown_all(now: bool = False) -> dict[str, str]:
-        """Shutdown all managed kernels and release bound clients."""
-        await session_manager.aclose()
-        await mkm.shutdown_all(now=now)
-        return {"action": "shutdown_all"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
-''',
-        "shutdown_all confirmation",
-    ),
-    (
-        '''    def interrupt_kernel(kernel_id: str) -> None:
-        """Interrupt a managed kernel."""
-        mkm.interrupt_kernel(kernel_id)
-''',
-        '''    def interrupt_kernel(kernel_id: str) -> dict[str, str]:
-        """Interrupt a managed kernel."""
-        mkm.interrupt_kernel(kernel_id)
-        return {"kernel_id": kernel_id, "action": "interrupted"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict
-''',
-        "interrupt_kernel confirmation",
-    ),
-]
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_3_shutdown_all_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_3_shutdown_all_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'async def shutdown_all(now: bool = False) -> dict[str, str]:' \
+  --label 'shutdown all' \
+  || fail "patch failed: shutdown all"
 
-for old, new, label in patches:
-    count = text.count(old)
-    if count == 0:
-        raise SystemExit(
-            f"FAIL: {label}: exact patch anchor not found; upstream changed"
-        )
-    if count != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
-    text = text.replace(old, new, 1)
-    print(f"OK: {label}")
-
-path.write_text(text, encoding="utf-8")
-updated = path.read_text(encoding="utf-8")
-if updated.count(marker) != 4:
-    raise SystemExit("FAIL: jupymcp lifecycle patch did not land in all four tools")
-PY
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_4_interrupt_kernel_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_4_interrupt_kernel_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'def interrupt_kernel(kernel_id: str) -> dict[str, str]:' \
+  --label 'interrupt kernel' \
+  || fail "patch failed: interrupt kernel"
 
 grep -Fq 'fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict' "$MAIN" \
   || fail "jupymcp lifecycle patch did not land"
 [ "$(grep -c 'fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict' "$MAIN")" -eq 4 ] \
   || fail "jupymcp lifecycle patch marker count is not four"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp create_notebook to return confirmation data."
-"${VIRTUAL_ENV}/bin/python3" - "$MAIN" <<'PY'
-"""Make create_notebook return a caller-visible confirmation dict."""
-
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-marker = "fix_jupyter_mcp.sh: create_notebook returns confirmation"
-count = text.count(marker)
-if count == 1:
-    print("OK: jupymcp create_notebook confirmation patch already present")
-    raise SystemExit(0)
-if count:
-    raise SystemExit(
-        f"FAIL: jupymcp create_notebook marker count is {count}, expected 1"
-    )
-
-old = """    async def create_notebook(path: Path, kernel_name: str = "python3") -> None:
-        \"\"\"Create a new notebook.
-
-        Args:
-            path: Relative path to notebook file
-        \"\"\"
-        await notebook_store.create(path, _notebook_for_kernel(mkm, kernel_name))
-"""
-new = """    async def create_notebook(path: Path, kernel_name: str = "python3") -> dict[str, str]:
-        \"\"\"Create a new notebook.
-
-        Args:
-            path: Relative path to notebook file
-        \"\"\"
-        await notebook_store.create(path, _notebook_for_kernel(mkm, kernel_name))
-        return {"path": str(path), "action": "created"}  # fix_jupyter_mcp.sh: create_notebook returns confirmation
-"""
-if text.count(old) != 1:
-    raise SystemExit("FAIL: jupymcp create_notebook anchor not found exactly once")
-path.write_text(text.replace(old, new, 1), encoding="utf-8")
-if path.read_text(encoding="utf-8").count(marker) != 1:
-    raise SystemExit("FAIL: jupymcp create_notebook confirmation patch did not land")
-print("OK: jupymcp create_notebook returns confirmation")
-PY
+log "Patching jupymcp create_notebook to return confirmation data."
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_5_create_notebook_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_5_create_notebook_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'return {"path": str(path), "action": "created"}  # fix_jupyter_mcp.sh: create_notebook returns confirmation' \
+  --label 'create notebook' \
+  || fail "patch failed: create notebook"
 
 grep -Fq 'fix_jupyter_mcp.sh: create_notebook returns confirmation' "$MAIN" \
   || fail "jupymcp create_notebook confirmation patch did not land"
 [ "$(grep -c 'fix_jupyter_mcp.sh: create_notebook returns confirmation' "$MAIN")" -eq 1 ] \
   || fail "jupymcp create_notebook confirmation marker count is not one"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching jupymcp execute to be pure evaluation by default."
-"${VIRTUAL_ENV}/bin/python3" - "$MAIN" <<'PY'
-"""Make jupymcp execute evaluate without appending a cell unless asked."""
+log "Patching jupymcp execute to be pure evaluation by default."
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_6_execute_persist_param_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_6_execute_persist_param_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'persist: bool = False,  # fix_jupyter_mcp.sh: execute is pure evaluation by default' \
+  --label 'execute persist param' \
+  || fail "patch failed: execute persist param"
 
-import pathlib
-import sys
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_7_execute_persist_doc_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_7_execute_persist_doc_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'persist: Opt-in: append the executed cell to the notebook.' \
+  --label 'execute persist doc' \
+  || fail "patch failed: execute persist doc"
 
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-marker = "fix_jupyter_mcp.sh: execute is pure evaluation by default"
-count = text.count(marker)
-if count == 2:
-    print("OK: jupymcp pure-evaluation execute patch already present")
-    raise SystemExit(0)
-if count:
-    raise SystemExit(
-        f"FAIL: jupymcp pure-evaluation marker count is {count}, expected 2"
-    )
-
-sig_old = """    async def execute(
-        code: str,
-        path: Path = Path(":memory:"),
-        type: Literal["ipynb", "py:percent"] = "ipynb",
-        kernel_id: str | None = None,
-        kernel_name: str | None = None,
-        silent: bool = False,
-        store_history: bool = True,
-        user_expressions: dict[str, Any] | None = None,
-        stop_on_error: bool = True,
-        timeout: float | None = None,
-        expected_revision: str | None = None,
-    ) -> Annotated[CallToolResult, ExecutionResult]:
-"""
-sig_new = """    async def execute(
-        code: str,
-        path: Path = Path(":memory:"),
-        type: Literal["ipynb", "py:percent"] = "ipynb",
-        kernel_id: str | None = None,
-        kernel_name: str | None = None,
-        silent: bool = False,
-        store_history: bool = True,
-        user_expressions: dict[str, Any] | None = None,
-        stop_on_error: bool = True,
-        timeout: float | None = None,
-        expected_revision: str | None = None,
-        persist: bool = False,  # fix_jupyter_mcp.sh: execute is pure evaluation by default
-    ) -> Annotated[CallToolResult, ExecutionResult]:
-"""
-doc_old = """        stop_on_error: Whether to stop on error
-"""
-doc_new = """        stop_on_error: Whether to stop on error
-            persist: Opt-in: append the executed cell to the notebook.
-"""
-guard_old = """        if not memory_execution:
-            session = await session_manager.describe(session_key)
-            session_kernel_name = (
-                session.get("kernel_name") if isinstance(session, dict) else None
-            )
-            persisted_kernel_name = (
-                session_kernel_name or effective_kernel_name or "python3"
-            )
-            match type:
-                case "ipynb":
-                    await notebook_store.read_or_create(
-                        path,
-                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
-                    )
-                    await notebook_store.mutate(
-                        path,
-                        lambda notebook: notebook.cells.append(cell),
-                        expected_revision=expected_revision,
-                    )
-                case "py:percent":
-                    await notebook_store.read_or_create_jupytext(
-                        path,
-                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
-                        fmt="py:percent",
-                    )
-                    await notebook_store.mutate_jupytext(
-                        path,
-                        lambda notebook: notebook.cells.append(cell),
-                        fmt="py:percent",
-                        expected_revision=expected_revision,
-                    )
-"""
-guard_new = """        # fix_jupyter_mcp.sh: execute is pure evaluation by default.
-        if persist and not memory_execution:
-            session = await session_manager.describe(session_key)
-            session_kernel_name = (
-                session.get("kernel_name") if isinstance(session, dict) else None
-            )
-            persisted_kernel_name = (
-                session_kernel_name or effective_kernel_name or "python3"
-            )
-            match type:
-                case "ipynb":
-                    await notebook_store.read_or_create(
-                        path,
-                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
-                    )
-                    await notebook_store.mutate(
-                        path,
-                        lambda notebook: notebook.cells.append(cell),
-                        expected_revision=expected_revision,
-                    )
-                case "py:percent":
-                    await notebook_store.read_or_create_jupytext(
-                        path,
-                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
-                        fmt="py:percent",
-                    )
-                    await notebook_store.mutate_jupytext(
-                        path,
-                        lambda notebook: notebook.cells.append(cell),
-                        fmt="py:percent",
-                        expected_revision=expected_revision,
-                    )
-"""
-for old, new, label in (
-    (sig_old, sig_new, "execute persist parameter"),
-    (doc_old, doc_new, "execute persist documentation"),
-    (guard_old, guard_new, "execute persistence guard"),
-):
-    found = text.count(old)
-    if found == 0:
-        raise SystemExit(
-            f"FAIL: {label}: exact patch anchor not found; upstream changed"
-        )
-    if found != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({found})")
-    text = text.replace(old, new, 1)
-path.write_text(text, encoding="utf-8")
-updated = path.read_text(encoding="utf-8")
-if updated.count(marker) != 2:
-    raise SystemExit("FAIL: jupymcp pure-evaluation patch did not land exactly twice")
-print("OK: jupymcp execute is pure evaluation by default")
-PY
+/bin/bash "$PATCH_SH" \
+  "$MAIN" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_8_execute_persistence_guard_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/MAIN/fix_jupyter_mcp_MAIN_8_execute_persistence_guard_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# fix_jupyter_mcp.sh: execute is pure evaluation by default.' \
+  --label 'execute persistence guard' \
+  || fail "patch failed: execute persistence guard"
 
 grep -Fq 'fix_jupyter_mcp.sh: execute is pure evaluation by default' "$MAIN" \
   || fail "jupymcp pure-evaluation patch did not land"
 [ "$(grep -c 'fix_jupyter_mcp.sh: execute is pure evaluation by default' "$MAIN")" -eq 2 ] \
   || fail "jupymcp pure-evaluation patch marker count is not two"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching jupymcp."
+log "Done patching jupymcp."

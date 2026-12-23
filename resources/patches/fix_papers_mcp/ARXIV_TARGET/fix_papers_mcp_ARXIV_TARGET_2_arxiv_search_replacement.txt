@@ -1,0 +1,5 @@
+        root = _arxiv_request(params)
+        if root is None:
+            return []
+
+        hits: list[PaperHit] = []

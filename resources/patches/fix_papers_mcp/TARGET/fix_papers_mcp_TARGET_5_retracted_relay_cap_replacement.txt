@@ -1,0 +1,1 @@
+            return _result_with_user_relay(_cap_get_paper_result(result), RETRACTED_RELAY)

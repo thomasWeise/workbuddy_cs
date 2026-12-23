@@ -1,17 +1,16 @@
 #!/bin/bash -
 
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if you try to use an uninitialized variable
-set -o errexit   # set -e : exit the script if any statement returns a non-true return value
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Patching PuLP COIN_CMD to use CyLP's CBC."
+log "Patching PuLP COIN_CMD to use CyLP's CBC."
 
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 PYTHON="${PULP_COIN_PYTHON:-${VIRTUAL_ENV}/bin/python3}"
@@ -23,87 +22,55 @@ COIN="${PULP_COIN_PATH:-$SITE/pulp/apis/coin.py}"
 MARKER='WORKBUDDY_CYLP_CBC'
 NEWMARKER='WORKBUDDY_CYLP_CBC_V2'
 if grep -Fq "$NEWMARKER" "$COIN"; then
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): PuLP CyLP CBC v2 patch is already present."
+  log "PuLP CyLP CBC v2 patch is already present."
   exit 0
 fi
 
 if ! grep -Fq "$MARKER" "$COIN"; then
+/bin/bash "$PATCH_SH" \
+  "$COIN" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_1_coin_cmd_docstring_anchor.txt" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_1_coin_cmd_docstring_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'The WorkBuddy image patches this solver to use the CBC library bundled with' \
+  --label 'coin cmd docstring' \
+  || fail "patch failed: coin cmd docstring"
+
+/bin/bash "$PATCH_SH" \
+  "$COIN" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_2_default_path_anchor.txt" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_2_default_path_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'return "cylp-cbc"' \
+  --label 'default path' \
+  || fail "patch failed: default path"
+
+/bin/bash "$PATCH_SH" \
+  "$COIN" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_3_available_anchor.txt" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_3_available_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'from cylp.cy import CyClpSimplex' \
+  --label 'available' \
+  || fail "patch failed: available"
+
+/bin/bash "$PATCH_SH" \
+  "$COIN" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_4_sense_flip_anchor.txt" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_4_sense_flip_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'if lp.sense == constants.LpMaximize:' \
+  --label 'sense flip' \
+  || fail "patch failed: sense flip"
+
 "$PYTHON" - "$COIN" <<'PY' || fail "could not patch PuLP COIN_CMD"
-# ruff: noqa: RUF100
-# flake8: noqa: E501, LN001, LN002, TRY003, D100, D103
-# pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
-# pylint: disable=redefined-outer-name,invalid-name
+"""Replace the compute-dependent solve_CBC method span."""
+
 import pathlib
 import sys
 
-
-def replace_once(text, old, new, label):
-    count = text.count(old)
-    if count == 0:
-        raise SystemExit(f"FAIL: {label}: exact anchor not found; upstream changed")
-    if count != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
-    print(f"OK: {label}")
-    return text.replace(old, new, 1)
-
-
 path = pathlib.Path(sys.argv[1])
 text = path.read_text(encoding="utf-8")
-
-old_doc = '''class COIN_CMD(LpSolver_CMD):
-    """COIN-OR CBC invoked as a command-line executable.
-
-    The default binary is resolved from the optional ``cbcbox`` package (install
-    ``pulp[cbc]``) when present, otherwise from ``cbc`` / ``cbc.exe`` on ``PATH``.
-    Pass ``path=`` to use a specific CBC binary.
-    """
-'''
-new_doc = '''class COIN_CMD(LpSolver_CMD):
-    """COIN-OR CBC supplied in-process by CyLP.
-
-    The WorkBuddy image patches this solver to use the CBC library bundled with
-    ``cylp``, so no ``cbcbox`` package, separate CBC executable, or ``pulp[cbc]``
-    extra is needed.
-    """
-'''
-text = replace_once(text, old_doc, new_doc, "COIN_CMD docstring")
-
-text = replace_once(
-    text,
-    '''    def defaultPath(self):
-        return _default_cbc_executable()
-''',
-    '''    def defaultPath(self):
-        return "cylp-cbc"
-''',
-    "COIN_CMD defaultPath",
-)
-
-text = replace_once(
-    text,
-    '''    def available(self):
-        """True if the solver is available"""
-        return self.executable(self.path)
-''',
-    '''    def available(self):
-        """True if the solver is available"""
-        from cylp.cy import CyClpSimplex
-
-        return CyClpSimplex is not None
-''',
-    "COIN_CMD available",
-)
-
-text = replace_once(
-    text,
-    '''        if kwargs.get("use_mps", True) and lp.sense == constants.LpMaximize:
-            self.flipStatsSense(stats)
-''',
-    '''        if lp.sense == constants.LpMaximize:
-            self.flipStatsSense(stats)
-''',
-    "COIN_CMD sense flip",
-)
 
 start = text.find("    def solve_CBC(")
 if start < 0:
@@ -235,75 +202,33 @@ print("OK: PuLP COIN_CMD now uses CyLP CBC")
 PY
 fi
 
-"$PYTHON" - "$COIN" <<'PY' || fail "could not apply PuLP CyLP CBC v2 patch"
-# ruff: noqa: RUF100
-# flake8: noqa: E501, LN001, LN002, TRY003
-# pylint: disable=line-too-long,invalid-name
-"""Apply the v2 PuLP CBC status fix and the 4.x compatibility aliases."""
+if ! grep -Fq "$NEWMARKER" "$COIN"; then
+/bin/bash "$PATCH_SH" \
+  "$COIN" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_5_cbc_relaxed_solution_anchor.txt" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_5_cbc_relaxed_solution_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# WORKBUDDY_CYLP_CBC_V2: trust finite CBC primal solutions.' \
+  --label 'cbc relaxed solution' \
+  || fail "patch failed: cbc relaxed solution"
+
+/bin/bash "$PATCH_SH" \
+  "$COIN" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_6_cbc_relaxed_status_mapping_anchor.txt" \
+  "${PATCH_DIR}/fix_pulp_cylp/COIN/fix_pulp_cylp_COIN_6_cbc_relaxed_status_mapping_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'if has_solution and status == S.Infeasible:' \
+  --label 'cbc relaxed status mapping' \
+  || fail "patch failed: cbc relaxed status mapping"
+fi
+
+"$PYTHON" - "$COIN" <<'PY' || fail "could not apply PuLP 4.x compatibility aliases"
+"""Restore stable PuLP 3.x public aliases in the package __init__.py."""
 
 import pathlib
 import sys
 
-
-def replace_once(text: str, old: str, new: str, label: str) -> str:
-    """Replace one exact anchor and abort if its count is not one."""
-    count = text.count(old)
-    if count == 0:
-        raise SystemExit(f"FAIL: {label}: exact anchor not found; upstream changed")
-    if count != 1:
-        raise SystemExit(f"FAIL: {label}: patch anchor is not unique ({count})")
-    return text.replace(old, new, 1)
-
-
-coin_path = pathlib.Path(sys.argv[1])
-coin_text = coin_path.read_text(encoding="utf-8")
-if "WORKBUDDY_CYLP_CBC_V2" in coin_text:
-    print("OK: PuLP CyLP CBC v2 status patch already present")
-else:
-    old_solution = '''                solver_status = cbc.status
-                has_solution = solver_status == "solution" or (
-                    str(solver_status).startswith("stopped") and cbc.solutionCount > 0
-                )
-                column_values = cbc.primalColumnSolution
-'''
-    new_solution = '''                solver_status = cbc.status
-                # WORKBUDDY_CYLP_CBC_V2: trust finite CBC primal solutions.
-                text_status = str(solver_status).lower()
-                column_values = cbc.primalColumnSolution
-                has_solution = solver_status == "solution" or (
-                    str(solver_status).startswith("stopped") and cbc.solutionCount > 0
-                )
-                if "infeasible" in text_status and len(column_values) > 0:
-                    import math
-
-                    objective_value = float(cbc.objectiveValue)
-                    if math.isfinite(objective_value) and objective_value < 1e300:
-                        has_solution = True
-'''
-    coin_text = replace_once(coin_text, old_solution, new_solution, "CBC relaxed solution")
-    old_mapping = '''            if not has_solution or status not in (
-                S.Optimal,
-                S.GapLimit,
-                S.TimeLimit,
-                S.NodeLimit,
-                S.Stopped,
-            ):
-'''
-    new_mapping = '''            if has_solution and status == S.Infeasible:
-                status = S.Optimal
-            if not has_solution or status not in (
-                S.Optimal,
-                S.GapLimit,
-                S.TimeLimit,
-                S.NodeLimit,
-                S.Stopped,
-            ):
-'''
-    coin_text = replace_once(coin_text, old_mapping, new_mapping, "CBC relaxed status mapping")
-    coin_path.write_text(coin_text, encoding="utf-8")
-    print("OK: PuLP CyLP CBC v2 status patch applied")
-
-init_path = coin_path.parents[1] / "__init__.py"
+init_path = pathlib.Path(sys.argv[1]).parents[1] / "__init__.py"
 init_text = init_path.read_text(encoding="utf-8")
 if "WORKBUDDY_PULP_COMPAT" in init_text:
     print("OK: PuLP 4.x compatibility aliases already present")
@@ -379,4 +304,4 @@ if infeasible_stats.status != pulp.LpSolveStatus.Infeasible:
 print("OK: PuLP COIN_CMD solves through CyLP CBC")
 PY
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done patching PuLP COIN_CMD to use CyLP's CBC."
+log "Done patching PuLP COIN_CMD to use CyLP's CBC."

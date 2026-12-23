@@ -1,0 +1,1 @@
+def open_image_with_system_viewer\(image_path: str\) -> None:.*?(?=\ndef open_video_with_system_viewer)

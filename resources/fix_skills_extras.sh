@@ -2,10 +2,10 @@
 # Install the auto-figure helper and the scholar-workflow reference files.
 # The published nature-figure skill points at a path that is not shipped in the image.
 # The scholar-workflow skill references two files that are not shipped in the image.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER_SKILLS_DIR="${HOME}/.workbuddy/skills"
@@ -20,21 +20,14 @@ SKILL_MD="${NATURE_DIR}/SKILL.md"
 WB_FIGURE="${NATURE_DIR}/scripts/auto_figure.py"
 OPENCLAW_FIGURE="${OPENCLAW_DIR}/auto_figure.py"
 
-OLD_COMMAND="python3 ~/.openclaw/workspace/skills/nature-paper-hub/scripts/auto_figure.py \\"
 NEW_COMMAND="python3 ~/.workbuddy/skills/nature-figure/scripts/auto_figure.py \\"
-NOTE_ANCHOR='The script auto-detects column types, chooses appropriate chart type, applies Nature style, and saves PDF + PNG.'
 MARKER='WORKBUDDY_SKILL_EXTRAS_FIX'
 MARKER_FILE="${USER_SKILLS_DIR}/${MARKER}"
 PYTHON_BIN="${VIRTUAL_ENV:-/home/user/venv}/bin/python3"
 
-log() {
-  printf '%s: %s\n' "$(date +'%Y-%m-%d %H:%M:%S')" "$*"
-}
-
-fail() {
-  printf '%s: FAIL: %s\n' "$(date +'%Y-%m-%d %H:%M:%S')" "$*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 verify_state() {
   [ -s "$WB_FIGURE" ] || return 1
@@ -75,34 +68,23 @@ cmp -s "$SOURCE_FIGURE" "$OPENCLAW_FIGURE" \
   || fail "installed nature-paper-hub auto_figure.py differs from source"
 
 log "Patching the nature-figure primary command in SKILL.md."
-"$PYTHON_BIN" - "$SKILL_MD" "$OLD_COMMAND" "$NEW_COMMAND" "$NOTE_ANCHOR" "$MARKER" <<'PY'
-"""Point the nature-figure primary command at the installed helper."""
+/bin/bash "$PATCH_SH" \
+  "$SKILL_MD" \
+  "${PATCH_DIR}/fix_skills_extras/SKILL_MD/fix_skills_extras_SKILL_MD_1_primary_command_anchor.txt" \
+  "${PATCH_DIR}/fix_skills_extras/SKILL_MD/fix_skills_extras_SKILL_MD_1_primary_command_replacement.txt" \
+  --omit-trailing-newline \
+  --label 'primary command' \
+  || fail "patch failed: primary command"
 
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-old_command = sys.argv[2]
-new_command = sys.argv[3]
-note_anchor = sys.argv[4]
-marker = sys.argv[5]
-text = path.read_text(encoding="utf-8")
-if marker in text:
-    print("SKILL.md is already patched")
-    raise SystemExit(0)
-if text.count(old_command) != 1:
-    raise SystemExit("FAIL: exact primary-command anchor is missing or ambiguous")
-if text.count(note_anchor) != 1:
-    raise SystemExit("FAIL: exact description anchor is missing or ambiguous")
-text = text.replace(old_command, new_command, 1)
-fallback = (
-    "\n"
-    "> Fallback: `~/.openclaw/workspace/skills/nature-paper-hub/"
-    "scripts/auto_figure.py` is the legacy path.\n"
-)
-text = text.replace(note_anchor, note_anchor + fallback + marker + "\n", 1)
-path.write_text(text, encoding="utf-8")
-PY
+/bin/bash "$PATCH_SH" \
+  "$SKILL_MD" \
+  "${PATCH_DIR}/fix_skills_extras/SKILL_MD/fix_skills_extras_SKILL_MD_2_legacy_fallback_note_anchor.regex" \
+  "${PATCH_DIR}/fix_skills_extras/SKILL_MD/fix_skills_extras_SKILL_MD_2_legacy_fallback_note_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --marker 'WORKBUDDY_SKILL_EXTRAS_FIX' \
+  --label 'legacy fallback note' \
+  || fail "patch failed: legacy fallback note"
 
 log "Copying scholar-workflow reference files."
 mkdir -p "$REF_DIR"
@@ -116,6 +98,6 @@ install -m 0644 \
 log "Verifying installed skill extras."
 verify_state || fail "installed skill extras failed verification"
 
-printf 'WORKBUDDY_SKILL_EXTRAS_FIX applied at %s\n' "$(date +'%Y-%m-%d %H:%M:%S')" \
+printf 'WORKBUDDY_SKILL_EXTRAS_FIX applied at %s\n' "$(ts)" \
   > "$MARKER_FILE"
 log "OK: skill extras are installed and verified."

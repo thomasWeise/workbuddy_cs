@@ -1,0 +1,27 @@
+    Tool(
+        name="list_sessions",
+        description="""List all active solver sessions.""",
+        inputSchema={
+            "type": "object",
+            "properties": {}
+        }
+    ),
+    Tool(
+        name="delete_session",
+        description="""Delete a solver session entirely, removing it from the session registry.
+
+The session_id must be supplied explicitly; the default session is never deleted implicitly.
+Returns a clear error if the named session does not exist.
+""",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "session_id": {
+                    "type": "string",
+                    "description": "Session identifier to delete (required; no implicit default)"
+                }
+            },
+            "required": ["session_id"]
+        }
+    ),
+]

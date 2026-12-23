@@ -1,0 +1,4 @@
+    return _cap_get_paper_result(result)
+
+
+RESEARCH_METHOD = {

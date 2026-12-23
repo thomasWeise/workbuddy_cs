@@ -1,0 +1,11 @@
+# fix_z3smt_mcp.sh: Z3 canonicalises `a > b` to `Not(a <= b)`; restore conventional spelling.
+_NOT_LE_RE = re.compile(r"Not\(\s*([^()]+?)\s*<=\s*([^()]+?)\s*\)")
+_NOT_GE_RE = re.compile(r"Not\(\s*([^()]+?)\s*>=\s*([^()]+?)\s*\)")
+
+
+def _restore_numeric_comparisons(text: str) -> str:
+    """Rewrite parenthesis-free Z3 comparison atoms back to > / < form."""
+    return _NOT_GE_RE.sub(r"\1 < \2", _NOT_LE_RE.sub(r"\1 > \2", text))
+
+
+def create_variable_declarations(variables: dict[str, str]) -> str:

@@ -1,0 +1,1 @@
+def create_variable_declarations(variables: dict[str, str]) -> str:

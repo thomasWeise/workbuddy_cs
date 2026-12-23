@@ -1,0 +1,43 @@
+        elif method.lower() == 'dnn':
+            # cv5_dnn_compat: OpenCV 5 has no readNetFromCaffe; use YuNet ONNX.
+            model_path = os.path.join(
+                os.environ.get("OPENCV_DNN_MODELS_DIR", "models"),
+                "face_detection_yunet_2023mar.onnx",
+            )
+            if not os.path.exists(model_path):
+                download_instructions = (
+                    f"YuNet ONNX model not found at {model_path}. "
+                    "Download face_detection_yunet_2023mar.onnx from "
+                    "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet "
+                    "or set OPENCV_DNN_MODELS_DIR to the directory containing it."
+                )
+                logger.warning(download_instructions)
+                return {
+                    "error": "YuNet ONNX model not found",
+                    "download_instructions": download_instructions,
+                    "face_count": 0,
+                    "faces": [],
+                }
+            try:
+                face_detector = load_face_detector_yunet(
+                    model_path, confidence_threshold, 0.3
+                )
+                faces = detect_faces_yunet(face_detector, img)
+            except Exception as e:
+                logger.error(f"Error loading DNN face model: {str(e)}")
+                return {
+                    "error": f"Failed to load DNN model: {str(e)}",
+                    "info": {"model_path": model_path},
+                }
+
+            for i, face in enumerate(faces):
+                face["index"] = i
+                x, y, fw, fh = face["x"], face["y"], face["width"], face["height"]
+                confidence = face["confidence"]
+                if draw:
+                    cv2.rectangle(img_copy, (x, y), (x + fw, y + fh), color, thickness)
+                    text = f"{confidence:.2f}"
+                    y_text = y - 10 if y - 10 > 10 else y + 10
+                    cv2.putText(img_copy, text, (x, y_text),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+

@@ -1,0 +1,3 @@
+async def get_paper(identifier: str, id_type: str = "auto",
+                    include_references: bool = False,
+                    include_citations: bool = False,

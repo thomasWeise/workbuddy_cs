@@ -1,0 +1,2 @@
+        if lp.sense == constants.LpMaximize:
+            self.flipStatsSense(stats)

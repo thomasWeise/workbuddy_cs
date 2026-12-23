@@ -1,0 +1,1 @@
+            # Create a blob from the frame\n.*?(?=            # Apply non-maximum suppression)

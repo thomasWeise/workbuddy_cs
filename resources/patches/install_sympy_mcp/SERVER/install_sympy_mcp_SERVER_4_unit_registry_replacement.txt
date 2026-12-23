@@ -1,0 +1,19 @@
+    # Register all named units exported by SymPy and their identifier-safe
+    # abbreviations.
+    # Exported names take priority when an abbreviation is ambiguous, such as
+    # g for gram and for acceleration_due_to_gravity.
+    import keyword
+
+    from sympy.physics.units import Quantity
+
+    for name, unit in units_dict.items():
+        if name.startswith("_") or not isinstance(unit, Quantity):
+            continue
+        if name.isidentifier() and not keyword.iskeyword(name):
+            local_vars[name] = unit
+        abbreviation = getattr(unit, "abbrev", None)
+        if abbreviation is not None:
+            abbreviation = str(abbreviation)
+            if abbreviation.isidentifier() and not keyword.iskeyword(abbreviation):
+                if abbreviation not in local_vars:
+                    local_vars[abbreviation] = unit

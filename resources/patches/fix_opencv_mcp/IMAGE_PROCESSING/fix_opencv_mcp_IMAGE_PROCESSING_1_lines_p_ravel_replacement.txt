@@ -1,0 +1,4 @@
+            if lines_p is not None:
+                for i, line in enumerate(lines_p):
+                    # WORKBUDDY_OPENCV_LINES_P_FIX: OpenCV 5 returns (N, 4).
+                    x1, y1, x2, y2 = line.ravel()

@@ -1,0 +1,31 @@
+        if not memory_execution:
+            session = await session_manager.describe(session_key)
+            session_kernel_name = (
+                session.get("kernel_name") if isinstance(session, dict) else None
+            )
+            persisted_kernel_name = (
+                session_kernel_name or effective_kernel_name or "python3"
+            )
+            match type:
+                case "ipynb":
+                    await notebook_store.read_or_create(
+                        path,
+                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
+                    )
+                    await notebook_store.mutate(
+                        path,
+                        lambda notebook: notebook.cells.append(cell),
+                        expected_revision=expected_revision,
+                    )
+                case "py:percent":
+                    await notebook_store.read_or_create_jupytext(
+                        path,
+                        lambda: _notebook_for_kernel(mkm, persisted_kernel_name),
+                        fmt="py:percent",
+                    )
+                    await notebook_store.mutate_jupytext(
+                        path,
+                        lambda notebook: notebook.cells.append(cell),
+                        fmt="py:percent",
+                        expected_revision=expected_revision,
+                    )

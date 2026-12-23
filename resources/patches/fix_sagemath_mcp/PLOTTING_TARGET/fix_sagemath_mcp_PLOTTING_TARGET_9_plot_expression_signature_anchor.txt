@@ -1,0 +1,6 @@
+async def plot_expression(
+    expression: Annotated[str, Field(description="Expression to plot")],
+    variable: Annotated[str, Field(description="Plot variable")] = "x",
+    range_min: Annotated[float, Field(description="Lower bound of plot range")] = -10.0,
+    range_max: Annotated[float, Field(description="Upper bound of plot range")] = 10.0,
+    image_format: Annotated[_ImageFormat, Field(description=_IMAGE_FORMAT_DESC)] = "png",

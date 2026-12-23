@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Combined, fail-visible fix for opencv-mcp-server: B-03, B-04, B-05 and B-06.
 # If any expected pattern is missing, the build must fail so this fix is reviewed.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
@@ -19,12 +18,12 @@ VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.
 VIDEO="$VENV_SITE/opencv_mcp_server/video_processing.py"
 BASICS="$VENV_SITE/opencv_mcp_server/image_basics.py"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching opencv-mcp-server (B-03 + B-04 + B-05)."
+log "Patching opencv-mcp-server (B-03 + B-04 + B-05)."
 
 # --- B-04: missing platform import -----------------------------------------
 [ -f "$VIDEO" ] || fail "opencv video_processing.py not found at $VIDEO"
 if grep -q '^import platform$' "$VIDEO"; then
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: platform import already present"
+  log "OK: platform import already present"
 else
   grep -q 'platform.system()' "$VIDEO" \
     || fail "platform.system() call missing; upstream changed"
@@ -38,29 +37,25 @@ grep -q '^import platform$' "$VIDEO" \
 if ! grep -Fq '"BGR": cv2.COLOR_BGR2BGR,  # Identity' "$BASICS"; then
   grep -Fq '"BGR": None' "$BASICS" \
     || fail "COLOR_BGR2BGR pattern missing; upstream changed, review/remove this fix"
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: COLOR_BGR2BGR already fixed upstream"
+  log "OK: COLOR_BGR2BGR already fixed upstream"
 else
-"${VIRTUAL_ENV}/bin/python3" - "$BASICS" <<'PY'
-import pathlib
-import sys
+/bin/bash "$PATCH_SH" \
+  "$BASICS" \
+  "${PATCH_DIR}/fix_opencv_mcp/BASICS/fix_opencv_mcp_BASICS_1_color_bgr_identity_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/BASICS/fix_opencv_mcp_BASICS_1_color_bgr_identity_replacement.txt" \
+  --omit-trailing-newline \
+  --marker '"BGR": None,  # Identity; handled explicitly below' \
+  --label 'color bgr identity' \
+  || fail "patch failed: color bgr identity"
 
-p = pathlib.Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-
-legacy = '"BGR": cv2.COLOR_BGR2BGR,  # Identity'
-if legacy not in s:
-    raise SystemExit("FAIL: COLOR_BGR2BGR pattern missing in Python patch step")
-
-s = s.replace(
-    legacy,
-    '"BGR": None,  # Identity; handled explicitly below',
-)
-s = s.replace(
-    "    converted = cv2.cvtColor(img, conversion_code)",
-    "    converted = cv2.cvtColor(img, conversion_code) if conversion_code is not None else img",
-)
-p.write_text(s, encoding="utf-8")
-PY
+/bin/bash "$PATCH_SH" \
+  "$BASICS" \
+  "${PATCH_DIR}/fix_opencv_mcp/BASICS/fix_opencv_mcp_BASICS_2_identity_conversion_guard_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/BASICS/fix_opencv_mcp_BASICS_2_identity_conversion_guard_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'converted = cv2.cvtColor(img, conversion_code) if conversion_code is not None else img' \
+  --label 'identity conversion guard' \
+  || fail "patch failed: identity conversion guard"
 fi
 
 grep -Fq '"BGR": None' "$BASICS" \
@@ -72,60 +67,14 @@ grep -Fq 'if conversion_code is not None' "$BASICS" \
 # OpenCV 5.x has no cv2.COLOR_HSL2BGR; the tool must use COLOR_HLS2BGR.
 # The generated reverse map also lacked all BGR_* forward keys, so conversions
 # with source_space="BGR" failed even after the crash was removed.
-"${VIRTUAL_ENV}/bin/python3" - "$BASICS" <<'PY'
-import pathlib
-import sys
-
-p = pathlib.Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-
-old = """    # Create reverse mappings
-    for src, code in list(color_space_map.items()):
-        if src != "BGR":
-            color_space_map[src + "_BGR"] = eval(f"cv2.COLOR_{src}2BGR")
-"""
-new = """    # Create explicit forward and reverse mappings.
-    # OpenCV 5.x does not expose cv2.COLOR_HSL2BGR; the HSL name maps to
-    # OpenCV's HLS constants.
-    color_space_map.update({
-        "BGR_BGR": None,
-        "BGR_RGB": cv2.COLOR_BGR2RGB,
-        "BGR_GRAY": cv2.COLOR_BGR2GRAY,
-        "BGR_HSV": cv2.COLOR_BGR2HSV,
-        "BGR_LAB": cv2.COLOR_BGR2LAB,
-        "BGR_YCrCb": cv2.COLOR_BGR2YCrCb,
-        "BGR_XYZ": cv2.COLOR_BGR2XYZ,
-        "BGR_HSL": cv2.COLOR_BGR2HLS,
-        "BGR_YUV": cv2.COLOR_BGR2YUV,
-        "RGB_BGR": cv2.COLOR_RGB2BGR,
-        "GRAY_BGR": cv2.COLOR_GRAY2BGR,
-        "HSV_BGR": cv2.COLOR_HSV2BGR,
-        "LAB_BGR": cv2.COLOR_LAB2BGR,
-        "YCrCb_BGR": cv2.COLOR_YCrCb2BGR,
-        "XYZ_BGR": cv2.COLOR_XYZ2BGR,
-        "HSL_BGR": cv2.COLOR_HLS2BGR,
-        "YUV_BGR": cv2.COLOR_YUV2BGR,
-    })
-"""
-
-if old in s:
-    if s.count(old) != 1:
-        raise SystemExit("FAIL: reverse color map target is not unique")
-    p.write_text(s.replace(old, new, 1), encoding="utf-8")
-    print("OK: OpenCV reverse color map replaced")
-elif new in s:
-    print("OK: OpenCV reverse color map already patched")
-elif (
-    'eval(f"cv2.COLOR_{src}2BGR")' not in s
-    and "COLOR_HLS2BGR" in s
-    and '"BGR_GRAY"' in s
-):
-    print("OK: OpenCV reverse color map already fixed upstream")
-else:
-    raise SystemExit(
-        "FAIL: reverse color map target not found; upstream changed, review this fix"
-    )
-PY
+/bin/bash "$PATCH_SH" \
+  "$BASICS" \
+  "${PATCH_DIR}/fix_opencv_mcp/BASICS/fix_opencv_mcp_BASICS_3_reverse_color_map_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/BASICS/fix_opencv_mcp_BASICS_3_reverse_color_map_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# OpenCV 5.x does not expose cv2.COLOR_HSL2BGR; the HSL name maps to' \
+  --label 'reverse color map' \
+  || fail "patch failed: reverse color map"
 
 if grep -Fq 'eval(f"cv2.COLOR_{src}2BGR")' "$BASICS"; then
   fail "legacy eval-based reverse color map still present"
@@ -144,84 +93,49 @@ grep -Fq '"BGR_GRAY": cv2.COLOR_BGR2GRAY' "$BASICS" \
 # video_processing.py.
 # Disable both; the cv2 save operations remain unchanged.
 UTILS="$VENV_SITE/opencv_mcp_server/utils.py"
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching OpenCV viewer side effects (B-06)."
+log "Patching OpenCV viewer side effects (B-06)."
 [ -f "$UTILS" ] || fail "opencv utils.py not found at $UTILS"
 [ -f "$VIDEO" ] || fail "opencv video_processing.py not found at $VIDEO"
 
-"${VIRTUAL_ENV}/bin/python3" - "$UTILS" "$VIDEO" <<'PY'
-import pathlib
-import re
-import sys
+/bin/bash "$PATCH_SH" \
+  "$UTILS" \
+  "${PATCH_DIR}/fix_opencv_mcp/UTILS/fix_opencv_mcp_UTILS_1_viewer_image_regex_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/UTILS/fix_opencv_mcp_UTILS_1_viewer_image_regex_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker 'def open_image_with_system_viewer(image_path: str) -> None:' \
+  --label 'viewer image regex' \
+  || fail "patch failed: viewer image regex"
 
-utils_path = pathlib.Path(sys.argv[1])
-video_path = pathlib.Path(sys.argv[2])
+/bin/bash "$PATCH_SH" \
+  "$UTILS" \
+  "${PATCH_DIR}/fix_opencv_mcp/UTILS/fix_opencv_mcp_UTILS_2_viewer_video_regex_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/UTILS/fix_opencv_mcp_UTILS_2_viewer_video_regex_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker 'def open_video_with_system_viewer(video_path: str) -> None:' \
+  --label 'viewer video regex' \
+  || fail "patch failed: viewer video regex"
 
-u = utils_path.read_text(encoding="utf-8")
-if "xdg-open" not in u:
-    print("OK: utils.py viewer calls already disabled upstream or by this fix")
-else:
-    image_pat = re.compile(
-        r"def open_image_with_system_viewer\(image_path: str\) -> None:.*?(?=\ndef open_video_with_system_viewer)",
-        re.DOTALL,
-    )
-    video_pat = re.compile(
-        r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\ndef get_video_output_folder)",
-        re.DOTALL,
-    )
-    image_new = '''def open_image_with_system_viewer(image_path: str) -> None:
-    """Disabled for MCP: do not launch a GUI image viewer."""
-    logger.debug("GUI image viewer launch disabled: %s", image_path)
-    return None
-
-'''
-    video_new = '''def open_video_with_system_viewer(video_path: str) -> None:
-    """Disabled for MCP: do not launch a GUI video player."""
-    logger.debug("GUI video player launch disabled: %s", video_path)
-    return None
-
-'''
-    u1, n1 = image_pat.subn(image_new, u, count=1)
-    if n1 != 1:
-        raise SystemExit(f"FAIL: utils.py image viewer replacement count={n1}")
-    u2, n2 = video_pat.subn(video_new, u1, count=1)
-    if n2 != 1:
-        raise SystemExit(f"FAIL: utils.py video viewer replacement count={n2}")
-    if "xdg-open" in u2:
-        raise SystemExit("FAIL: xdg-open remains in utils.py after patching")
-    utils_path.write_text(u2, encoding="utf-8")
-    print("OK: utils.py viewer calls disabled")
-
-v = video_path.read_text(encoding="utf-8")
-if "xdg-open" not in v:
-    print(
-        "OK: video_processing.py viewer calls already disabled upstream or by this fix"
-    )
-else:
-    local_video_pat = re.compile(
-        r"def open_video_with_system_viewer\(video_path: str\) -> None:.*?(?=\n# Tool implementations)",
-        re.DOTALL,
-    )
-    local_video_new = '''def open_video_with_system_viewer(video_path: str) -> None:
-    """Disabled for MCP: do not launch a GUI video player."""
-    logger.debug("GUI video player launch disabled: %s", video_path)
-    return None
-
-'''
-    v2, n = local_video_pat.subn(local_video_new, v, count=1)
-    if n != 1:
-        raise SystemExit(f"FAIL: video_processing.py viewer replacement count={n}")
-    if "xdg-open" in v2:
-        raise SystemExit("FAIL: xdg-open remains in video_processing.py after patching")
-    video_path.write_text(v2, encoding="utf-8")
-    print("OK: video_processing.py viewer calls disabled")
-PY
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_1_viewer_local_video_regex_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_1_viewer_local_video_regex_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker 'def open_video_with_system_viewer(video_path: str) -> None:' \
+  --label 'viewer local video regex' \
+  || fail "patch failed: viewer local video regex"
 
 for f in "$UTILS" "$VIDEO"; do
   if grep -Fq 'xdg-open' "$f"; then
     fail "OpenCV xdg-open calls still present in $f"
   fi
   if ! grep -Fq 'Disabled for MCP' "$f"; then
-    echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: viewer calls absent upstream in $f"
+    log "OK: viewer calls absent upstream in $f"
   fi
 done
 
@@ -248,208 +162,158 @@ VIDEO="$VENV_SITE/opencv_mcp_server/video_processing.py"
 [ -f "$CV" ] || fail "opencv computer_vision.py not found at $CV"
 [ -f "$VIDEO" ] || fail "opencv video_processing.py not found at $VIDEO"
 
-"${VIRTUAL_ENV}/bin/python3" - "$CV" "$VIDEO" <<'PY'
-import pathlib
-import re
-import sys
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_1_dnn_import_cv_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_1_dnn_import_cv_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'from .cv5_dnn_compat import (  # cv5_dnn_compat: OpenCV 5 DNN compatibility' \
+  --label 'dnn import cv' \
+  || fail "patch failed: dnn import cv"
 
-cv_path = pathlib.Path(sys.argv[1])
-video_path = pathlib.Path(sys.argv[2])
-cv = cv_path.read_text(encoding="utf-8")
-video = video_path.read_text(encoding="utf-8")
-marker = "cv5_dnn_compat"
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_2_dnn_import_video_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_2_dnn_import_video_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'from .cv5_dnn_compat import (  # cv5_dnn_compat: OpenCV 5 DNN compatibility' \
+  --label 'dnn import video' \
+  || fail "patch failed: dnn import video"
 
-if marker in cv and marker in video:
-    print("OK: OpenCV 5 DNN patch already present")
-    raise SystemExit(0)
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_2_yolo_default_cv_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_2_yolo_default_cv_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --marker 'model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model' \
+  --label 'yolo default cv' \
+  || fail "patch failed: yolo default cv"
 
-cv_import_old = "from .utils import get_image_info, save_and_display, get_timestamp\n"
-video_import_old = (
-    "from .utils import get_image_info, save_and_display, get_timestamp, "
-    "get_video_output_folder, open_image_with_system_viewer\n"
-)
-cv_import_new = (
-    cv_import_old
-    + "from .cv5_dnn_compat import (  # cv5_dnn_compat: OpenCV 5 DNN compatibility\n"
-    + "    load_yolo_onnx, yolo_onnx_path, yolo_onnx_detections,\n"
-    + "    load_face_detector_yunet, detect_faces_yunet,\n"
-    + ")\n"
-)
-video_import_new = (
-    video_import_old
-    + "from .cv5_dnn_compat import (  # cv5_dnn_compat: OpenCV 5 DNN compatibility\n"
-    + "    load_yolo_onnx, yolo_onnx_path, yolo_onnx_detections,\n"
-    + ")\n"
-)
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_3_yolo_default_video_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_3_yolo_default_video_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --expected-count 2 \
+  --marker 'model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model' \
+  --label 'yolo default video' \
+  || fail "patch failed: yolo default video"
 
-for path, text, old, new in (
-    (cv_path, cv, cv_import_old, cv_import_new),
-    (video_path, video, video_import_old, video_import_new),
-):
-    if text.count(old) != 1:
-        raise SystemExit(f"FAIL: utils import anchor not unique in {path}")
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_3_exists_cv_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_3_exists_cv_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'cv5_dnn_compat' \
+  --label 'exists cv' \
+  || fail "patch failed: exists cv"
 
-cv = cv.replace(cv_import_old, cv_import_new, 1)
-video = video.replace(video_import_old, video_import_new, 1)
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_4_exists_video_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_4_exists_video_replacement.txt" \
+  --omit-trailing-newline \
+  --expected-count 2 \
+  --marker 'cv5_dnn_compat' \
+  --label 'exists video' \
+  || fail "patch failed: exists video"
 
-# Default model files: ONNX rather than Darknet weights/config.
-# The PyPI wheel has trailing whitespace on the otherwise blank lines in this
-# block, so match the blank lines with a whitespace-tolerant regex while still
-# requiring exact replacement counts.
-yolo_default_re = re.compile(
-    r"        if model_path is None:\n"
-    r'            model_path = os\.path\.join\(model_dir, "yolov3\.weights"\)\n'
-    r"[ \t]*\n"
-    r"        if config_path is None:\n"
-    r'            config_path = os\.path\.join\(model_dir, "yolov3\.cfg"\)\n'
-    r"[ \t]*\n"
-)
-yolo_default_new = """        if model_path is None:
-            model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_4_loader_cv_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_4_loader_cv_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'net = load_yolo_onnx(model_path)' \
+  --label 'loader cv' \
+  || fail "patch failed: loader cv"
 
-"""
-cv, n = yolo_default_re.subn(yolo_default_new, cv, count=1)
-if n != 1:
-    raise SystemExit("FAIL: computer_vision.py YOLO default block not found")
-video, n = yolo_default_re.subn(yolo_default_new, video, count=2)
-if n != 2:
-    raise SystemExit("FAIL: video_processing.py YOLO default blocks not found twice")
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_5_loader_video_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_5_loader_video_replacement.txt" \
+  --omit-trailing-newline \
+  --expected-count 2 \
+  --marker 'net = load_yolo_onnx(model_path)' \
+  --label 'loader video' \
+  || fail "patch failed: loader video"
 
-# Existence checks: one ONNX file replaces weights+cfg.
-exists_old = (
-    "model_files_exist = os.path.exists(model_path) and os.path.exists(config_path)"
-)
-exists_new = "model_files_exist = os.path.exists(model_path)"
-if cv.count(exists_old) != 1 or video.count(exists_old) != 2:
-    raise SystemExit("FAIL: model existence check anchors changed")
-cv = cv.replace(exists_old, exists_new, 1)
-video = video.replace(exists_old, exists_new)
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_5_parse_cv_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_5_parse_cv_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker '# cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.' \
+  --label 'parse cv' \
+  || fail "patch failed: parse cv"
 
-# Loaders.
-loader_old = "net = cv2.dnn.readNetFromDarknet(config_path, model_path)"
-loader_new = "net = load_yolo_onnx(model_path)"
-if cv.count(loader_old) != 1 or video.count(loader_old) != 2:
-    raise SystemExit("FAIL: readNetFromDarknet call sites changed")
-cv = cv.replace(loader_old, loader_new, 1)
-video = video.replace(loader_old, loader_new)
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_6_parse_video_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_6_parse_video_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --expected-count 2 \
+  --marker '# cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.' \
+  --label 'parse video' \
+  || fail "patch failed: parse video"
 
-# Image tool: replace output-layer discovery, blob, and legacy detection loop.
-cv_parse_re = re.compile(
-    r"        # Get output layer names\n.*?(?=        # Apply non-maximum suppression)",
-    re.DOTALL,
-)
-cv_parse_new = """        # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
-        boxes, confidences, class_ids = yolo_onnx_detections(
-            net, img, width, height, confidence_threshold, nms_threshold
-        )
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_6_nms_repl_cv_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_6_nms_repl_cv_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --replacement-is-regex \
+  --marker 'OpenCV 5: normalize NMS indices' \
+  --label 'nms repl cv' \
+  || fail "patch failed: nms repl cv"
 
-"""
-cv, n = cv_parse_re.subn(cv_parse_new, cv, count=1)
-if n != 1:
-    raise SystemExit(f"FAIL: computer_vision.py detection loop replacement count={n}")
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_7_nms_repl_video_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_7_nms_repl_video_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --replacement-is-regex \
+  --expected-count 2 \
+  --marker 'OpenCV 5: normalize NMS indices' \
+  --label 'nms repl video' \
+  || fail "patch failed: nms repl video"
 
-# Video tools: two copies of the per-frame blob + legacy detection loop.
-video_parse_re = re.compile(
-    r"            # Create a blob from the frame\n.*?(?=            # Apply non-maximum suppression)",
-    re.DOTALL,
-)
-video_parse_new = """            # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
-            boxes, confidences, class_ids = yolo_onnx_detections(
-                net, frame, width, height, confidence_threshold, nms_threshold
-            )
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_7_idx_cv_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_7_idx_cv_replacement.txt" \
+  --omit-trailing-newline \
+  --marker 'idx = int(i)  # OpenCV 5 NMS indices are already plain integers' \
+  --label 'idx cv' \
+  || fail "patch failed: idx cv"
 
-"""
-video, n = video_parse_re.subn(video_parse_new, video, count=2)
-if n != 2:
-    raise SystemExit(f"FAIL: video_processing.py detection loop replacement count={n}")
+/bin/bash "$PATCH_SH" \
+  "$VIDEO" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_8_idx_video_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/VIDEO/fix_opencv_mcp_VIDEO_8_idx_video_replacement.txt" \
+  --omit-trailing-newline \
+  --expected-count 2 \
+  --marker 'idx = int(i)  # OpenCV 5 NMS indices are already plain integers' \
+  --label 'idx video' \
+  || fail "patch failed: idx video"
 
-# OpenCV 5's NMSBoxes returns numpy scalars; the legacy loop indexes them as
-# sequences.
-# Normalize to plain Python integers before drawing results.
-nms_re = re.compile(
-    r"(?P<indent>[ \t]+)# Ensure indices is properly formatted "
-    r"\(OpenCV 4\.5\.4\+ compatibility\)\n"
-    r"(?P=indent)if isinstance\(indices, np\.ndarray\):\n"
-    r"(?P=indent)    indices = indices\.flatten\(\)\n"
-)
-
-
-def nms_repl(match):
-    indent = match.group("indent")
-    return (
-        f"{indent}# OpenCV 5: normalize NMS indices to plain integers.\n"
-        f"{indent}indices = np.asarray(indices).flatten().astype(int).tolist()\n"
-    )
-
-
-cv, n = nms_re.subn(nms_repl, cv, count=1)
-video, n_video = nms_re.subn(nms_repl, video)
-if n != 1 or n_video != 2:
-    raise SystemExit(f"FAIL: NMS normalization counts cv={n}, video={n_video}")
-idx_old = "idx = i if isinstance(i, int) else i[0]"
-idx_new = "idx = int(i)  # OpenCV 5 NMS indices are already plain integers"
-if cv.count(idx_old) != 1 or video.count(idx_old) != 2:
-    raise SystemExit("FAIL: NMS index extraction anchors changed")
-cv = cv.replace(idx_old, idx_new, 1)
-video = video.replace(idx_old, idx_new)
-
-# --- B-08: OpenCV 5 removed the Caffe importer (DNN face detection) --------
-face_re = re.compile(
-    r"        elif method\.lower\(\) == 'dnn':\n.*?(?=        else:\n            raise ValueError\(f\"Unsupported face detection method)",
-    re.DOTALL,
-)
-face_new = """        elif method.lower() == 'dnn':
-            # cv5_dnn_compat: OpenCV 5 has no readNetFromCaffe; use YuNet ONNX.
-            model_path = os.path.join(
-                os.environ.get("OPENCV_DNN_MODELS_DIR", "models"),
-                "face_detection_yunet_2023mar.onnx",
-            )
-            if not os.path.exists(model_path):
-                download_instructions = (
-                    f"YuNet ONNX model not found at {model_path}. "
-                    "Download face_detection_yunet_2023mar.onnx from "
-                    "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet "
-                    "or set OPENCV_DNN_MODELS_DIR to the directory containing it."
-                )
-                logger.warning(download_instructions)
-                return {
-                    "error": "YuNet ONNX model not found",
-                    "download_instructions": download_instructions,
-                    "face_count": 0,
-                    "faces": [],
-                }
-            try:
-                face_detector = load_face_detector_yunet(
-                    model_path, confidence_threshold, 0.3
-                )
-                faces = detect_faces_yunet(face_detector, img)
-            except Exception as e:
-                logger.error(f"Error loading DNN face model: {str(e)}")
-                return {
-                    "error": f"Failed to load DNN model: {str(e)}",
-                    "info": {"model_path": model_path},
-                }
-
-            for i, face in enumerate(faces):
-                face["index"] = i
-                x, y, fw, fh = face["x"], face["y"], face["width"], face["height"]
-                confidence = face["confidence"]
-                if draw:
-                    cv2.rectangle(img_copy, (x, y), (x + fw, y + fh), color, thickness)
-                    text = f"{confidence:.2f}"
-                    y_text = y - 10 if y - 10 > 10 else y + 10
-                    cv2.putText(img_copy, text, (x, y_text),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
-
-"""
-cv, n = face_re.subn(face_new, cv, count=1)
-if n != 1:
-    raise SystemExit(f"FAIL: DNN face detection branch replacement count={n}")
-
-cv_path.write_text(cv, encoding="utf-8")
-video_path.write_text(video, encoding="utf-8")
-print("OK: OpenCV 5 DNN patches applied")
-PY
+/bin/bash "$PATCH_SH" \
+  "$CV" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_8_face_dnn_regex_anchor.regex" \
+  "${PATCH_DIR}/fix_opencv_mcp/CV/fix_opencv_mcp_CV_8_face_dnn_regex_replacement.regex" \
+  --include-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker '# cv5_dnn_compat: OpenCV 5 has no readNetFromCaffe; use YuNet ONNX.' \
+  --label 'face dnn regex' \
+  || fail "patch failed: face dnn regex"
 
 for f in "$CV" "$VIDEO"; do
   grep -Fq 'cv5_dnn_compat' "$f" \
@@ -461,6 +325,22 @@ fi
 if grep -Fq 'cv2.dnn.readNetFromCaffe' "$CV"; then
   fail "readNetFromCaffe calls still present"
 fi
+
+# --- B-09: HoughLinesP shape changed in OpenCV 5 ---------------------------
+# OpenCV 5 returns (N, 4) rather than (N, 1, 4), so unpacking line[0] fails.
+# ravel() accepts both shapes and keeps the legacy line fields unchanged.
+IMAGE_PROCESSING="$VENV_SITE/opencv_mcp_server/image_processing.py"
+[ -f "$IMAGE_PROCESSING" ] || fail "opencv image_processing.py not found at $IMAGE_PROCESSING"
+/bin/bash "$PATCH_SH" \
+  "$IMAGE_PROCESSING" \
+  "${PATCH_DIR}/fix_opencv_mcp/IMAGE_PROCESSING/fix_opencv_mcp_IMAGE_PROCESSING_1_lines_p_ravel_anchor.txt" \
+  "${PATCH_DIR}/fix_opencv_mcp/IMAGE_PROCESSING/fix_opencv_mcp_IMAGE_PROCESSING_1_lines_p_ravel_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# WORKBUDDY_OPENCV_LINES_P_FIX: OpenCV 5 returns (N, 4).' \
+  --label 'lines p ravel' \
+  || fail "patch failed: lines p ravel"
+grep -Fq 'WORKBUDDY_OPENCV_LINES_P_FIX' "$IMAGE_PROCESSING" \
+  || fail "OpenCV HoughLinesP shape patch did not land"
 
 # --- Models: pinned ONNX files with checksums ------------------------------
 MODEL_DIR="${HOME}/.local/share/opencv-mcp-models"
@@ -508,4 +388,27 @@ faces = detect_faces_yunet(detector, image)
 print(f"OK: ONNX DNN smoke test: {len(boxes)} boxes, {len(faces)} faces")
 PY
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching opencv-mcp-server."
+"${VIRTUAL_ENV}/bin/python3" - <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: E501, LN001, TRY003
+# pylint: disable=invalid-name,line-too-long,no-member
+"""Verify find_shapes_tool(lines_p) on synthetic straight edges."""
+
+import cv2
+import numpy as np
+from opencv_mcp_server.image_processing import find_shapes_tool
+
+image = np.full((200, 300, 3), 255, dtype=np.uint8)
+cv2.line(image, (20, 40), (280, 40), (0, 0, 0), 2)
+cv2.line(image, (20, 160), (280, 160), (0, 0, 0), 2)
+path = "/tmp/wb_opencv_lines_p_smoke.png"
+cv2.imwrite(path, image)
+result = find_shapes_tool(
+    path, "lines_p", threshold=50, min_line_length=100, max_line_gap=5
+)
+if "error" in result or result.get("shape_count", 0) < 2:
+    raise SystemExit(f"FAIL: find_shapes_tool(lines_p) returned {result!r}")
+print(f"OK: find_shapes_tool(lines_p) found {result['shape_count']} lines")
+PY
+
+log "Done patching opencv-mcp-server."

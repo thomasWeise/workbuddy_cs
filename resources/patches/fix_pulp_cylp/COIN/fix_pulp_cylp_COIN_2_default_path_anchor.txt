@@ -1,0 +1,2 @@
+    def defaultPath(self):
+        return _default_cbc_executable()

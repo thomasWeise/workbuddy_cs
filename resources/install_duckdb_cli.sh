@@ -2,15 +2,10 @@
 # Install the DuckDB command-line client from the current upstream release.
 # The release tag and asset name are discovered at build time and are never pinned here.
 # A failed download or a failed smoke test aborts the build.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 BINDIR="${WB_DUCKDB_BINDIR:-/usr/local/bin}"
 API_URL="${WB_DUCKDB_RELEASES_API:-https://api.github.com/repos/duckdb/duckdb/releases/latest}"
@@ -45,7 +40,7 @@ ASSET_URL="$(jq -r '
 [ -n "$ASSET_URL" ] && [ "$ASSET_URL" != "null" ] \
   || fail "no DuckDB CLI asset for Linux amd64 was found in release $TAG"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Installing DuckDB CLI $TAG into $BINDIR."
+log "Installing DuckDB CLI $TAG into $BINDIR."
 MIRRORS="${WB_DUCKDB_MIRRORS:-${GITHUB_PROXY}https://github.com}"
 ASSET_NAME="${ASSET_URL##*/}"
 DOWNLOADED=0
@@ -55,7 +50,7 @@ for prefix in $MIRRORS direct; do
   else
     candidate="${prefix%/}/duckdb/duckdb/releases/download/${TAG}/${ASSET_NAME}"
   fi
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): Trying $candidate"
+  log "Trying $candidate"
   if curl -fsSL --connect-timeout 20 --max-time 240 --retry 2 --retry-all-errors \
        -o "$WORK/duckdb-archive" "$candidate"; then
     DOWNLOADED=1
@@ -93,4 +88,4 @@ case "$RESULT" in
   *) fail "the DuckDB CLI query result does not contain 42: $RESULT" ;;
 esac
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): OK: DuckDB CLI $TAG installed at $BINDIR/duckdb."
+log "OK: DuckDB CLI $TAG installed at $BINDIR/duckdb."

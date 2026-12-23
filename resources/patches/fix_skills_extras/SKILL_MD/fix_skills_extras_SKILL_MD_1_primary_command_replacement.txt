@@ -1,0 +1,1 @@
+python3 ~/.workbuddy/skills/nature-figure/scripts/auto_figure.py \

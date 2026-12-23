@@ -1,0 +1,3 @@
+# Declarations
+Color = EnumSort([red, green, blue])
+assign = Function(Object -> Color)

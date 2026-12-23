@@ -1,0 +1,2 @@
+        if kwargs.get("use_mps", True) and lp.sense == constants.LpMaximize:
+            self.flipStatsSense(stats)

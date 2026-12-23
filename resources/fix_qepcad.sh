@@ -1,14 +1,9 @@
 #!/bin/bash -
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if an uninitialized variable is used
-set -o errexit   # set -e : exit the script if any statement returns a non-true value
-
-fail() {
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 if [ "$(id -u)" -ne 0 ] && [ "${WB_QEPCAD_ALLOW_USER:-0}" != "1" ]; then
   fail "fix_qepcad.sh must run as root"
@@ -23,9 +18,9 @@ BATCH="${WB_QEPCAD_BATCH:-$(dirname "$WRAPPER")/qepcad-batch}"
 if [ -e "$WRAPPER" ]; then
   grep -Fq "$MARKER" "$WRAPPER" \
     || fail "$WRAPPER already exists without the expected marker; review it before rebuilding"
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): QEPCAD wrapper is already installed."
+  log "QEPCAD wrapper is already installed."
 else
-  echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing bounded EOF-aware QEPCAD wrapper."
+  log "Installing bounded EOF-aware QEPCAD wrapper."
   cat > "$WRAPPER" <<'EOF'
 #!/bin/bash
 # fix_qepcad.sh: EOF-aware wrapper
@@ -57,7 +52,7 @@ EOF
   chmod 0755 "$WRAPPER"
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Installing the QEPCAD batch driver."
+log "Installing the QEPCAD batch driver."
 cat > "$BATCH" <<'EOF'
 #!/usr/bin/env bash
 # Drive one QEPCAD B quantifier elimination from the command line.
@@ -105,7 +100,7 @@ fi
 LOG="$(mktemp /tmp/qepcad-fix.XXXXXX)"
 trap 'rm -f "$LOG"' EXIT
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running QEPCAD explicit-quit smoke test."
+log "Running QEPCAD explicit-quit smoke test."
 if printf '%s\n' \
     '[tiny test]' \
     '(x)' \
@@ -121,7 +116,7 @@ else
   fail "QEPCAD explicit-quit smoke test failed with exit code $rc"
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running QEPCAD raw-EOF smoke test."
+log "Running QEPCAD raw-EOF smoke test."
 if printf '%s\n' \
     '[tiny test]' \
     '(x)' \
@@ -139,7 +134,7 @@ else
   fail "QEPCAD raw-EOF smoke test failed or hung with exit code $rc"
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Running QEPCAD batch smoke test."
+log "Running QEPCAD batch smoke test."
 if "$BATCH" '(E x)[x = 3].' >"$LOG" 2>&1; then
   grep -Fq 'TRUE' "$LOG" \
     || { tail -40 "$LOG" >&2; fail "QEPCAD batch smoke test did not reach a solution"; }
@@ -149,4 +144,4 @@ else
   fail "QEPCAD batch smoke test failed with exit code $rc"
 fi
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Done applying the QEPCAD fix."
+log "Done applying the QEPCAD fix."

@@ -1,15 +1,14 @@
 #!/bin/bash -
 # Patch maven_decoder_mcp for recursive artifact listing and robust Java method parsing.
 # Both replacements are span-exact between unique anchors and fail if anchors drift.
-set -o pipefail
-set -o errtrace
-set -o nounset
-set -o errexit
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+[ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
@@ -18,159 +17,47 @@ VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.
 TARGET="$VENV_SITE/maven_decoder_mcp/maven_decoder_server.py"
 MARKER="WORKBUDDY_MAVEN_DECODER_FIX"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Patching maven_decoder_mcp in $TARGET."
+log "Patching maven_decoder_mcp in $TARGET."
 [ -f "$TARGET" ] || fail "maven_decoder_server.py not found at $TARGET"
 
-"${VIRTUAL_ENV}/bin/python3" - "$TARGET" <<'PY'
-# ruff: noqa: RUF100
-# flake8: noqa: E501, LN001, LN002, TRY003
-# pylint: disable=line-too-long
-"""Patch H3 and H5 in maven_decoder_server.py using exact span anchors."""
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_maven_decoder/TARGET/fix_maven_decoder_TARGET_1_list_artifacts_anchor.regex" \
+  "${PATCH_DIR}/fix_maven_decoder/TARGET/fix_maven_decoder_TARGET_1_list_artifacts_replacement.regex" \
+  --omit-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker '# WORKBUDDY_MAVEN_DECODER_FIX: walk jars recursively to support multi-segment groups.' \
+  --label 'list artifacts' \
+  || fail "patch failed: list artifacts"
 
-import pathlib
-import sys
-
-MARKER = "WORKBUDDY_MAVEN_DECODER_FIX"
-LIST_START = "    async def _list_artifacts(self,"
-LIST_END = "    def _path_to_group_id(self, path: Path) -> str:"
-LIST_OLD_BODY = "group_dirs = [p for p in self.maven_home.iterdir() if p.is_dir()]"
-METHODS_START = "    def _extract_methods_from_source(self, source_code: str,"
-METHODS_END = "    async def _extract_source_code_internal(self, jar_path: Path, class_name: str) -> Optional[str]:"
-METHODS_OLD_BODY = "method_pattern_regex = re.compile("
-
-LIST_REPLACEMENT = '''    async def _list_artifacts(self, group_id: Optional[str] = None,
-                              artifact_id: Optional[str] = None,
-                              version: Optional[str] = None,
-                              limit: int = 50,
-                              page: int = 1,
-                              items_per_page: int = 20) -> List[TextContent]:
-        """List Maven artifacts with optional filtering."""
-        # WORKBUDDY_MAVEN_DECODER_FIX: walk jars recursively to support multi-segment groups.
-        try:
-            artifacts_by_key: Dict[tuple, Dict[str, Any]] = {}
-            for jar_path in sorted(self.maven_home.rglob("*.jar")):
-                version_dir = jar_path.parent
-                artifact_dir = version_dir.parent
-                group_path = version_dir.parent.parent
-                if not group_path.is_relative_to(self.maven_home) or group_path == self.maven_home:
-                    continue
-                candidate_group = self._path_to_group_id(group_path)
-                candidate_artifact = artifact_dir.name
-                candidate_version = version_dir.name
-                if group_id and group_id not in candidate_group:
-                    continue
-                if artifact_id and artifact_id not in candidate_artifact:
-                    continue
-                if version and version not in candidate_version:
-                    continue
-                key = (candidate_group, candidate_artifact, candidate_version)
-                entry = artifacts_by_key.get(key)
-                if entry is None:
-                    entry = {
-                        "group_id": candidate_group,
-                        "artifact_id": candidate_artifact,
-                        "version": candidate_version,
-                        "jar_files": [],
-                        "path": str(version_dir),
-                    }
-                    artifacts_by_key[key] = entry
-                entry["jar_files"].append(jar_path.name)
-            result = {
-                "total_found": len(artifacts_by_key),
-                "artifacts": list(artifacts_by_key.values())[:limit],
-            }
-            logger.info(f"Found {len(artifacts_by_key)} artifacts matching criteria")
-            return [TextContent(type="text", text=json.dumps(result, indent=2))]
-        except Exception as e:
-            return [TextContent(type="text", text=f"Error listing artifacts: {str(e)}")]
-
-'''
-
-METHODS_REPLACEMENT = '''    def _extract_methods_from_source(self, source_code: str,
-                                     method_pattern: Optional[str] = None,
-                                     max_methods: int = 10) -> List[Dict[str, Any]]:
-        """Extract method information from Java source code."""
-        # WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers and balance braces from signature.
-        method_re = re.compile(
-            r"^\\s*((?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\\s+)*)"
-            r"(?:<[^>]+>\\s+)?"
-            r"([A-Za-z_]\\w*(?:<[^>]*>)?(?:\\[\\])?)\\s+"
-            r"([A-Za-z_]\\w*)\\s*\\([^)]*\\)\\s*(?:throws\\s+[\\w.,\\s]+)?\\{"
-        )
-        methods: List[Dict[str, Any]] = []
-        lines = source_code.split("\\n")
-        index = 0
-        while index < len(lines):
-            line = lines[index]
-            stripped = line.strip()
-            if not stripped or stripped.startswith(("//", "/*", "*", "@")):
-                index += 1
-                continue
-            match = method_re.match(line)
-            if not match:
-                index += 1
-                continue
-            modifiers = match.group(1).strip()
-            return_type = match.group(2)
-            name = match.group(3)
-            if method_pattern and not re.search(method_pattern, name):
-                index += 1
-                continue
-            body_lines = [line]
-            brace_count = line.count("{") - line.count("}")
-            cursor = index + 1
-            while brace_count > 0 and cursor < len(lines):
-                body_lines.append(lines[cursor])
-                brace_count += lines[cursor].count("{") - lines[cursor].count("}")
-                cursor += 1
-            methods.append({
-                "name": name,
-                "return_type": return_type,
-                "modifiers": modifiers,
-                "signature": stripped,
-                "start_line": index + 1,
-                "end_line": cursor,
-                "body": "\\n".join(body_lines),
-            })
-            index = cursor
-            if len(methods) >= max_methods:
-                break
-        return methods
-
-'''
-
-
-def replace_span_once(text: str, start: str, end: str, replacement: str, label: str) -> str:
-    """Replace the region between two unique anchors and abort on anchor drift."""
-    start_count = text.count(start)
-    if start_count != 1:
-        raise SystemExit(f"FAIL: {label} start anchor found {start_count} times; expected exactly 1")
-    end_count = text.count(end)
-    if end_count != 1:
-        raise SystemExit(f"FAIL: {label} end anchor found {end_count} times; expected exactly 1")
-    head, rest = text.split(start, 1)
-    _, tail = rest.split(end, 1)
-    return head + replacement + end + tail
-
-
-path = pathlib.Path(sys.argv[1])
-source = path.read_text(encoding="utf-8")
-if MARKER in source:
-    if source.count(MARKER) != 2 or LIST_OLD_BODY in source or METHODS_OLD_BODY in source:
-        raise SystemExit("FAIL: partial or inconsistent maven_decoder fix detected")
-    print("OK: maven_decoder fix already present")
-    raise SystemExit(0)
-source = replace_span_once(source, LIST_START, LIST_END, LIST_REPLACEMENT, "_list_artifacts")
-source = replace_span_once(
-    source, METHODS_START, METHODS_END, METHODS_REPLACEMENT, "_extract_methods_from_source"
-)
-path.write_text(source, encoding="utf-8")
-print("OK: maven_decoder fix applied")
-PY
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_maven_decoder/TARGET/fix_maven_decoder_TARGET_2_extract_methods_anchor.regex" \
+  "${PATCH_DIR}/fix_maven_decoder/TARGET/fix_maven_decoder_TARGET_2_extract_methods_replacement.regex" \
+  --omit-trailing-newline \
+  --anchor-is-regex \
+  --regex-dotall \
+  --marker 'WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers, qualified' \
+  --label 'extract methods' \
+  || fail "patch failed: extract methods"
 
 [ "$(grep -cF "$MARKER" "$TARGET")" -ge 2 ] || fail "maven_decoder patch did not land"
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Running maven_decoder functional smoke test."
+log "Patching maven_decoder interface and abstract method declarations in $TARGET."
+/bin/bash "$PATCH_SH" \
+  "$TARGET" \
+  "${PATCH_DIR}/fix_maven_decoder/TARGET/fix_maven_decoder_TARGET_3_interface_abstract_regex_anchor.txt" \
+  "${PATCH_DIR}/fix_maven_decoder/TARGET/fix_maven_decoder_TARGET_3_interface_abstract_regex_replacement.txt" \
+  --include-trailing-newline \
+  --marker '# WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers, qualified' \
+  --label 'interface abstract regex' \
+  || fail "patch failed: interface abstract regex"
+
+grep -Fq 'WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers, qualified' "$TARGET" \
+  || fail "maven_decoder interface/abstract method patch did not land"
+
+log "Running maven_decoder functional smoke test."
 "${VIRTUAL_ENV}/bin/python3" - "$VENV_SITE" <<'PY'
 # ruff: noqa: RUF100
 # flake8: noqa: E402, E501, LN001, LN002, TRY003
@@ -200,6 +87,15 @@ JAVA_SOURCE = """public class Greeter {
 }
 """
 
+JAVAP_SOURCE = """public interface javax.inject.Provider<T extends java.lang.Object>
+{
+  public abstract T get();
+    descriptor: ()Ljava/lang/Object;
+  public static java.lang.String clean(java.lang.String);
+    descriptor: (Ljava/lang/String;)Ljava/lang/String;
+}
+"""
+
 with tempfile.TemporaryDirectory(prefix="fix_maven_decoder_") as tmp:
     repo = Path(tmp)
     version_dir = repo / "org" / "slf4j" / "slf4j-api" / "1.7.36"
@@ -214,7 +110,9 @@ with tempfile.TemporaryDirectory(prefix="fix_maven_decoder_") as tmp:
         raise SystemExit(f"FAIL: deduplicated listing wrong: {payload!r}")
     item = payload["artifacts"][0]
     if (item["group_id"], item["artifact_id"], item["version"]) != (
-        "org.slf4j", "slf4j-api", "1.7.36",
+        "org.slf4j",
+        "slf4j-api",
+        "1.7.36",
     ):
         raise SystemExit(f"FAIL: multi-segment group not reconstructed: {item!r}")
     if len(item["jar_files"]) != 2:
@@ -232,7 +130,10 @@ if (greet["start_line"], greet["end_line"]) != (2, 2):
     raise SystemExit(f"FAIL: greet line span wrong: {greet!r}")
 if greet["modifiers"] != "public static" or greet["return_type"] != "void":
     raise SystemExit(f"FAIL: greet modifiers or return type wrong: {greet!r}")
-if 'System.out.println("hi");' not in greet["body"] or greet["signature"] not in greet["body"]:
+if (
+    'System.out.println("hi");' not in greet["body"]
+    or greet["signature"] not in greet["body"]
+):
     raise SystemExit(f"FAIL: greet body missing signature or statement: {greet!r}")
 main = by_name["main"]
 if (main["start_line"], main["end_line"]) != (3, 3) or "greet();" not in main["body"]:
@@ -243,7 +144,18 @@ if (multi["start_line"], multi["end_line"]) != (4, 8):
 filtered = server._extract_methods_from_source(JAVA_SOURCE, method_pattern="^main$")
 if [method["name"] for method in filtered] != ["main"]:
     raise SystemExit(f"FAIL: method_pattern filter failed: {filtered!r}")
+javap_methods = {
+    m["name"]: m for m in server._extract_methods_from_source(JAVAP_SOURCE)
+}
+if set(javap_methods) != {"get", "clean"}:
+    raise SystemExit(f"FAIL: javap/interface methods missing: {list(javap_methods)!r}")
+if javap_methods["get"]["modifiers"] != "public abstract":
+    raise SystemExit(f"FAIL: abstract modifiers wrong: {javap_methods['get']!r}")
+if javap_methods["get"]["start_line"] != javap_methods["get"]["end_line"]:
+    raise SystemExit(f"FAIL: declaration line span wrong: {javap_methods['get']!r}")
+if javap_methods["clean"]["return_type"] != "java.lang.String":
+    raise SystemExit(f"FAIL: qualified return type wrong: {javap_methods['clean']!r}")
 print("OK: maven_decoder H3 and H5 smoke tests passed")
 PY
 
-echo "$(date +'%Y-%m-%d %H:%M:%S'): Done patching maven_decoder_mcp."
+log "Done patching maven_decoder_mcp."

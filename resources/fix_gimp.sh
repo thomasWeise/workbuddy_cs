@@ -3,25 +3,20 @@
 # One-time, fail-visible setup: make GIMP Python plug-ins use ${VIRTUAL_ENV}.
 # Run as root: the plug-in files below are owned by root.
 # Turn on strict error handling, so that the script fails as soon as something goes wrong.
-set -o pipefail  # trace ERR through pipes
-set -o errtrace  # trace ERR through 'time command' and other functions
-set -o nounset   # set -u : exit the script if an uninitialized variable is used
-set -o errexit   # set -e : exit the script if any statement returns a non-true value
-
-fail() {
-  echo "$(date +'%Y-%m-%d %H:%M:%S'): FAIL: $*" >&2
-  exit 1
-}
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 [ "$(id -u)" -eq 0 ] || fail "fix_gimp.sh must run as root"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Welcome to the GIMP fixer script."
+log "Welcome to the GIMP fixer script."
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 [ -x "${VIRTUAL_ENV}/bin/python3" ] \
   || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
 VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): VENV_SITE='$VENV_SITE'."
+log "VENV_SITE='$VENV_SITE'."
 SYS_SITE="/usr/lib/python3/dist-packages"
 PATCHED=0
 
@@ -105,5 +100,5 @@ done
 
 [ "$PATCHED" -eq 1 ] || fail "no GIMP files were patched; review/remove this fix"
 
-echo "$(date +'%0Y-%0m-%0d %0R:%0S'): Finished with the GIMP fixer script."
+log "Finished with the GIMP fixer script."
 exit 0
