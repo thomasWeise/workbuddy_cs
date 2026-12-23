@@ -9,7 +9,6 @@ source "$COMMON_SH"
 
 BINDIR="${WB_DUCKDB_BINDIR:-/usr/local/bin}"
 API_URL="${WB_DUCKDB_RELEASES_API:-https://api.github.com/repos/duckdb/duckdb/releases/latest}"
-GITHUB_PROXY="${GITHUB_PROXY:-}"
 
 for cmd in curl tar jq; do
   command -v "$cmd" >/dev/null 2>&1 || fail "required command '$cmd' is missing"
@@ -41,7 +40,7 @@ ASSET_URL="$(jq -r '
   || fail "no DuckDB CLI asset for Linux amd64 was found in release $TAG"
 
 log "Installing DuckDB CLI $TAG into $BINDIR."
-MIRRORS="${WB_DUCKDB_MIRRORS:-${GITHUB_PROXY}https://github.com}"
+MIRRORS="${WB_DUCKDB_MIRRORS:-$(github_proxy_url https://github.com)}"
 ASSET_NAME="${ASSET_URL##*/}"
 DOWNLOADED=0
 for prefix in $MIRRORS direct; do

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Verify that all selected WorkBuddy skills are installed and internally clean.
-set -Eeuo pipefail
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 HELPER="${SCRIPT_DIR}/skill_installer_lib.py"
@@ -28,15 +31,6 @@ BUILTIN_SKILLS=(
   buddy-image-processing
   buddy-multimodal-generation
 )
-
-log() {
-  printf '%s: %s\n' "$(date +'%0Y-%0m-%0d %0R:%0S')" "$*"
-}
-
-fail() {
-  printf '%s: FAIL: %s\n' "$(date +'%0Y-%0m-%0d %0R:%0S')" "$*" >&2
-  exit 1
-}
 
 verify_skill_path() {
   local path="$1"

@@ -56,7 +56,7 @@ if [ ! -d "${JULIA_MCP_DIR}/.git" ]; then
   mkdir -p "${JULIA_MCP_DIR}"
   git -C "${JULIA_MCP_DIR}" init
   git -C "${JULIA_MCP_DIR}" remote add origin \
-    "${GITHUB_PROXY:-}https://github.com/aplavin/julia-mcp.git"
+    "$(github_proxy_url "https://github.com/aplavin/julia-mcp.git")"
   git -C "${JULIA_MCP_DIR}" fetch --depth 1 origin "${JULIA_MCP_COMMIT}"
   git -C "${JULIA_MCP_DIR}" checkout --detach FETCH_HEAD
 else

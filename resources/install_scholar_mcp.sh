@@ -7,7 +7,7 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 # shellcheck source=/dev/null
 source "$COMMON_SH"
 
-REPO_URL="${GITHUB_PROXY:-}https://github.com/daisyluvr42/monad_scholarkit.git"
+REPO_URL="https://github.com/daisyluvr42/monad_scholarkit.git"
 REPO_DIR="${SCHOLAR_REPO_DIR:-${HOME}/monad_scholarkit}"
 MARKER='WORKBUDDY_SCHOLAR_MCP_INSTALL'
 MARKER_FILE="${HOME}/.workbuddy/${MARKER}"
@@ -52,7 +52,7 @@ if [ -d "$REPO_DIR" ]; then
   log "monad_scholarkit is already present."
 else
   log "Cloning monad_scholarkit into $REPO_DIR."
-  if ! git clone --depth 1 "$REPO_URL" "$REPO_DIR"; then
+  if ! ( git_clone "$REPO_URL" "$REPO_DIR" --label monad_scholarkit ); then
     log "Git clone failed, falling back to the source tarball."
     rm -rf "$REPO_DIR"
     TARBALL_URL="${SCHOLAR_TARBALL_URL:-https://codeload.github.com/daisyluvr42/monad_scholarkit/tar.gz/refs/heads/main}"

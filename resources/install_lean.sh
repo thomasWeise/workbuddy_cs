@@ -21,13 +21,13 @@ cd /tmp/ || fail "cannot change directory to /tmp/"
 # Glean had no flag or environment variable to skip that lookup.
 #
 # The SJTU mirror is tried first so builds inside China never need GitHub.
-# The GitHub fallback uses ${GITHUB_PROXY} exactly like the other downloads in
+# The GitHub fallback uses github_proxy_url exactly like the other downloads in
 # this script; when the proxy is empty the URL is used directly.
 ELAN_ASSET="elan-x86_64-unknown-linux-gnu.tar.gz"
 ELAN_SHA256="797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4"
 ELAN_URLS=(
   "https://mirror.sjtu.edu.cn/elan/elan/releases/download/${ELAN_VERSION}/${ELAN_ASSET}"
-  "${GITHUB_PROXY:-}https://github.com/leanprover/elan/releases/download/${ELAN_VERSION}/${ELAN_ASSET}"
+  "$(github_proxy_url "https://github.com/leanprover/elan/releases/download/${ELAN_VERSION}/${ELAN_ASSET}")"
 )
 
 log "Downloading elan ${ELAN_VERSION}."
@@ -87,7 +87,7 @@ log "Entering user's home directory."
 cd "${HOME}" || fail "cannot change directory to ${HOME}"
 
 log "Downloading mathlib4 from a (potentially domestic) git mirror."
-git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/leanprover-community/mathlib4"
+git_clone "https://github.com/leanprover-community/mathlib4" --label mathlib4
 cd mathlib4 || fail "cannot change directory to mathlib4"
 
 log "Loading cached mathlib4."

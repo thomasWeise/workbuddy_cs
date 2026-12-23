@@ -14,7 +14,7 @@ PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 PYTHON="${VIRTUAL_ENV}/bin/python3"
 [ -x "$PYTHON" ] || fail "venv python3 not found at $PYTHON"
-VENV_SITE="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$(venv_site "$PYTHON")"
 
 log "Now installing Sympy MCP."
 log "Entering temp folder."
@@ -26,7 +26,7 @@ if [ -e "$SRC" ] || [ -L "$SRC" ]; then
 fi
 
 log "Now cloning Sympy mcp server."
-git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/sdiehl/sympy-mcp.git" "$SRC"
+git_clone "https://github.com/sdiehl/sympy-mcp.git" "$SRC" --label sympy-mcp
 
 # Do the fail-fast fix before installing.
 SERVER="$SRC/server.py"

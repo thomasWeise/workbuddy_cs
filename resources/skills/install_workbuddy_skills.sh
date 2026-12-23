@@ -2,7 +2,10 @@
 # Install selected WorkBuddy skills from their original public sources.
 # This installer deliberately has no local-source path: third-party skill
 # content must not be vendored into the workbuddy_cs repository.
-set -Eeuo pipefail
+COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
+[ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$COMMON_SH"
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 HELPER="${SCRIPT_DIR}/skill_installer_lib.py"
@@ -11,16 +14,6 @@ USER_SKILLS_DIR="${HOME}/.workbuddy/skills"
 BUILTIN_SKILLS_DIR="/opt/WorkBuddy/resources/app.asar.unpacked/resources/plugins/workbuddy-builtin/skills"
 SKILLHUB_BASE="${SKILLHUB_BASE:-https://lightmake.site}"
 WORK_DIR=""
-GITHUB_PROXY="${GITHUB_PROXY:-}"
-
-log() {
-  printf '%s: %s\n' "$(date +'%0Y-%0m-%0d %0R:%0S')" "$*"
-}
-
-fail() {
-  printf '%s: FAIL: %s\n' "$(date +'%0Y-%0m-%0d %0R:%0S')" "$*" >&2
-  exit 1
-}
 
 cleanup() {
   if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
@@ -82,7 +75,7 @@ download_file() {
   esac
 
   case "$url" in
-    *github.com*) url="${GITHUB_PROXY}${url}" ;;
+    *github.com*) url="$(github_proxy_url "$url")" ;;
   esac
   curl -fsSL --retry 3 --retry-delay 1 "$url" -o "$destination"
 }

@@ -28,7 +28,7 @@ This makes it practical to ask WorkBuddy to implement an algorithm, verify a pro
 This is an unofficial Docker image.
 It is not endorsed or supported by Tencent or WorkBuddy.**
 
-The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.23`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
+The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.23b`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
 It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
@@ -258,7 +258,7 @@ Use [NetworkX](https://networkx.org) alongside python-igraph for graph creation,
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
 For plots and tabular data, use [matplotlib](https://matplotlib.org) for general plotting, [seaborn](https://seaborn.pydata.org) for statistical graphics, [pandas](https://pandas.pydata.org) for in-memory tabular data, [Polars](https://pola.rs) for fast DataFrame work, and [openpyxl](https://openpyxl.readthedocs.io) and [odfpy](https://pypi.org/project/odfpy) for Excel and OpenDocument spreadsheets.
-[DuckDB](https://duckdb.org) provides SQL-style analytics directly over local CSV, Parquet, and JSON files without setting up a database server; no separate DuckDB CLI is installed.
+[DuckDB](https://duckdb.org) provides SQL-style analytics directly over local CSV, Parquet, and JSON files without setting up a database server.
 For reproducible experiment configuration, use [Hydra](https://hydra.cc) with [OmegaConf](https://omegaconf.readthedocs.io) to compose structured configurations from YAML files and command-line overrides.
 For hyperparameter and black-box optimization, use [Optuna](https://optuna.org) to run parameter studies and inspect promising configurations.
 Use [urllib3](https://urllib3.readthedocs.io) and [certifi](https://certifi.readthedocs.io) for robust HTTP access with up-to-date CA certificates, and [defusedxml](https://pypi.org/project/defusedxml) when XML from untrusted sources must be parsed safely.

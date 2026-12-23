@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.23
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.23b
 
 # Restore the working directory to root.
 WORKDIR /

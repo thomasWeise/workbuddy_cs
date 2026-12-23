@@ -12,7 +12,7 @@ PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
 PYTHON="${VIRTUAL_ENV}/bin/python3"
 [ -x "$PYTHON" ] || fail "venv python3 not found at $PYTHON"
-VENV_SITE="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$(venv_site "$PYTHON")"
 GRAPHICX_MARKER='install_latex_mcp.sh: graphicx is added by insert_figure'
 
 log "Now installing MCP-LaTeX-Server."
@@ -21,7 +21,7 @@ cd "$VENV_SITE" || fail "cannot change directory to $VENV_SITE"
 log "Now cloning the server."
 [ ! -e mcp-latex-server ] || fail "mcp-latex-server already exists in $VENV_SITE"
 [ ! -e latex_server ] || fail "latex_server already exists in $VENV_SITE"
-git clone --depth 1 "${GITHUB_PROXY:-}https://github.com/RobertoDure/mcp-latex-server.git" mcp-latex-server
+git_clone "https://github.com/RobertoDure/mcp-latex-server.git" mcp-latex-server --label mcp-latex-server
 
 # Do the fail-fast fixes before installing.
 SRC="$VENV_SITE/mcp-latex-server"

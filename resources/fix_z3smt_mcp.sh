@@ -66,6 +66,7 @@ if [ -f "$TRANSLATOR" ]; then
     "${PATCH_DIR}/fix_z3smt_mcp/TRANSLATOR/fix_z3smt_mcp_TRANSLATOR_1_distinct_regex_anchor.txt" \
     "${PATCH_DIR}/fix_z3smt_mcp/TRANSLATOR/fix_z3smt_mcp_TRANSLATOR_1_distinct_regex_replacement.txt" \
     --omit-trailing-newline \
+    --expected-count 2 \
     --marker 'r"Distinct\(\[([a-zA-Z0-9_]+):([a-zA-Z0-9_]+)"' \
     --label 'distinct regex' \
     || fail "patch failed: distinct regex"
@@ -75,6 +76,7 @@ if [ -f "$TRANSLATOR" ]; then
     "${PATCH_DIR}/fix_z3smt_mcp/TRANSLATOR/fix_z3smt_mcp_TRANSLATOR_2_exists_forall_regex_anchor.txt" \
     "${PATCH_DIR}/fix_z3smt_mcp/TRANSLATOR/fix_z3smt_mcp_TRANSLATOR_2_exists_forall_regex_replacement.txt" \
     --omit-trailing-newline \
+    --expected-count 2 \
     --marker 'r"(Exists|ForAll)\(\[([a-zA-Z0-9_]+):([a-zA-Z0-9_]+)"' \
     --label 'exists forall regex' \
     || fail "patch failed: exists forall regex"

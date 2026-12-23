@@ -10,8 +10,7 @@ CVC5_VERSION="${CVC5_VERSION:-cvc5-1.5.0}"
 log "Now installing cvc5 '$CVC5_VERSION' from source."
 
 log "Cloning cvc5."
-git clone --depth 1 --branch "$CVC5_VERSION" \
-  "${GITHUB_PROXY:-}https://github.com/cvc5/cvc5.git" /opt/cvc5
+git_clone "https://github.com/cvc5/cvc5.git" /opt/cvc5 --branch "$CVC5_VERSION" --label cvc5
 
 cd /opt/cvc5 || fail "cannot change directory to /opt/cvc5"
 

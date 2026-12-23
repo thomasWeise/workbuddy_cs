@@ -10,7 +10,7 @@ PRISM_VERSION="${PRISM_VERSION:-v4.12}"
 log "Now installing PRISM, version '$PRISM_VERSION'."
 
 log "Cloning PRISM from GitHub."
-git clone --depth 1 --branch "$PRISM_VERSION" "${GITHUB_PROXY:-}https://github.com/prismmodelchecker/prism.git" /opt/prism
+git_clone "https://github.com/prismmodelchecker/prism.git" /opt/prism --branch "$PRISM_VERSION" --label prism
 
 log "Entering working directory."
 cd /opt/prism/prism || fail "cannot change directory to /opt/prism/prism"

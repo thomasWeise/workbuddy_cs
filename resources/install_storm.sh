@@ -9,7 +9,7 @@ source "$COMMON_SH"
 log "Now installing Storm."
 
 log "Cloning Storm from GitHub."
-git clone -b stable --depth 1 "${GITHUB_PROXY:-}https://github.com/moves-rwth/storm.git" /opt/storm
+git_clone "https://github.com/moves-rwth/storm.git" /opt/storm --branch stable --label storm
 
 log "Create necessary directory."
 mkdir -p /opt/storm/build
