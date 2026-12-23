@@ -12,10 +12,7 @@ source "$COMMON_SH"
 
 log "Welcome to the clangd MCP server fixer script."
 
-[ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
-[ -x "${VIRTUAL_ENV}/bin/python3" ] \
-  || fail "venv python3 not found at ${VIRTUAL_ENV}/bin/python3"
-VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$(venv_site)"
 log "VENV_SITE='$VENV_SITE'."
 TARGET="$VENV_SITE/clangd_mcp/server.py"
 PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"

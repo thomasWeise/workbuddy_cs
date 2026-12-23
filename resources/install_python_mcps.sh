@@ -14,7 +14,7 @@ if [ -z "${VIRTUAL_ENV:-}" ] || [ ! -x "${VIRTUAL_ENV}/bin/python3" ]; then
 fi
 
 log "Getting virtual environment site."
-VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$(venv_site)"
 export VENV_SITE
 log "Virtual environment site is '$VENV_SITE'."
 

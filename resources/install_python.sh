@@ -60,7 +60,7 @@ for name in mpfi_compat.py passagemath_compat.py; do
   [ -f "$COMPAT_DIR/$name" ] \
     || fail "compatibility module $name not found at $COMPAT_DIR/$name"
 done
-VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$(venv_site)"
 cp "$COMPAT_DIR/mpfi_compat.py" "$VENV_SITE/mpfi.py"
 cp "$COMPAT_DIR/passagemath_compat.py" "$VENV_SITE/passagemath.py"
 "${VIRTUAL_ENV}/bin/python3" - <<'PY' || fail "Python compatibility shim smoke test failed"

@@ -19,7 +19,7 @@ for skill in interpreting-errors setup; do
   [ -s "${SKILLS_SRC}/${skill}.md" ] || fail "offline skill file missing: ${skill}.md"
 done
 
-VENV_SITE="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+VENV_SITE="$(venv_site)"
 SKILLS_TARGET="${VENV_SITE}/skills"
 
 log "Installing offline papers skills into $SKILLS_TARGET."
