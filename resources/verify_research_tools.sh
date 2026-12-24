@@ -286,12 +286,20 @@ for name in autoreconf automake aclocal autoheader autoconf libtoolize libtool; 
     || fail "autotools wrapper '$wrapper' missing marker"
 done
 
+# WorkBuddy's CLI sets CODEBUDDY_SAFE_DELETE_BIN_DIR for its shell subprocesses,
+# but the post-build verification session launches verify_cs_inner.sh directly
+# without the CLI. Set the shim's bin directory explicitly so the two checks
+# below exercise WorkBuddy's real shell-runtime environment deterministically.
+WB_SHELL_ENV="/opt/WorkBuddy/resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/shell-runtime-bash-env.sh"
+WB_SAFE_DELETE_BIN_DIR="$(dirname "$WB_SHELL_ENV")/safe-bin"
+
 # Plain Autotools commands under the helper must use native rm without safe-delete warnings.
 AUTO_ENV_WORK="$(mktemp -d "$WORK/auto-env.XXXXXX")"
 printf 'AC_INIT([wb-env], [1.0])\nAM_INIT_AUTOMAKE([foreign])\nAC_PROG_CC\nAC_CONFIG_FILES([Makefile])\nAC_OUTPUT\n' \
   > "$AUTO_ENV_WORK/configure.ac"
 printf 'bin_PROGRAMS = wb_env\nwb_env_SOURCES = wb_env.c\n' > "$AUTO_ENV_WORK/Makefile.am"
 printf 'int main(void) { return 0; }\n' > "$AUTO_ENV_WORK/wb_env.c"
+CODEBUDDY_SAFE_DELETE_BIN_DIR="$WB_SAFE_DELETE_BIN_DIR" \
 BASH_ENV="$AUTOTOOLS_BASH_ENV" \
   bash -c "cd '$AUTO_ENV_WORK' && echo RM=\$(command -v rm) && autoreconf -i && ./configure && make" \
   > "$WORK/auto-env.out" 2>&1 \
@@ -303,9 +311,9 @@ if grep -Fq 'safe-delete' "$WORK/auto-env.out"; then
 fi
 [ -x "$AUTO_ENV_WORK/wb_env" ] || fail "automatic wb-autotools BASH_ENV did not produce wb_env"
 # Non-Autotools commands must keep WorkBuddy's safe-delete shim.
-WB_SHELL_ENV="/opt/WorkBuddy/resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/shell-runtime-bash-env.sh"
 if [ -f "$WB_SHELL_ENV" ]; then
-  BASH_ENV="$AUTOTOOLS_BASH_ENV" bash -c 'type -t rm' > "$WORK/auto-env-rmtype.out" 2>&1 \
+  CODEBUDDY_SAFE_DELETE_BIN_DIR="$WB_SAFE_DELETE_BIN_DIR" \
+    BASH_ENV="$AUTOTOOLS_BASH_ENV" bash -c 'type -t rm' > "$WORK/auto-env-rmtype.out" 2>&1 \
     || fail "BASH_ENV helper shell check failed"
   grep -Fqx 'function' "$WORK/auto-env-rmtype.out" \
     || fail "BASH_ENV helper disabled safe-delete for non-Autotools commands"
