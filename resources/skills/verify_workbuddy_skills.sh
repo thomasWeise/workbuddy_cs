@@ -8,6 +8,7 @@ source "$COMMON_SH"
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 HELPER="${SCRIPT_DIR}/skill_installer_lib.py"
 DEPS="${SCRIPT_DIR}/verify_skill_dependencies.py"
+REFS="${SCRIPT_DIR}/verify_skill_references.py"
 MANIFEST="${SCRIPT_DIR}/manifest.tsv"
 USER_SKILLS_DIR="${HOME}/.workbuddy/skills"
 SCHOLAR_SCRIPT="${HOME}/monad_scholarkit/mcp/scholar.py"
@@ -54,6 +55,7 @@ verify_skill_extras() {
   local script
   case "$name" in
     scholar-workflow)
+      local check_dir
       "$PYTHON_BIN" "$target/run_auto_report.py" --help >/dev/null \
         || fail "scholar-workflow report script is not runnable"
       "$PYTHON_BIN" "$target/run_tableone_boxplot.py" --help >/dev/null \
@@ -62,25 +64,119 @@ verify_skill_extras() {
         [ -s "$target/references/$reference" ] \
           || fail "scholar-workflow reference is missing: $reference"
       done
+      for script in "$target/run_auto_report.py" "$target/run_tableone_boxplot.py"; do
+        if grep -Eq 'C:[/\\]Users[/\\]asus' "$script"; then
+          fail "scholar-workflow script still has hard-coded Windows paths: $script"
+        fi
+        grep -Fq 'from pathlib import Path' "$script" \
+          || fail "scholar-workflow script has no portable path handling: $script"
+      done
       [ -s "$SCHOLAR_SCRIPT" ] \
         || fail "scholar-workflow installer is missing: $SCHOLAR_SCRIPT"
       "$PYTHON_BIN" "$SCHOLAR_SCRIPT" --help >/dev/null 2>&1 \
         || fail "scholar-workflow installer is not runnable"
+      check_dir="$(mktemp -d)" || fail "cannot create scholar-workflow check directory"
+      SCHOLAR_OUTPUT_DIR="$check_dir" "$PYTHON_BIN" "$target/run_auto_report.py" \
+        --csv "$target/sample_clinical.csv" > "$check_dir/report.log" 2>&1 \
+        || { cat "$check_dir/report.log" >&2; rm -rf "$check_dir"; \
+             fail "scholar-workflow auto report did not run"; }
+      [ -s "$check_dir/auto_report.md" ] \
+        || { rm -rf "$check_dir"; fail "scholar-workflow auto report was not written"; }
+      SCHOLAR_OUTPUT_DIR="$check_dir" "$PYTHON_BIN" "$target/run_tableone_boxplot.py" \
+        --csv "$target/sample_clinical.csv" > "$check_dir/box.log" 2>&1 \
+        || { cat "$check_dir/box.log" >&2; rm -rf "$check_dir"; \
+             fail "scholar-workflow table/boxplot script did not run"; }
+      [ -s "$check_dir/figures/box_outcome.png" ] \
+        || { rm -rf "$check_dir"; fail "scholar-workflow box plot was not written"; }
+      rm -rf "$check_dir"
       ;;
     statistical-analysis-advisor)
       "$PYTHON_BIN" "$target/scripts/main.py" >/dev/null \
         || fail "statistical-analysis-advisor script is not runnable"
       ;;
     latex-writer)
+      local check_dir
       for script in "$target"/scripts/*.py; do
         "$PYTHON_BIN" -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$script" \
           || fail "latex-writer script has invalid syntax: $script"
       done
+      grep -Fq 'from body_builder import BodyBuilder' "$target/scripts/latex_generator.py" \
+        || fail "latex-writer generator does not import BodyBuilder"
+      [ "$(grep -Fc 'from body_builder import BodyBuilder' \
+        "$target/scripts/latex_generator.py")" -eq 1 ] \
+        || fail "latex-writer BodyBuilder import was applied more than once"
+      grep -Fq 'from __future__ import annotations' "$target/scripts/body_builder.py" \
+        || fail "latex-writer circular import repair is missing"
+      grep -Fq 'template_id=args.template' "$target/scripts/latex_writer.py" \
+        || fail "latex-writer --template flag is still ignored"
+      grep -Fq 'fix_skills_extras.sh: single-pass escaping avoids corrupting' \
+        "$target/scripts/latex_generator.py" \
+        || fail "latex-writer single-pass escaping repair is missing"
+      grep -Fq 'fix_skills_extras.sh: moderncv requires \name in the preamble.' \
+        "$target/scripts/latex_generator.py" \
+        || fail "latex-writer moderncv preamble repair is missing"
+      grep -Fq 'fix_skills_extras.sh: moderncv has no abstract environment.' \
+        "$target/scripts/body_builder.py" \
+        || fail "latex-writer moderncv abstract repair is missing"
+      grep -Fq 'fix_skills_extras.sh: moderncv has no \appendix command.' \
+        "$target/scripts/body_builder.py" \
+        || fail "latex-writer moderncv appendix repair is missing"
+      PYTHONPATH="${target}/scripts${PYTHONPATH:+:${PYTHONPATH}}" \
+        "$PYTHON_BIN" -c 'import latex_generator, latex_writer' >/dev/null \
+        || fail "latex-writer modules cannot be imported together"
       command -v xelatex >/dev/null 2>&1 \
         || fail "latex-writer requires xelatex"
       PYTHONPATH="${target}/scripts${PYTHONPATH:+:${PYTHONPATH}}" \
         "$PYTHON_BIN" -c 'from pdf_builder import PDFBuilder; PDFBuilder()' >/dev/null \
         || fail "latex-writer PDF builder is not usable"
+      check_dir="$(mktemp -d)" || fail "cannot create latex-writer check directory"
+      cat > "$check_dir/content.json" <<'EOF'
+{"description":"IEEE Transactions research paper","title":"Verifier","authors":[{"name":"Tester"}],"abstract":"Test.","sections":[{"title":"Intro","content":"Hello world."}]}
+EOF
+      "$PYTHON_BIN" "$target/scripts/latex_writer.py" --template ieee-trans \
+        --output "$check_dir/document.pdf" --content "$check_dir/content.json" \
+        > "$check_dir/writer.log" 2>&1 \
+        || { cat "$check_dir/writer.log" >&2; rm -rf "$check_dir"; \
+             fail "latex-writer document generation failed"; }
+      [ -s "$check_dir/document.pdf" ] \
+        || { rm -rf "$check_dir"; fail "latex-writer did not produce a PDF"; }
+      grep -Fq 'IEEEtran' "$check_dir/document.tex" \
+        || { rm -rf "$check_dir"; fail "latex-writer --template was not honored"; }
+      "$PYTHON_BIN" - "$target/scripts" <<'PY' \
+        || { rm -rf "$check_dir"; fail "latex-writer template coverage failed"; }
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member,import-error
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from latex_generator import LaTeXGenerator  # type: ignore[import-not-found]
+from latex_writer import LaTeXWriter  # type: ignore[import-not-found]
+from template_manager import TemplateManager  # type: ignore[import-not-found]
+
+content = {
+    "title": "Verifier",
+    "authors": [{"name": "Ada Lovelace"}],
+    "abstract": "50% & $x^2$ # _ { } ~",
+    "sections": [{"title": "Intro", "content": "Hello 100% & $a_1$."}],
+    "appendices": [{"title": "Extra", "content": "More."}],
+    "bibliography": [{"entry": "A. Author, A paper, 2026."}],
+}
+writer = LaTeXWriter()
+document = writer._build_document_structure(content)
+for template in TemplateManager().list_templates():
+    latex = LaTeXGenerator(template).generate(document)
+    assert "\\begin{document}" in latex, template.id
+    assert "\\end{document}" in latex, template.id
+    result = writer.create_document("test", content, template_id=template.id)
+    assert result["success"], (template.id, result["error_message"])
+    assert result["pdf_bytes"], template.id
+print("OK: all latex-writer templates generate documents")
+PY
+      rm -rf "$check_dir"
       ;;
     nature-figure)
       "$PYTHON_BIN" -c 'import matplotlib.pyplot, numpy' >/dev/null 2>&1 \
@@ -157,4 +253,5 @@ log "OK: $added_count added skills are present"
 log "OK: skill-specific checks passed"
 
 "$PYTHON_BIN" "$DEPS" || fail "Python skill dependencies are incomplete"
+"$PYTHON_BIN" "$REFS" || fail "transitive skill reference verification failed"
 log "OK: WorkBuddy skill verification passed"

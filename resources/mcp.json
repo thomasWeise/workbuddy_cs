@@ -110,7 +110,7 @@
       "env": {
         "HOME": "${HOME}",
         "PATH": "${PATH}",
-        "LATEX_SERVER_BASE_PATH": "/workspace"
+        "LATEX_SERVER_BASE_PATH": "${WORKBUDDY_WORKSPACE_ROOTS}"
       },
       "disabled": false
     },
@@ -133,7 +133,8 @@
       ],
       "env": {
         "HOME": "${HOME}",
-        "PATH": "${PATH}"
+        "PATH": "${PATH}",
+        "JUPYMCP_WORKSPACE_ROOTS": "${WORKBUDDY_WORKSPACE_ROOTS}"
       },
       "disabled": false
     },

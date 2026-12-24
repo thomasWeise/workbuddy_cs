@@ -28,7 +28,7 @@ This makes it practical to ask WorkBuddy to implement an algorithm, verify a pro
 This is an unofficial Docker image.
 It is not endorsed or supported by Tencent or WorkBuddy.**
 
-The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.23b`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
+The image is based on our [plain WorkBuddy image](https://thomasweise.github.io/workbuddy_plain), currently `ghcr.io/thomasweise/workbuddy_plain:v2026.12.24`, which provides the active Python virtual environment and the WorkBuddy and Firefox installations.
 It is intended for use in particular with [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) installations.
 It should [not be used in rootful Docker environments](https://thomasweise.github.io/workbuddy_plain/#5-security-and-capability-notes).
 You can find the image at [`ghcr.io/thomasweise/workbuddy_cs`](https://github.com/thomasWeise/workbuddy_cs/pkgs/container/workbuddy_cs).
@@ -343,6 +343,13 @@ Use `statistical-analysis-advisor` to select statistical tests, check assumption
 Use `nature-figure` to produce Nature-style multi-panel figures with accessible palettes and publication settings.
 Its Step&nbsp;0 `auto_figure.py` helper converts CSV, XLSX, or JSON data into PDF and PNG figures.
 Use `latex-writer` to generate IEEE/ACM/CTeX/CV LaTeX documents and compile them with the image's `xelatex`.
+The build repairs this skill's missing `BodyBuilder` import, its circular import, and its ignored `--template` flag.
+It also fixes ModernCV output, which otherwise emits `\name` in the body, an `abstract` environment, and `\appendix` that the `moderncv` class does not provide.
+Special-character escaping now runs in a single pass, so a percent sign is no longer turned into a comment by a second replacement.
+The `scholar-workflow` helper scripts use environment-driven Linux paths instead of hard-coded Windows paths.
+The `pandoc-convert` documentation points at `pandoc` on `PATH`, and its wrapper joins option arguments without shellcheck warnings.
+A transitive skill-reference check covers every skill reachable from the added skills, parses all of their Python and Bash files, and records the optional external skills below.
+Two skills named in `sci-menu` and `sci-assist`, `scientific-visual-prompt` and `poster-director`, are documented as separately installed external skills and are not part of this image.
 
 
 ### 2.7. Pre-Configured MCP Servers
@@ -382,6 +389,11 @@ SageMath keeps integral results as Python integers and can persist plots to an e
 `z3smt` renders Z3's canonical `Not(a <= b)` form as `a > b`.
 `julia-mcp` exposes `julia_delete_session` and removes lock and log registrations along with the live session.
 A build-time contract check prevents SageMath tool names from being advertised under the SymPy server prefix.
+The LaTeX and Jupyter servers accept the same two writable roots, `/workspace` and `~/WorkBuddy`, configured through `LATEX_SERVER_BASE_PATH` and `JUPYMCP_WORKSPACE_ROOTS`.
+`/workspace` stays the primary root, so relative paths behave exactly as before, while absolute paths in the agent workspace are accepted for writing, compiling, and notebook execution.
+Paths outside both roots are still rejected.
+The SymPy server exposes `list_state` so stateful expression, variable, function, metric, tensor, and coordinate-system keys can be discovered instead of guessed.
+SymPy results whose text begins with `Error` now set the MCP `isError` flag.
 Together, these servers let WorkBuddy prove a lemma in Lean, ask Z3 for a counterexample, run a Jupyter notebook, inspect a Git repository, and compile the write-up in LaTeX within one session.
 
 **Note:** Sometimes, the system may deactivate / untrust the servers.
@@ -404,6 +416,8 @@ These checks are run twice: `resources/verify_cs_build.sh` runs them during `doc
 The post-build pass also runs [`resources/verify_research_tools.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_research_tools.sh), which executes explicit smoke tests for the additional command-line and Python research utilities.
 It then runs [`resources/verify_mcp_servers.sh`](https://thomasweise.github.io/workbuddy_cs/resources/verify_mcp_servers.sh), which probes every enabled MCP server with both a Python and a Node.js stdio client and exercises its generic tools, prompts, and resources.
 Servers with a matching module in [`resources/mcp_tests/`](https://thomasweise.github.io/workbuddy_cs/resources/mcp_tests/latex.sh) additionally receive focused tests, e.g. a small LaTeX project, a Lean theorem, a C++ file, or a temporary Git repository.
+The LaTeX, Jupyter, and SymPy tests cover the shared workspace roots, agent-workspace writes, `list_state`, and the `isError` flag.
+[`resources/skills/verify_workbuddy_skills.sh`](https://thomasweise.github.io/workbuddy_cs/resources/skills/verify_workbuddy_skills.sh) structurally validates the skills, runs their dependency checks, generates documents from every `latex-writer` template, executes the Scholar report helpers, and verifies the transitive skill-reference graph.
 This is especially useful because most Python packages are intentionally not version-pinned: a successful build should still come with a precise record of what was installed.
 
 

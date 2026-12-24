@@ -6,7 +6,7 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 source "$COMMON_SH"
 
 PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
-PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/resources/patches}"
 [ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
@@ -298,6 +298,16 @@ grep -Fq 'variables:' "$ARTICLE_TPL" \
 grep -Fq '{{institute}}' "$BEAMER_TPL" \
   || fail "beamer placeholder patch did not land"
 
+log "Patching mcp-latex-server for multiple base directories."
+[ -f /tmp/fix_latex_mcp_workspace_roots.sh ] \
+  || fail "fix_latex_mcp_workspace_roots.sh was not mounted at /tmp/fix_latex_mcp_workspace_roots.sh"
+/bin/bash /tmp/fix_latex_mcp_workspace_roots.sh "$SRC/src/mcp_latex_server" \
+  || fail "multi-root patch failed for source tree"
+grep -Fq 'BASE_PATHS = tuple(_configured_base_paths())' "$SERVER_SRC" \
+  || fail "multi-root configuration patch did not land in source tree"
+grep -Fq 'base = server.base_for(path)' "$AUTHORING_SRC" \
+  || fail "authoring multi-root relative path patch did not land in source tree"
+
 log "Now installing it directly."
 mv mcp-latex-server latex_server
 "$PYTHON" -m pip install --no-cache-dir -e ./latex_server
@@ -322,6 +332,12 @@ if grep -Fq '[latexindent, "-s", path.name]' "$QUALITY_INSTALLED"; then
 fi
 grep -Fq 'logger.info(f"Compiling {path.name} with {engine}...")' "$SERVER_SRC_INSTALLED" \
   || fail "logging patch missing in installed copy"
+grep -Fq 'BASE_PATHS = tuple(_configured_base_paths())' "$SERVER_SRC_INSTALLED" \
+  || fail "multi-root configuration patch missing in installed copy"
+grep -Fq 'def base_for(path: Path) -> Path | None:' "$SERVER_SRC_INSTALLED" \
+  || fail "multi-root resolver patch missing in installed copy"
+grep -Fq 'base = server.base_for(path)' "$AUTHORING_INSTALLED" \
+  || fail "authoring multi-root relative path patch missing in installed copy"
 grep -Fq "$GRAPHICX_MARKER" "$AUTHORING_INSTALLED" \
   || fail "graphicx patch missing in installed copy"
 grep -Fq 'packages=("graphicx",)' "$AUTHORING_INSTALLED" \
@@ -339,10 +355,16 @@ log "Verifying patched insert_figure."
 TMP="$("$PYTHON" -c 'import tempfile; print(tempfile.mkdtemp(prefix="latex_graphicx_"))')"
 trap 'rm -rf "$TMP"' EXIT
 LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TMP" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import pathlib
 import sys
 
-from mcp_latex_server.authoring import insert_figure
+from mcp_latex_server.authoring import insert_figure  # type: ignore[import-untyped]
 from PIL import Image
 
 root = pathlib.Path(sys.argv[1])
@@ -372,11 +394,17 @@ PY
 # The patch must return and write the formatted document.
 log "Verifying patched format_latex."
 LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TMP" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import asyncio
 import pathlib
 import sys
 
-from mcp_latex_server.quality import format_latex
+from mcp_latex_server.quality import format_latex  # type: ignore[import-untyped]
 
 root = pathlib.Path(sys.argv[1])
 tex = root / "format.tex"
@@ -408,10 +436,16 @@ PY
 
 log "Verifying built-in template variables."
 LATEX_SERVER_BASE_PATH="$TMP" "$PYTHON" - "$TPL_INSTALLED" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import pathlib
 import sys
 
-from mcp_latex_server.templates import render_template
+from mcp_latex_server.templates import render_template  # type: ignore[import-untyped]
 
 templates = pathlib.Path(sys.argv[1])
 for name in ("article", "report", "beamer"):

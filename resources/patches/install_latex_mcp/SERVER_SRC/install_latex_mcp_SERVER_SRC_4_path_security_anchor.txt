@@ -1,0 +1,26 @@
+def _is_within_base(path: Path) -> bool:
+    """Return True when path is inside BASE_PATH."""
+    try:
+        path.relative_to(BASE_PATH)
+    except ValueError:
+        return False
+    return True
+
+
+def get_safe_path(file_path: str) -> Path:
+    """Resolve a file path, ensuring it stays within BASE_PATH."""
+    raw = (file_path or "").strip()
+    if not raw:
+        raise ValueError("file_path must not be empty")
+    if "\x00" in raw:
+        raise ValueError("file_path must not contain NUL bytes")
+
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = BASE_PATH / path
+    resolved = path.resolve()
+    if not _is_within_base(resolved):
+        raise PathSecurityError(
+            f"Access denied: '{file_path}' resolves outside the allowed directory ({BASE_PATH})"
+        )
+    return resolved

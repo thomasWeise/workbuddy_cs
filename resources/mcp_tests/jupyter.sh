@@ -25,6 +25,12 @@ mcp_specific_jupyter() {
   for client in python node; do
     notebook="${rel_dir}/smoke-${client}.ipynb"
     sequence_args="$("${VIRTUAL_ENV}/bin/python3" - "$notebook" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -51,6 +57,12 @@ PY
 
     abs_notebook="${nb_dir}/smoke-abs-${client}.ipynb"
     sequence_args="$("${VIRTUAL_ENV}/bin/python3" - "$abs_notebook" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -75,6 +87,44 @@ PY
     mcp_result_not_contains 'Error:' || return 1
   done
 
+  # The agent workspace is an extra allowed workspace root.
+  # Creating, writing and reading a notebook there proves that it is writable.
+  agent_base="${HOME}/WorkBuddy"
+  mkdir -p "$agent_base" || return 1
+  agent_dir="$(mktemp -d "$agent_base/mcp-verify-jupyter-agent.XXXXXX")" || return 1
+  for client in python node; do
+    agent_notebook="${agent_dir}/agent-${client}.ipynb"
+    agent_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$agent_notebook" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
+import json
+import sys
+
+path = sys.argv[1]
+print(
+    json.dumps(
+        [
+            {"tool": "create_notebook", "args": {"path": path}},
+            {"tool": "append_cell", "args": {"path": path, "source": "3+4"}},
+            {"tool": "execute_cell", "args": {"path": path, "index": 0}},
+            {"tool": "read_notebook", "args": {"path": path}},
+            {"tool": "shutdown_notebook_session", "args": {"path": path}},
+        ]
+    )
+)
+PY
+)" || return 1
+    log "TEST: $name writes a notebook in the agent workspace via $client"
+    mcp_call "$client" "$config" sequence sequence "$agent_sequence" || return 1
+    mcp_result_json_contains '"text/plain": "7"' || return 1
+    mcp_result_not_contains 'Error:' || return 1
+  done
+  rm -rf "$agent_dir"
+
   # execute must evaluate without appending a cell unless persist is requested.
   if mcp_has_tool "$config" create_notebook \
      && mcp_has_tool "$config" read_notebook \
@@ -82,6 +132,12 @@ PY
     for client in python node; do
       pure_notebook="${rel_dir}/pure-eval-${client}.ipynb"
       pure_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$pure_notebook" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -111,6 +167,12 @@ PY
   log "TEST: $name jupymcp path guard rejects outside-root and traversal paths"
   venv_site="$("${VIRTUAL_ENV}/bin/python3" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" || return 1
   "${VIRTUAL_ENV}/bin/python3" - "$venv_site" <<'PY' || return 1
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import sys
 import tempfile
 from pathlib import Path
@@ -139,6 +201,12 @@ PY
     for client in python node; do
       lifecycle_notebook="${rel_dir}/now-${client}-lifecycle.ipynb"
       lifecycle_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$lifecycle_notebook" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 

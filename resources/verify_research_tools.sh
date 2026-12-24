@@ -58,15 +58,30 @@ grep -q 'just-ok' "$WORK/just.out" || fail "just recipe output: $(cat "$WORK/jus
 ok "just recipe"
 
 "$PY" - <<'PY' || fail "DuckDB SQL query"
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import duckdb
 
-rows = duckdb.sql("select 42").limit(1).fetchall()
+relation = duckdb.sql("select 42")
+if relation is None:
+    raise SystemExit("FAIL: DuckDB returned no relation")
+rows = relation.limit(1).fetchall()
 assert rows == [(42,)], rows
 PY
 ok "DuckDB SQL query"
 
 printf 'answer: 42\n' > "$WORK/conf.yaml"
 "$PY" - "$WORK/conf.yaml" <<'PY' || fail "Hydra and OmegaConf config"
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import sys
 
 import hydra
@@ -81,6 +96,12 @@ PY
 ok "Hydra and OmegaConf config"
 
 "$PY" - <<'PY' || fail "Optuna study"
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import optuna
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -131,7 +152,9 @@ for cmd in tar gzip; do
   grep -Fq 'fix_sandbox_tools.sh: safe archive wrapper' "$launcher" \
     || fail "safe archive wrapper '$launcher' missing marker"
 done
+# LATEX_SERVER_BASE_PATH may contain several roots; use the primary one.
 PDF_BASE="${LATEX_SERVER_BASE_PATH:-/workspace}"
+PDF_BASE="${PDF_BASE%%:*}"
 [ -d "$PDF_BASE" ] || fail "PDF workspace '$PDF_BASE' does not exist"
 PDF_WORK="$(mktemp -d "$PDF_BASE/wb-pdf-check.XXXXXX")" \
   || fail "cannot create PDF check directory under '$PDF_BASE'"

@@ -8,7 +8,7 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 source "$COMMON_SH"
 
 PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
-PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/resources/patches}"
 [ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"
@@ -107,10 +107,16 @@ log "Patching the SymPy MCP tool catalog."
   || fail "SymPy MCP catalog patch failed for source tree"
 grep -Fq 'fix_sympy_mcp_catalog.py: SymPy-native limit and series tools' "$SERVER" \
   || fail "SymPy catalog marker missing in source tree"
+grep -Fq 'fix_sympy_mcp_catalog.py: state discovery tool' "$SERVER" \
+  || fail "SymPy state discovery marker missing in source tree"
+grep -Fq 'fix_sympy_mcp_catalog.py: error results set isError' "$SERVER" \
+  || fail "SymPy error result marker missing in source tree"
 grep -Fq 'def limit_expression(' "$SERVER" \
   || fail "limit_expression is missing from source tree"
 grep -Fq 'def series_expansion(' "$SERVER" \
   || fail "series_expansion is missing from source tree"
+grep -Fq 'def list_state(' "$SERVER" \
+  || fail "list_state is missing from source tree"
 
 log "Now installing it."
 "$PYTHON" -m pip install --no-cache-dir "$SRC"
@@ -144,19 +150,33 @@ fi
   || fail "SymPy MCP catalog patch failed for installed copy"
 grep -Fq 'fix_sympy_mcp_catalog.py: SymPy-native limit and series tools' "$INSTALLED_SERVER" \
   || fail "SymPy catalog marker missing in installed server.py"
+grep -Fq 'fix_sympy_mcp_catalog.py: state discovery tool' "$INSTALLED_SERVER" \
+  || fail "SymPy state discovery marker missing in installed server.py"
+grep -Fq 'fix_sympy_mcp_catalog.py: error results set isError' "$INSTALLED_SERVER" \
+  || fail "SymPy error result marker missing in installed server.py"
 grep -Fq 'def limit_expression(' "$INSTALLED_SERVER" \
   || fail "limit_expression is missing from installed server.py"
 grep -Fq 'def series_expansion(' "$INSTALLED_SERVER" \
   || fail "series_expansion is missing from installed server.py"
+grep -Fq 'def list_state(' "$INSTALLED_SERVER" \
+  || fail "list_state is missing from installed server.py"
 
 # Fail fast on result-correctness regressions, not just patch text.
 log "Verifying SymPy MCP vector calculus and unit results."
 "$PYTHON" - <<'PY' || fail "SymPy MCP vector/unit result smoke test failed"
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
+import asyncio
+import json
 import keyword
 
-import server as s
-from sympy.physics.units import Quantity
-from sympy.physics.units import __dict__ as units_dict
+import server as s  # type: ignore[import-untyped]
+from sympy.physics.units import Quantity  # type: ignore[import-untyped]
+from sympy.physics.units import __dict__ as units_dict  # type: ignore[import-untyped]
 
 s.initialize_units()
 
@@ -218,7 +238,14 @@ series_key = s.series_expansion(s.introduce_expression("exp(x)"), "x", "0", 4)
 assert str(s.expressions[series_key]) == (
     "1 + x + x**2/2 + x**3/6 + O(x**4)"
 ), s.expressions[series_key]
-print("OK: SymPy MCP vector, unit, limit and series smoke test")
+state = json.loads(s.list_state())
+assert limit_key in state["expressions"], state["expressions"]
+assert "x" in state["variables"], "introduced variable is missing from list_state"
+error_result = asyncio.run(
+    s.mcp.call_tool("solve_algebraically", {"expr_key": "missing", "solve_for_var_name": "x"})
+)
+assert error_result.is_error, "Error-shaped results must set isError"
+print("OK: SymPy MCP vector, unit, limit, series, state and error flag smoke test")
 PY
 
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"

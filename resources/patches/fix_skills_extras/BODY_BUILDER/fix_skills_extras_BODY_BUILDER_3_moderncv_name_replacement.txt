@@ -1,0 +1,1 @@
+        # fix_skills_extras.sh: moderncv \name is emitted in the preamble.

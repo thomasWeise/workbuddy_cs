@@ -83,6 +83,12 @@ int mcp_verifier_add(int a, int b) { return a + b; }
 EOF
 IMAGE_VALUE="$SAMPLES/sample.png"
 "${VIRTUAL_ENV}/bin/python3" - "$IMAGE_VALUE" <<'PY' || true
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import sys
 
 try:
@@ -96,7 +102,10 @@ if [ ! -s "$IMAGE_VALUE" ]; then
   printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' \
     | base64 -d > "$IMAGE_VALUE" 2>/dev/null || true
 fi
+# The configured LaTeX base may be an os.pathsep-separated root list.
+# Sample files are always created under its primary root.
 LATEX_BASE="${LATEX_SERVER_BASE_PATH:-/workspace}"
+LATEX_BASE="${LATEX_BASE%%:*}"
 mkdir -p "$LATEX_BASE" 2>/dev/null || true
 TEX_DIR="$(mktemp -d "$LATEX_BASE/mcp-verify-latex.XXXXXX" 2>/dev/null || true)"
 if [ -z "$TEX_DIR" ] || [ ! -d "$TEX_DIR" ]; then
@@ -169,6 +178,12 @@ mcp_call() {
     return 1
   fi
   MCP_LAST_SUMMARY="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -223,6 +238,12 @@ mcp_result_contains() {
 mcp_result_json_contains() {
   local fragment="$1"
   if MCP_RESULT_TEXT="$MCP_LAST_RESULT" MCP_FRAGMENT_TEXT="$fragment" "${VIRTUAL_ENV}/bin/python3" <<'PY' >/dev/null 2>&1; then
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import os
 
 
@@ -283,6 +304,12 @@ mcp_has_tool() {
   # shellcheck disable=SC2086
   $runner "$config" --list-tools > "$out" 2> "$err" || true
   if "${VIRTUAL_ENV}/bin/python3" - "$out" "$tool" <<'PY' >/dev/null 2>&1
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -323,6 +350,12 @@ if [ ! -f "$MCP_CONFIG" ]; then
 fi
 
 if ! "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" <<'PY' >/dev/null 2>&1
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -338,6 +371,12 @@ then
 fi
 
 "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" > "$WORK/servers.tsv" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -385,6 +424,12 @@ while IFS=$'\t' read -r name disabled command args_joined; do
 
   server_env="$WORK/${name}.env.json"
   "${VIRTUAL_ENV}/bin/python3" - "$MCP_CONFIG" "$name" > "$server_env" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import os
 import sys
@@ -415,10 +460,16 @@ print(
 )
 PY
 
-  for key in LEAN_PROJECT_PATH LATEX_SERVER_BASE_PATH OPENCV_DNN_MODELS_DIR; do
+  # LATEX_SERVER_BASE_PATH and JUPYMCP_WORKSPACE_ROOTS may hold several
+  # os.pathsep-separated roots, so every entry is checked separately.
+  for key in LEAN_PROJECT_PATH LATEX_SERVER_BASE_PATH OPENCV_DNN_MODELS_DIR JUPYMCP_WORKSPACE_ROOTS; do
     value="$("${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("env",{}).get(sys.argv[2],""))' "$server_env" "$key" 2>/dev/null || true)"
-    if [ -n "$value" ] && [ ! -d "$value" ]; then
-      fail "server '$name': $key directory '$value' does not exist"
+    if [ -n "$value" ]; then
+      IFS=: read -r -a root_list <<< "$value"
+      for root in "${root_list[@]}"; do
+        [ -d "$root" ] \
+          || fail "server '$name': $key directory '$root' does not exist"
+      done
     fi
   done
 
@@ -437,6 +488,12 @@ PY
       continue
     fi
     summary="$("${VIRTUAL_ENV}/bin/python3" - "$out" <<'PY' 2>&1 || true
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 

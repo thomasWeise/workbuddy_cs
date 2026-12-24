@@ -1,0 +1,1 @@
+    logger.info("Base directories: %s", ", ".join(str(root) for root in BASE_PATHS))

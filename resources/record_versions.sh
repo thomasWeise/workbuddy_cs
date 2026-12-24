@@ -345,7 +345,7 @@ require_python_import "sense2vec"
 import math
 
 import numpy as np
-from sense2vec.util import cosine_similarity
+from sense2vec.util import cosine_similarity  # type: ignore[import-untyped]
 
 score = cosine_similarity(np.array([1.0, 0.0, 0.0]), np.array([0.9, 0.1, 0.0]))
 if not math.isclose(float(score), 0.9938837, rel_tol=1e-6):
@@ -456,8 +456,8 @@ grep -q 'poppler-ok' "$POPPLER_WORK/page.txt" \
 # pylint: disable=line-too-long,missing-module-docstring,missing-function-docstring
 # pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
 # pylint: disable=protected-access
-import mpfi
-import passagemath
+import mpfi  # type: ignore[import-untyped]
+import passagemath  # type: ignore[import-untyped]
 
 product = mpfi.Interval(1.0, 2.0) * mpfi.Interval(-1.0, 3.0)
 assert product.low <= -2.0 and product.high >= 6.0, product
@@ -525,6 +525,21 @@ check(
     "SymPy MCP full unit registry patch",
 )
 check(
+    "server.py",
+    "fix_sympy_mcp_catalog.py: state discovery tool",
+    "SymPy MCP state discovery tool patch",
+)
+check(
+    "server.py",
+    "def list_state(",
+    "SymPy MCP list_state tool",
+)
+check(
+    "server.py",
+    "fix_sympy_mcp_catalog.py: error results set isError",
+    "SymPy MCP isError result flag patch",
+)
+check(
     "sagemath_mcp/tools/algebra.py",
     "hasattr(_v, 'is_integer')",
     "SageMath MCP exact-integer patch",
@@ -548,6 +563,21 @@ check(
     "latex_server/src/mcp_latex_server/quality.py",
     "[latexindent, path.name]",
     "LaTeX MCP format_latex stdout patch",
+)
+check(
+    "latex_server/src/mcp_latex_server/server.py",
+    "BASE_PATHS = tuple(_configured_base_paths())",
+    "LaTeX MCP multi-root base path patch",
+)
+check(
+    "latex_server/src/mcp_latex_server/server.py",
+    "def base_for(path: Path) -> Path | None:",
+    "LaTeX MCP base_for helper",
+)
+check(
+    "latex_server/src/mcp_latex_server/authoring.py",
+    "base = server.base_for(path)",
+    "LaTeX MCP authoring relative path patch",
 )
 check(
     "sagemath_mcp/tools/core.py",
@@ -599,6 +629,16 @@ check(
     "jupymcp/main.py",
     "fix_jupyter_mcp.sh: create_notebook returns confirmation",
     "Jupyter MCP create confirmation patch",
+)
+check(
+    "jupymcp/store.py",
+    "fix_jupyter_mcp.sh: multiple workspace roots.",
+    "Jupyter MCP multi-root workspace patch",
+)
+check(
+    "jupymcp/store.py",
+    "def _root_for(self, path: Path) -> Path:",
+    "Jupyter MCP root resolution helper",
 )
 check(
     "z3smt_mcp/server.py",
@@ -660,6 +700,7 @@ PY
 # pylint: disable=redefined-outer-name,invalid-name,no-member,no-value-for-parameter
 # pylint: disable=protected-access
 """Assert that sheetagent, skill extras, and Scholar MCP prerequisites are present."""
+import json
 import os
 from pathlib import Path
 
@@ -696,6 +737,54 @@ required = [
 for path in required:
     if not path.is_file():
         raise SystemExit(f"ERROR: required skill prerequisite missing at {path}")
+
+skills = home / ".workbuddy/skills"
+generator = skills / "latex-writer/scripts/latex_generator.py"
+body_builder = skills / "latex-writer/scripts/body_builder.py"
+writer = skills / "latex-writer/scripts/latex_writer.py"
+helpers = (
+    skills / "scholar-workflow/run_auto_report.py",
+    skills / "scholar-workflow/run_tableone_boxplot.py",
+)
+checks = (
+    (generator, "from body_builder import BodyBuilder"),
+    (generator, "fix_skills_extras.sh: single-pass escaping avoids corrupting"),
+    (generator, "fix_skills_extras.sh: moderncv requires \\name in the preamble."),
+    (body_builder, "from __future__ import annotations"),
+    (body_builder, "fix_skills_extras.sh: moderncv has no abstract environment."),
+    (body_builder, "fix_skills_extras.sh: moderncv has no \\appendix command."),
+    (writer, "template_id=args.template"),
+    (skills / "pandoc-convert/SKILL.md", "Pandoc is available as `pandoc` on `PATH`"),
+    (helpers[0], "SCHOLAR_VENV_PY"),
+    (helpers[1], "SCHOLAR_VENV_PY"),
+)
+for path, needle in checks:
+    text = path.read_text(encoding="utf-8")
+    if needle not in text:
+        raise SystemExit(f"ERROR: skill repair {needle} missing from {path}")
+if generator.read_text(encoding="utf-8").count(
+    "from body_builder import BodyBuilder"
+) != 1:
+    raise SystemExit("ERROR: BodyBuilder import was applied more than once")
+pandoc_script = skills / "pandoc-convert/scripts/pandoc-convert.sh"
+if '" $@ "' in pandoc_script.read_text(encoding="utf-8"):
+    raise SystemExit("ERROR: pandoc wrapper still concatenates $@ in [[ ]]")
+for path in helpers:
+    if "C:/Users/asus" in path.read_text(encoding="utf-8"):
+        raise SystemExit(f"ERROR: Windows path left in {path}")
+
+config = json.loads((home / ".workbuddy/mcp.json").read_text(encoding="utf-8"))
+expected = [
+    part for part in os.environ["WORKBUDDY_WORKSPACE_ROOTS"].split(os.pathsep) if part
+]
+servers = config.get("mcpServers", {})
+for name, key in (
+    ("latex-server", "LATEX_SERVER_BASE_PATH"),
+    ("jupyter", "JUPYMCP_WORKSPACE_ROOTS"),
+):
+    roots = str(servers.get(name, {}).get("env", {}).get(key, "")).split(os.pathsep)
+    if roots != expected:
+        raise SystemExit(f"ERROR: {name} {key}={roots}, expected {expected}")
 print("OK: sheetagent dedupe, skill extras, and Scholar MCP prerequisites present")
 PY
 
@@ -988,6 +1077,10 @@ record_workbuddy_skills
 record_file_path "Nature figure auto-figure helper" "${HOME}/.workbuddy/skills/nature-figure/scripts/auto_figure.py"
 record_file_path "Scholar MCP launcher" "${HOME}/monad_scholarkit/mcp/scholar.py"
 record_file_path "Scholar MCP server" "${HOME}/monad_scholarkit/mcp/scholar_mcp.py"
+record_file_path "latex-writer generator" "${HOME}/.workbuddy/skills/latex-writer/scripts/latex_generator.py"
+record_file_path "latex-writer CLI" "${HOME}/.workbuddy/skills/latex-writer/scripts/latex_writer.py"
+record_file_path "scholar-workflow auto report" "${HOME}/.workbuddy/skills/scholar-workflow/run_auto_report.py"
+record_file_path "scholar-workflow tableone helper" "${HOME}/.workbuddy/skills/scholar-workflow/run_tableone_boxplot.py"
 
 # ---------------------------------------------------------------------------
 # MCP Servers
@@ -1016,6 +1109,9 @@ record_file_path "YuNet ONNX face model" "${HOME}/.local/share/opencv-mcp-models
 record_file_path "Papers offline skill interpreting-errors" "${SITE_DIR}/skills/interpreting-errors.md"
 record_file_path "Papers offline skill setup" "${SITE_DIR}/skills/setup.md"
 record_file_path "Julia MCP session-deletion patch" "/home/user/.local/share/julia-mcp/server.py"
+record_file_path "SymPy MCP state and error flag patch" "${SITE_DIR}/server.py"
+record_file_path "Jupyter MCP multi-root workspace patch" "${SITE_DIR}/jupymcp/store.py"
+record_file_path "LaTeX MCP multi-root workspace patch" "${SITE_DIR}/latex_server/src/mcp_latex_server/server.py"
 "$PYTHON" - "$MCP_CONFIG" >> "$TMP" <<'PY'
 # ruff: noqa: RUF100
 # flake8: noqa: D100, D103, E402, E501, LN001, LN002, PT018, TRY003

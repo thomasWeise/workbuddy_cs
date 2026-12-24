@@ -2,6 +2,8 @@
 # Fail-fast patches for jupymcp: accept absolute notebook paths that stay inside
 # the configured workspace root, reject escapes and unsafe paths, and make raw
 # kernel lifecycle tools return caller-visible confirmation data.
+# Allow more than one workspace root through JUPYMCP_WORKSPACE_ROOTS so that
+# the agent workspace is writable next to the shared /workspace.
 # If the expected source is not found, the build must fail so this fix is reviewed.
 COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 [ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
@@ -9,7 +11,7 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 source "$COMMON_SH"
 
 PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
-PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/resources/patches}"
 [ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 VENV_SITE="$(venv_site)"
@@ -23,15 +25,46 @@ log "Patching jupymcp notebook path handling."
   "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_1_resolve_absolute_paths_anchor.txt" \
   "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_1_resolve_absolute_paths_replacement.txt" \
   --include-trailing-newline \
-  --marker '# fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root.' \
+  --marker 'fix_jupyter_mcp.sh: absolute paths are accepted' \
   --label 'resolve absolute paths' \
   || fail "patch failed: resolve absolute paths"
 
-grep -Fq 'fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root' "$STORE" \
-  || fail "jupymcp absolute-path patch did not land"
+grep -Fq 'fix_jupyter_mcp.sh: absolute paths are accepted' "$STORE" \
+  || fail "jupymcp absolute-path patch did not land before the multi-root patch"
+
+log "Patching jupymcp for multiple workspace roots."
+/bin/bash "$PATCH_SH" \
+  "$STORE" \
+  "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_2_multi_root_init_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_2_multi_root_init_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'fix_jupyter_mcp.sh: multiple workspace roots.' \
+  --label 'multiple workspace roots init' \
+  || fail "patch failed: multiple workspace roots init"
+
+/bin/bash "$PATCH_SH" \
+  "$STORE" \
+  "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_3_multi_root_resolve_anchor.txt" \
+  "${PATCH_DIR}/fix_jupyter_mcp/STORE/fix_jupyter_mcp_STORE_3_multi_root_resolve_replacement.txt" \
+  --include-trailing-newline \
+  --marker 'def _root_for(self, path: Path) -> Path:' \
+  --label 'multiple workspace roots resolve' \
+  || fail "patch failed: multiple workspace roots resolve"
+
+grep -Fq 'JUPYMCP_WORKSPACE_ROOTS' "$STORE" \
+  || fail "jupymcp multi-root configuration patch did not land"
+grep -Fq 'def _root_for(self, path: Path) -> Path:' "$STORE" \
+  || fail "jupymcp multi-root resolver patch did not land"
 
 # Verify both the new acceptance rule and the unchanged security boundary.
 "${VIRTUAL_ENV}/bin/python3" - "$VENV_SITE" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -40,18 +73,29 @@ sys.path.insert(0, sys.argv[1])
 from jupymcp.store import NotebookStore
 
 with tempfile.TemporaryDirectory(prefix="fix_jupyter_mcp_") as tmp:
-    root = Path(tmp).resolve()
+    outer = Path(tmp).resolve()
+    root = outer / "primary"
+    root.mkdir()
+    extra = outer / "extra"
+    extra.mkdir()
+    os.environ["JUPYMCP_WORKSPACE_ROOTS"] = f"{root}{os.pathsep}{extra}"
     store = NotebookStore(root)
     inside = root / "ok.ipynb"
     if store.resolve(str(inside)) != inside:
         raise SystemExit("FAIL: absolute in-root path was not accepted")
-    for bad in (str(root.parent / "outside.ipynb"), "../escape.ipynb"):
+    extra_file = extra / "extra.ipynb"
+    if store.resolve(str(extra_file)) != extra_file:
+        raise SystemExit("FAIL: absolute path in extra root was not accepted")
+    if store.relative(extra_file) != Path("extra.ipynb"):
+        raise SystemExit("FAIL: relative() did not use the extra root")
+    for bad in (str(outer / "outside.ipynb"), "../escape.ipynb"):
         try:
             store.resolve(bad)
         except ValueError:
             continue
         raise SystemExit(f"FAIL: unsafe path was accepted: {bad}")
-print("OK: jupymcp path guard verified")
+    del os.environ["JUPYMCP_WORKSPACE_ROOTS"]
+print("OK: jupymcp path guard and multiple workspace roots verified")
 PY
 
 MAIN="$VENV_SITE/jupymcp/main.py"

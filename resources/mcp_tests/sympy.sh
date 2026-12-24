@@ -68,4 +68,50 @@ mcp_specific_sympy() {
     mcp_result_not_contains 'not found' || return 1
     mcp_result_not_contains 'Error:' || return 1
   done
+
+  # Stateful keys must be discoverable instead of guessed.
+  if mcp_has_tool "$config" list_state; then
+    for client in python node; do
+      log "TEST: $name list_state via $client"
+      mcp_call "$client" "$config" tool list_state '{}' || return 1
+      mcp_result_json_contains '"expressions"' || return 1
+      mcp_result_json_contains '"variables"' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+    done
+  else
+    skip "$name: list_state tool not advertised"
+  fi
+
+  # Error-shaped results must be reported as MCP tool errors.
+  # mcp_call treats isError as a failure, so call the client directly.
+  if mcp_has_tool "$config" solve_algebraically; then
+    local error_out runner
+    runner="$(client_runner python)" || return 1
+    error_out="$WORK/sympy-error.$$.out"
+    # shellcheck disable=SC2086
+    $runner "$config" --tool solve_algebraically \
+      --args '{"expr_key":"mcp-verify-missing","solve_for_var_name":"x"}' \
+      > "$error_out" 2>/dev/null || true
+    "${VIRTUAL_ENV}/bin/python3" - "$error_out" <<'PY' || return 1
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    summary = json.load(handle)
+failures = summary.get("failures", [])
+if not any(f.get("message") == "tool reported isError" for f in failures):
+    raise SystemExit("FAIL: SymPy error result did not set isError")
+if "Error:" not in summary.get("resultText", ""):
+    raise SystemExit("FAIL: SymPy error result text is missing")
+print("OK: SymPy error result sets isError")
+PY
+  else
+    skip "$name: solve_algebraically tool not advertised"
+  fi
 }

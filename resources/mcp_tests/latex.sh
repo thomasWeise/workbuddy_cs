@@ -6,7 +6,8 @@ mcp_specific_latex_server() {
   if [ -n "${MCP_VERIFY_LATEX_FILE:-}" ] && [ -f "${MCP_VERIFY_LATEX_FILE}" ]; then
     texfile="${MCP_VERIFY_LATEX_FILE}"
   else
-    texdir="${LATEX_SERVER_BASE_PATH:-/workspace}/mcp-verify-latex"
+    base="${LATEX_SERVER_BASE_PATH:-/workspace}"
+    texdir="${base%%:*}/mcp-verify-latex"
     mkdir -p "$texdir"
     texfile="$texdir/sample.tex"
     cat > "$texfile" <<'EOF'
@@ -24,6 +25,12 @@ EOF
   texdir="$(dirname "$texfile")"
   figure_image="$texdir/mcp-verify-figure.png"
   "${VIRTUAL_ENV}/bin/python3" - "$figure_image" <<'PY' || return 1
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import sys
 
 from PIL import Image
@@ -38,6 +45,12 @@ MCP figure smoke test.
 \end{document}
 EOF
   figure_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$figure_tex" "$figure_image" "$texdir/mcp-verify-figure.pdf" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
 import json
 import sys
 
@@ -103,6 +116,50 @@ EOF
     done
   else
     skip "$name: figure/compile/render tools not all advertised"
+  fi
+
+  # The agent workspace is an extra allowed base directory.
+  # Creating and compiling there proves that write access is not limited to
+  # the shared /workspace root.
+  if mcp_has_tool "$config" create_latex_file \
+     && mcp_has_tool "$config" compile_latex; then
+    agent_base="${HOME}/WorkBuddy"
+    mkdir -p "$agent_base" || return 1
+    agent_dir="$(mktemp -d "$agent_base/mcp-verify-latex-agent.XXXXXX")" || return 1
+    for client in python node; do
+      agent_tex="$agent_dir/agent-root-${client}.tex"
+      agent_sequence="$("${VIRTUAL_ENV}/bin/python3" - "$agent_tex" <<'PY'
+# ruff: noqa: RUF100
+# flake8: noqa: C812, C813, D100, D103, E402, E501, LN001, LN002, PT018, TRY003, TRY301
+# pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=line-too-long,wrong-import-position,protected-access
+# pylint: disable=broad-exception-caught,invalid-name,no-member
+# pylint: disable=no-value-for-parameter,redefined-outer-name,duplicate-code
+import json
+import sys
+
+path = sys.argv[1]
+print(
+    json.dumps(
+        [
+            {"tool": "create_latex_file", "args": {"file_path": path, "content": "Hello from the agent workspace.", "title": "Roots Test"}},
+            {"tool": "compile_latex", "args": {"file_path": path}},
+        ]
+    )
+)
+PY
+)" || return 1
+      log "TEST: $name writes and compiles in the agent workspace via $client"
+      mcp_call "$client" "$config" sequence sequence "$agent_sequence" || return 1
+      mcp_result_json_contains '"success": true' || return 1
+      mcp_result_not_contains 'Access denied' || return 1
+      mcp_result_not_contains 'Error:' || return 1
+      [ -s "${agent_dir}/agent-root-${client}.pdf" ] \
+        || { fail "$name: agent workspace PDF was not written"; return 1; }
+    done
+    rm -rf "$agent_dir"
+  else
+    skip "$name: create_latex_file or compile_latex not advertised"
   fi
 
   if mcp_has_tool "$config" create_from_template; then

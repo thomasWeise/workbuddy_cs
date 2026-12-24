@@ -1,0 +1,4 @@
+    def __init__(self, root: Path | str):
+        self.root = Path(root).resolve()
+        self._locks: dict[Path, asyncio.Lock] = {}
+        self._lock_creation_lock = asyncio.Lock()

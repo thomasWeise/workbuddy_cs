@@ -1,0 +1,4 @@
+        # Build preamble
+        preamble = self.preamble.build()
+        
+        # Build body

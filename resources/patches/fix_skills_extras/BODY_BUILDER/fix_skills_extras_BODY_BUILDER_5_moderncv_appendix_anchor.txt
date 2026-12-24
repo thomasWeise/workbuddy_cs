@@ -1,0 +1,3 @@
+        # Appendices
+        if document.appendices:
+            sections.append("\\appendix")

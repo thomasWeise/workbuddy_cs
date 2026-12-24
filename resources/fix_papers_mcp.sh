@@ -7,7 +7,7 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 source "$COMMON_SH"
 
 PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
-PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/resources/patches}"
 [ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 VENV_SITE="$(venv_site)"

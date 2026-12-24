@@ -1,0 +1,18 @@
+def _configured_base_paths() -> list[Path]:
+    """Return the distinct allowed base directories, primary root first."""
+    raw = os.environ.get("LATEX_SERVER_BASE_PATH") or "."
+    roots: list[Path] = []
+    for entry in raw.split(os.pathsep):
+        entry = entry.strip()
+        if not entry:
+            continue
+        candidate = Path(entry).expanduser().resolve()
+        if candidate not in roots:
+            roots.append(candidate)
+    return roots or [Path.cwd().resolve()]
+
+
+# install_latex_mcp.sh: multiple base directories.
+BASE_PATHS = tuple(_configured_base_paths())
+BASE_PATH = BASE_PATHS[0]
+TEMPLATES_DIR = _find_templates_dir()

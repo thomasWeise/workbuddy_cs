@@ -1,0 +1,5 @@
+        # Appendices
+        if document.appendices:
+            # fix_skills_extras.sh: moderncv has no \appendix command.
+            if self.template.category != "moderncv":
+                sections.append("\\appendix")

@@ -9,7 +9,7 @@ source "$COMMON_SH"
 log "Patching PuLP COIN_CMD to use CyLP's CBC."
 
 PATCH_SH="${WORKBUDDY_PATCH_SH:-/usr/local/libexec/workbuddy-build/patch.sh}"
-PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/patches}"
+PATCH_DIR="${WORKBUDDY_PATCHES_DIR:-/tmp/resources/patches}"
 [ -f "$PATCH_SH" ] || fail "unified patch.sh not found at $PATCH_SH"
 
 [ -n "${VIRTUAL_ENV:-}" ] || fail "VIRTUAL_ENV is not set"

@@ -1,0 +1,9 @@
+            # 1. Select template
+            if template_id:
+                template = self.template_manager.get_template(template_id)
+                if template is None:
+                    result["error_message"] = f"Unknown template: {template_id}"
+                    return result
+                print(f"Selected template: {template.id} (requested via --template)")
+            else:
+                template = self.select_template(user_input, document_type)

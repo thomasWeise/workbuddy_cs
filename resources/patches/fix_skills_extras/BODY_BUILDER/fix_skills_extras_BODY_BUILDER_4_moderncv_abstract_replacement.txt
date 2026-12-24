@@ -1,0 +1,7 @@
+        if not document.abstract:
+            return ""
+        # fix_skills_extras.sh: moderncv has no abstract environment.
+        if self.template.category == "moderncv":
+            return ""
+        
+        abstract_text = escape_latex(document.abstract)

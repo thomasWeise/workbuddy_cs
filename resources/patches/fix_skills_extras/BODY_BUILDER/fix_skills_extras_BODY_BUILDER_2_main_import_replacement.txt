@@ -1,0 +1,6 @@
+if __name__ == "__main__":
+    # Test code
+    from latex_generator import DocumentStructure, LaTeXGenerator
+    from template_manager import TemplateManager
+    
+    manager = TemplateManager()

@@ -1,0 +1,14 @@
+    def __init__(self, root: Path | str):
+        # fix_jupyter_mcp.sh: multiple workspace roots.
+        self.root = Path(root).resolve()
+        self.roots = [self.root]
+        raw_extra = os.environ.get("JUPYMCP_WORKSPACE_ROOTS", "")
+        for entry in raw_extra.split(os.pathsep):
+            entry = entry.strip()
+            if not entry:
+                continue
+            candidate = Path(entry).expanduser().resolve()
+            if candidate not in self.roots:
+                self.roots.append(candidate)
+        self._locks: dict[Path, asyncio.Lock] = {}
+        self._lock_creation_lock = asyncio.Lock()

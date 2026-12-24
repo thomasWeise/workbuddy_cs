@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.23b
+FROM ghcr.io/thomasweise/workbuddy_plain:v2026.12.24
 
 # Restore the working directory to root.
 WORKDIR /
@@ -14,6 +14,8 @@ ARG ELAN_VERSION="v4.5.0"
 ARG JULIA_VERSION="1.13.5"
 ARG JULIA_MCP_COMMIT="06e83b1569a736f16a3c58f4b39e44fc33ad28bb"
 ARG CVC5_VERSION="cvc5-1.5.0"
+# Patch assets are build-time only and never become part of the runtime environment.
+ARG WORKBUDDY_PATCHES_DIR="/tmp/resources/patches"
 
 # HOME is intentionally declared after the root-only build step below, so that
 # step keeps the default /root.
@@ -202,10 +204,11 @@ RUN --mount=type=bind,source=resources,target=/tmp/resources \
 # below, which needs it.
 # The later root-only GIMP step does not read HOME.
 ENV HOME=/home/user
-# The base plain image provides patch.sh and common.sh at
-# /usr/local/libexec/workbuddy-build. Override the patch asset directory so
-# this image uses its own bind-mounted patches/ folder during the build.
-ENV WORKBUDDY_PATCHES_DIR=/tmp/resources/patches
+# The base plain image provides patch.sh and common.sh at /usr/local/libexec/workbuddy-build.
+# WORKBUDDY_PATCHES_DIR is a build ARG declared near the top, so BuildKit exports
+# it into every RUN but it is not an image ENV. The base image's start_session.sh
+# strips it with "env -u" before creating the dbus session, so the build-only
+# value never reaches the session even while the ARG is visible to the RUN steps.
 
 # configure Rust, cargo, etc. to use domestic mirrors
 COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml
@@ -238,8 +241,8 @@ RUN --mount=type=bind,source=resources,target=/tmp/resources \
     /bin/bash /tmp/workbuddy-skills/install_workbuddy_skills.sh /tmp/workbuddy-skills/manifest.tsv &&\
     log "Installing skill prerequisites and references." &&\
     /bin/bash /tmp/fix_skills_extras.sh &&\
-    log "Ensuring that .workbuddy exists." &&\
-    mkdir -p "${HOME}/.workbuddy" &&\
+    log "Ensuring that .workbuddy and the agent workspace exist." &&\
+    mkdir -p "${HOME}/.workbuddy" "${HOME}/WorkBuddy" &&\
     log "Now purging temp files." &&\
     (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
     (rm -rf /tmp/* || true) &&\
@@ -262,12 +265,15 @@ RUN --mount=type=bind,source=resources,target=/tmp/resources \
     . /usr/local/libexec/workbuddy-build/common.sh &&\
     ln -sfn /tmp/resources/mcp.json /tmp/mcp.json.template &&\
     install -d -o user -g user -m 0755 "${HOME}/.workbuddy" &&\
-    envsubst '${VIRTUAL_ENV} ${HOME} ${PATH}' < /tmp/mcp.json.template > "${HOME}/.workbuddy/mcp.json" &&\
+    envsubst '${VIRTUAL_ENV} ${HOME} ${PATH} ${WORKBUDDY_WORKSPACE_ROOTS}' < /tmp/mcp.json.template > "${HOME}/.workbuddy/mcp.json" &&\
     chmod 0644 "${HOME}/.workbuddy/mcp.json" &&\
     "${VIRTUAL_ENV}/bin/python3" -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "${HOME}/.workbuddy/mcp.json" &&\
     ! grep -q '[$][{]' "${HOME}/.workbuddy/mcp.json" &&\
     /bin/bash /tmp/verify_mcp_config.sh "${HOME}/.workbuddy/mcp.json" &&\
     cp "${HOME}/.workbuddy/mcp.json" "${HOME}/workbuddy_cs_mcp.json" &&\
+    log "Now purging temp files." &&\
+    (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
+    (rm -rf /tmp/* || true) &&\
     log "MCP configuration written to ${HOME}/.workbuddy/mcp.json and ${HOME}/workbuddy_cs_mcp.json."
 
 COPY --chown=user resources/mcp_fastmcp_compat_launcher.py "${HOME}/mcp_fastmcp_compat_launcher.py"
@@ -286,6 +292,9 @@ RUN --mount=type=bind,source=resources,target=/tmp/resources \
     cat "${HOME}/workbuddy_cs_versions.md" &&\
     log "Running the build-time workbuddy_cs verification." &&\
     /bin/bash /tmp/verify_cs_build.sh &&\
+    log "Now purging temp files." &&\
+    (find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true) &&\
+    (rm -rf /tmp/* || true) &&\
     log "Verification and version recording passed. All is done, we built the image workbuddy_cs."
 
 # Switching back to root.
