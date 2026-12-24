@@ -206,9 +206,10 @@ RUN --mount=type=bind,source=resources,target=/tmp/resources \
 ENV HOME=/home/user
 # The base plain image provides patch.sh and common.sh at /usr/local/libexec/workbuddy-build.
 # WORKBUDDY_PATCHES_DIR is a build ARG declared near the top, so BuildKit exports
-# it into every RUN but it is not an image ENV. The base image's start_session.sh
-# strips it with "env -u" before creating the dbus session, so the build-only
-# value never reaches the session even while the ARG is visible to the RUN steps.
+# it into every RUN but it is not an image ENV.
+# The base image's start_session.sh strips it with "env -u" before creating the
+# dbus session, so the build-only value never reaches the session even while the
+# ARG is visible to the RUN steps.
 
 # configure Rust, cargo, etc. to use domestic mirrors
 COPY --chown=user resources/cargo_config.toml ${HOME}/.cargo/config.toml

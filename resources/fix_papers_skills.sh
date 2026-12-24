@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Install offline copies of the skills advertised by find-research-papers-mcp.
 # The upstream server fetches skills from GitHub at runtime, which can fail in
-# mainland China. The wheel does not ship the skill files, so the fallback
-# directory must be populated during the build.
+# mainland China.
+# The wheel does not ship the skill files, so the fallback directory must be
+# populated during the build.
 COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 [ -f "$COMMON_SH" ] || { echo "FAIL: shared common.sh not found at $COMMON_SH" >&2; exit 1; }
 # shellcheck source=/dev/null

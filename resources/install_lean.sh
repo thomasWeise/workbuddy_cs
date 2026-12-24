@@ -58,8 +58,9 @@ mkdir -p "${HOME}/.elan/bin"
 
 log "Now installing elan $ELAN_VERSION."
 # elan-init is the multicall installer shipped in the pinned elan release; it
-# copies itself to ${HOME}/.elan/bin/elan. --default-toolchain none keeps this
-# step offline -- the Lean toolchain is installed explicitly just below.
+# copies itself to ${HOME}/.elan/bin/elan.
+# --default-toolchain none keeps this step offline -- the Lean toolchain is
+# installed explicitly just below.
 # --no-modify-path avoids editing shell profiles: the image sets PATH itself.
 /tmp/elan-init -y --no-modify-path --default-toolchain none
 

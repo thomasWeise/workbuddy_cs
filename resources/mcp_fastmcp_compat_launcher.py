@@ -99,8 +99,9 @@ _MARKER = "_mcp_fastmcp_compat_installed"
 # is required to avoid a silent mis-assignment of ``instructions`` -> ``title``.
 _V1_POSITIONAL_AFTER_NAME = ("instructions", "website_url", "icons")
 
-# Constructor arguments that 2.x moved to run()/app factories. 1.x code
-# commonly passed these to FastMCP(...); we stash them and replay them later.
+# Constructor arguments that 2.x moved to run()/app factories.
+# 1.x code commonly passed these to FastMCP(...); we stash them and replay them
+# later.
 _TRANSPORT_KWARGS = frozenset(
     {
         "host",

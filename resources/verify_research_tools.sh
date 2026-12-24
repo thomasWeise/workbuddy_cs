@@ -171,8 +171,9 @@ printf 'wb-tar-roundtrip-ok\n' > "$WORK/tar-src/input.txt"
 ( cd "$WORK/tar-src" && tar -cf "$WORK/roundtrip.tar" input.txt ) \
   || fail "neutral tar could not create an archive"
 if ! tar -xf "$WORK/roundtrip.tar" -C "$WORK/tar-out"; then
-  # Some host sandboxes deny tar's -C extraction. The stream form still
-  # proves archive integrity and content round-trip without that operation.
+  # Some host sandboxes deny tar's -C extraction.
+  # The stream form still proves archive integrity and content round-trip
+  # without that operation.
   tar -xOf "$WORK/roundtrip.tar" input.txt > "$WORK/tar-out/input.txt" \
     || fail "neutral tar stream extraction fallback failed"
 fi
@@ -288,8 +289,9 @@ done
 
 # WorkBuddy's CLI sets CODEBUDDY_SAFE_DELETE_BIN_DIR for its shell subprocesses,
 # but the post-build verification session launches verify_cs_inner.sh directly
-# without the CLI. Set the shim's bin directory explicitly so the two checks
-# below exercise WorkBuddy's real shell-runtime environment deterministically.
+# without the CLI.
+# Set the shim's bin directory explicitly so the two checks below exercise
+# WorkBuddy's real shell-runtime environment deterministically.
 WB_SHELL_ENV="/opt/WorkBuddy/resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/shell-runtime-bash-env.sh"
 WB_SAFE_DELETE_BIN_DIR="$(dirname "$WB_SHELL_ENV")/safe-bin"
 

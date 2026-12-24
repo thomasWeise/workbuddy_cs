@@ -64,8 +64,8 @@ done
 
 # WorkBuddy keeps an already-set BASH_ENV and only injects its own when unset.
 # The cs Dockerfile sets BASH_ENV to this helper, so the base image's start
-# scripts stay untouched. The helper restores WorkBuddy's shell runtime before
-# activating native rm.
+# scripts stay untouched.
+# The helper restores WorkBuddy's shell runtime before activating native rm.
 cat > "$BASH_ENV_HELPER" <<EOF
 # $BASH_ENV_MARKER
 # Sourced via BASH_ENV for every bash subprocess launched by WorkBuddy.

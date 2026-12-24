@@ -19,7 +19,8 @@ COMMON_SH="${WORKBUDDY_COMMON_SH:-/usr/local/libexec/workbuddy-build/common.sh}"
 source "$COMMON_SH"
 
 # This verifier intentionally runs without strict mode: it never aborts early
-# and computes its exit code only at the end. Restore that frozen behavior.
+# and computes its exit code only at the end.
+# Restore that frozen behavior.
 set +o pipefail
 set +o errtrace
 set +o nounset
