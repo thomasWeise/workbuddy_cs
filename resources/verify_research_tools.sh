@@ -215,6 +215,12 @@ if gimp --version 2>/dev/null | grep -Eq 'version[[:space:]]+3\.'; then
   [ "$rc" -eq 0 ] || fail "gimp explicit Script-Fu passthrough: $(cat "$WORK/gimp-scm.out")"
   grep -Fq 'WB-GIMP-SCM-OK' "$WORK/gimp-scm.out" \
     || fail "gimp explicit Script-Fu output: $(cat "$WORK/gimp-scm.out")"
+  # A legacy Script-Fu '(gimp-quit 0)' call must exit cleanly instead of hanging.
+  rc=0
+  timeout 90 gimp -i -b '(gimp-quit 0)' > "$WORK/gimp-legacy.out" 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || fail "gimp legacy Script-Fu batch launcher: $(cat "$WORK/gimp-legacy.out")"
+  grep -Fq 'batch command executed successfully' "$WORK/gimp-legacy.out" \
+    || fail "gimp legacy Script-Fu batch output: $(cat "$WORK/gimp-legacy.out")"
 else
   rc=0
   timeout 90 gimp -i -b '(begin (display "WB-GIMP-BATCH-OK") (newline))' \
@@ -262,6 +268,49 @@ if ! ( cd "$WORK" \
 fi
 [ -x "$WORK/wbverify" ] || fail "full autotools build did not produce wbverify"
 ok "full autotools build"
+
+# WorkBuddy's Agent must use native rm for Autotools by default.
+# The cs Dockerfile sets BASH_ENV to the helper installed by fix_autotools_sandbox.sh.
+AUTOTOOLS_BASH_ENV="${HOME}/.local/libexec/wb-sandbox-tools/wb-autotools-bash-env.sh"
+[ -f "$AUTOTOOLS_BASH_ENV" ] \
+  || fail "wb-autotools BASH_ENV helper missing at $AUTOTOOLS_BASH_ENV"
+grep -Fq 'fix_autotools_sandbox.sh: automatic wb-autotools BASH_ENV' "$AUTOTOOLS_BASH_ENV" \
+  || fail "wb-autotools BASH_ENV helper missing marker"
+[ "${BASH_ENV:-}" = "$AUTOTOOLS_BASH_ENV" ] \
+  || fail "image BASH_ENV is '${BASH_ENV:-<unset>}', expected '$AUTOTOOLS_BASH_ENV'"
+for name in autoreconf automake aclocal autoheader autoconf libtoolize libtool; do
+  wrapper="${BINDIR}/${name}"
+  [ "$(command -v "$name" 2>/dev/null || true)" = "$wrapper" ] \
+    || fail "'$name' does not resolve to autotools wrapper '$wrapper'"
+  grep -Fq 'fix_autotools_sandbox.sh: native rm wrapper' "$wrapper" \
+    || fail "autotools wrapper '$wrapper' missing marker"
+done
+
+# Plain Autotools commands under the helper must use native rm without safe-delete warnings.
+AUTO_ENV_WORK="$(mktemp -d "$WORK/auto-env.XXXXXX")"
+printf 'AC_INIT([wb-env], [1.0])\nAM_INIT_AUTOMAKE([foreign])\nAC_PROG_CC\nAC_CONFIG_FILES([Makefile])\nAC_OUTPUT\n' \
+  > "$AUTO_ENV_WORK/configure.ac"
+printf 'bin_PROGRAMS = wb_env\nwb_env_SOURCES = wb_env.c\n' > "$AUTO_ENV_WORK/Makefile.am"
+printf 'int main(void) { return 0; }\n' > "$AUTO_ENV_WORK/wb_env.c"
+BASH_ENV="$AUTOTOOLS_BASH_ENV" \
+  bash -c "cd '$AUTO_ENV_WORK' && echo RM=\$(command -v rm) && autoreconf -i && ./configure && make" \
+  > "$WORK/auto-env.out" 2>&1 \
+  || { tail -40 "$WORK/auto-env.out" >&2; fail "automatic wb-autotools BASH_ENV build failed"; }
+grep -Fq '/wb-sandbox-tools/native-bin/rm' "$WORK/auto-env.out" \
+  || fail "automatic wb-autotools BASH_ENV did not activate native rm: $(cat "$WORK/auto-env.out")"
+if grep -Fq 'safe-delete' "$WORK/auto-env.out"; then
+  fail "automatic wb-autotools BASH_ENV emitted safe-delete warnings: $(cat "$WORK/auto-env.out")"
+fi
+[ -x "$AUTO_ENV_WORK/wb_env" ] || fail "automatic wb-autotools BASH_ENV did not produce wb_env"
+# Non-Autotools commands must keep WorkBuddy's safe-delete shim.
+WB_SHELL_ENV="/opt/WorkBuddy/resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/shell-runtime-bash-env.sh"
+if [ -f "$WB_SHELL_ENV" ]; then
+  BASH_ENV="$AUTOTOOLS_BASH_ENV" bash -c 'type -t rm' > "$WORK/auto-env-rmtype.out" 2>&1 \
+    || fail "BASH_ENV helper shell check failed"
+  grep -Fqx 'function' "$WORK/auto-env-rmtype.out" \
+    || fail "BASH_ENV helper disabled safe-delete for non-Autotools commands"
+fi
+ok "automatic wb-autotools BASH_ENV default"
 
 # The DuckDB CLI must be available in addition to the Python module.
 command -v duckdb >/dev/null 2>&1 || fail "DuckDB CLI is missing from PATH"

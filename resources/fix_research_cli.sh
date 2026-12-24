@@ -62,16 +62,44 @@ if [ "$GIMP_MAJOR" -ge 3 ]; then
   cat > "$GIMP_WRAPPER" <<EOF
 #!/bin/sh
 # $MARKER
-# GIMP 3 batch mode uses Python-Fu by default.
+# GIMP 3 batch mode uses Python-Fu for Python expressions.
+# Scheme-style batch expressions are routed to Script-Fu with the compatibility prelude.
 # An explicit batch interpreter is passed through unchanged.
+# --quit keeps batch mode from lingering after a command completes or fails.
 case " \$* " in
   *" -b "*|*" --batch "*|*" --batch="*)
     case " \$* " in
+      *" --quit "*) QUIT_OPT="" ;;
+      *) QUIT_OPT="--quit" ;;
+    esac
+    case " \$* " in
       *"--batch-interpreter="*)
-        exec "$LIBEXEC/gimp" -i -d -f "\$@"
+        exec "$LIBEXEC/gimp" -i -d -f \$QUIT_OPT "\$@"
         ;;
       *)
-        exec "$LIBEXEC/gimp" -i -d -f --batch-interpreter=python-fu-eval "\$@"
+        script_fu=0
+        prev=""
+        for arg in "\$@"; do
+          if [ "\$prev" = "-b" ] || [ "\$prev" = "--batch" ]; then
+            case "\$arg" in
+              "("*) script_fu=1 ;;
+            esac
+          fi
+          case "\$arg" in
+            --batch=*)
+              expr="\${arg#--batch=}"
+              case "\$expr" in
+                "("*) script_fu=1 ;;
+              esac
+              ;;
+          esac
+          prev="\$arg"
+        done
+        if [ "\$script_fu" -eq 1 ]; then
+          exec "$LIBEXEC/gimp" -i -d -f \$QUIT_OPT --batch-interpreter=plug-in-script-fu-eval \\
+            -b "(load \\"$COMPAT\\")" "\$@"
+        fi
+        exec "$LIBEXEC/gimp" -i -d -f \$QUIT_OPT --batch-interpreter=python-fu-eval "\$@"
         ;;
     esac
     ;;
@@ -113,6 +141,11 @@ if [ "$GIMP_MAJOR" -ge 3 ]; then
     || { tail -40 "$GIMP_LOG" >&2; fail "GIMP 3 Python-Fu batch smoke test failed"; }
   grep -Fq 'WB-GIMP-PYFU-OK' "$GIMP_LOG" \
     || { tail -40 "$GIMP_LOG" >&2; fail "GIMP 3 Python-Fu batch produced no marker"; }
+  # A legacy Script-Fu '(gimp-quit 0)' call must exit cleanly instead of hanging.
+  timeout 90 "${GIMP_WRAPPER}" -i -b '(gimp-quit 0)' >"$GIMP_LOG" 2>&1 \
+    || { tail -40 "$GIMP_LOG" >&2; fail "GIMP 3 Script-Fu auto-detection smoke test failed"; }
+  grep -Fq 'batch command executed successfully' "$GIMP_LOG" \
+    || { tail -40 "$GIMP_LOG" >&2; fail "GIMP 3 Script-Fu auto-detection produced no success marker"; }
 else
   timeout 90 "${GIMP_WRAPPER}" -i -b '(begin (display "WB-GIMP-SCM-OK") (newline))' \
     -b '(gimp-quit 0)' >"$GIMP_LOG" 2>&1 \

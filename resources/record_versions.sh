@@ -425,6 +425,27 @@ for cmd in qpdf gs; do
     || { log "ERROR: launcher '$launcher' has no sandbox marker." >&2; exit 1; }
 done
 
+# The wb-autotools launcher, its command wrappers and BASH_ENV helper must be present.
+AUTOTOOLS_LAUNCHER="${HOME}/.local/bin/wb-autotools"
+AUTOTOOLS_BASH_ENV="${HOME}/.local/libexec/wb-sandbox-tools/wb-autotools-bash-env.sh"
+[ -x "$AUTOTOOLS_LAUNCHER" ] \
+  || { log "ERROR: wb-autotools launcher is missing at '$AUTOTOOLS_LAUNCHER'." >&2; exit 1; }
+grep -Fq 'fix_autotools_sandbox.sh: native rm wrapper' "$AUTOTOOLS_LAUNCHER" \
+  || { log "ERROR: wb-autotools launcher has no marker." >&2; exit 1; }
+[ -f "$AUTOTOOLS_BASH_ENV" ] \
+  || { log "ERROR: wb-autotools BASH_ENV helper is missing at '$AUTOTOOLS_BASH_ENV'." >&2; exit 1; }
+grep -Fq 'fix_autotools_sandbox.sh: automatic wb-autotools BASH_ENV' "$AUTOTOOLS_BASH_ENV" \
+  || { log "ERROR: wb-autotools BASH_ENV helper has no marker." >&2; exit 1; }
+[ "${BASH_ENV:-}" = "$AUTOTOOLS_BASH_ENV" ] \
+  || { log "ERROR: image BASH_ENV is '${BASH_ENV:-<unset>}', expected '$AUTOTOOLS_BASH_ENV'." >&2; exit 1; }
+for name in autoreconf automake aclocal autoheader autoconf libtoolize libtool; do
+  wrapper="${HOME}/.local/bin/${name}"
+  [ "$(command -v "$name" 2>/dev/null || true)" = "$wrapper" ] \
+    || { log "ERROR: '$name' does not resolve to '$wrapper'." >&2; exit 1; }
+  grep -Fq 'fix_autotools_sandbox.sh: native rm wrapper' "$wrapper" \
+    || { log "ERROR: autotools wrapper '$wrapper' has no marker." >&2; exit 1; }
+done
+
 # poppler-utils must be installed and able to render/extract a real PDF.
 for cmd in pdftoppm pdftotext pdfinfo gs; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -654,6 +675,11 @@ check(
     "pulp/__init__.py",
     "WORKBUDDY_PULP_COMPAT",
     "PuLP 4.x compatibility aliases",
+)
+check(
+    "mcp_server_git/server.py",
+    "fix_mcp_server_git.sh: branch_type defaults to local",
+    "mcp-server-git git_branch default patch",
 )
 check(
     "sense2vec/util.py",
@@ -888,6 +914,16 @@ if gimp --version 2>/dev/null | grep -Eq 'version[[:space:]]+3\.'; then
   timeout 90 gimp -i --quit -b 'print("WB-GIMP-BATCH-OK")' \
     > "$RESEARCH_SMOKE" 2>&1 || rc=$?
   grep -Fq 'WB-GIMP-BATCH-OK' "$RESEARCH_SMOKE" \
+    || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
+  # A legacy Script-Fu '(gimp-quit 0)' call must exit without hanging.
+  rc=0
+  timeout 90 gimp -i -b '(gimp-quit 0)' > "$RESEARCH_SMOKE" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$RESEARCH_SMOKE" >&2
+    rm -f "$RESEARCH_SMOKE"
+    exit 1
+  fi
+  grep -Fq 'batch command executed successfully' "$RESEARCH_SMOKE" \
     || { cat "$RESEARCH_SMOKE" >&2; rm -f "$RESEARCH_SMOKE"; exit 1; }
 else
   rc=0
@@ -1195,6 +1231,8 @@ record_cmd "GNU ar" no ar --version
 record_cmd "Autoconf" no autoconf --version
 record_cmd "Automake" no automake --version
 record_cmd "Libtool driver" yes libtool --version
+record_file_path "wb-autotools launcher" "${HOME}/.local/bin/wb-autotools"
+record_file_path "wb-autotools BASH_ENV helper" "${HOME}/.local/libexec/wb-sandbox-tools/wb-autotools-bash-env.sh"
 record_dpkg "libtool (libtoolize)" "libtool"
 record_dpkg "libtool-bin (driver)" "libtool-bin"
 record_dpkg "build-essential" "build-essential"

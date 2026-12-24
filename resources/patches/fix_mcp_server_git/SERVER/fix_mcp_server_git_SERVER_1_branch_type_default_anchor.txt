@@ -1,0 +1,16 @@
+    @server.tool(
+        name=GitTools.BRANCH.value,
+        description="List Git branches",
+        annotations=READ_ONLY,
+        structured_output=False,
+    )
+    @reports_failures
+    def branch(
+        repo_path: RepoPath,
+        branch_type: Annotated[
+            str,
+            Field(
+                description="Whether to list local branches ('local'), remote branches ('remote') or all branches('all')."
+            ),
+        ],
+        contains: Annotated[

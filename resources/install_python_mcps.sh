@@ -54,6 +54,9 @@ log "Applying the z3smt-mcp fix."
 log "Applying the julia-mcp session-deletion fix."
 /bin/bash /tmp/fix_julia_mcp.sh
 
+log "Applying the mcp-server-git git_branch default fix."
+/bin/bash /tmp/fix_mcp_server_git.sh
+
 log "Entering VENV_SITE='$VENV_SITE'."
 cd "$VENV_SITE" || fail "cannot change directory to $VENV_SITE"
 

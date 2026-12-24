@@ -45,6 +45,12 @@ mcp_specific_mcp_server_git() {
       fi
     done
 
+    # git_branch must accept repo_path alone and default to local branches.
+    if mcp_has_tool "$config" git_branch; then
+      log "TEST: $name specific git_branch default branch_type via $client"
+      mcp_call "$client" "$config" tool git_branch "$args" || return 1
+    fi
+
     base_branch="$(git -C "$repo" branch --show-current)"
     git -C "$repo" branch -D "$feature_branch" >/dev/null 2>&1 || true
     git -C "$repo" checkout -q -b "$feature_branch"

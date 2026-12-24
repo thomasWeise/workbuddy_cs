@@ -253,6 +253,13 @@ RUN --mount=type=bind,source=resources,target=/tmp/resources \
 ENV PATH="${HOME}/.elan/bin:${HOME}/mathlib4:${HOME}/.juliaup/bin:${HOME}/.julia/bin:${HOME}/.local/bin:${PATH}"
 
 
+# WorkBuddy preserves a pre-set BASH_ENV and only injects its own when unset.
+# The base image's start_session.sh forwards the environment to the session,
+# so setting BASH_ENV here makes the cs image's wb-autotools helper the default
+# for all WorkBuddy shell commands without touching any base image start script.
+ENV BASH_ENV="${HOME}/.local/libexec/wb-sandbox-tools/wb-autotools-bash-env.sh"
+
+
 # Setting up the MCP files.
 # The JSON is a template: expand the paths from the image environment so that
 # changing VIRTUAL_ENV or HOME cannot leave stale hard-coded paths behind.
