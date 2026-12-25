@@ -1,0 +1,4 @@
+        try:
+            relative = candidate.relative_to(base_for(resolved) or BASE_PATH)
+        except ValueError:  # pragma: no cover - guarded by the containment check
+            relative = candidate

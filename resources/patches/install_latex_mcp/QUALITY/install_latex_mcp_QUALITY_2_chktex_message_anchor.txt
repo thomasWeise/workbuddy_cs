@@ -1,0 +1,1 @@
+message=f"chktex exited with code {returncode}",

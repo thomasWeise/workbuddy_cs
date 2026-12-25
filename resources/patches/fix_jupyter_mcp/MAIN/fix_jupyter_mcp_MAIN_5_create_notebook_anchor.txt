@@ -1,0 +1,7 @@
+    async def create_notebook(path: Path, kernel_name: str = "python3") -> None:
+        """Create a new notebook.
+
+        Args:
+            path: Relative path to notebook file
+        """
+        await notebook_store.create(path, _notebook_for_kernel(mkm, kernel_name))

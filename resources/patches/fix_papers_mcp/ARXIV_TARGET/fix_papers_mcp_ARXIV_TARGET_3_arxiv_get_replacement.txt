@@ -1,0 +1,5 @@
+        params = {"id_list": arxiv_id, "max_results": 1}
+        root = _arxiv_request(params)
+        if root is None:
+            return None
+        entries = root.findall(f"{{{ATOM_NS}}}entry")

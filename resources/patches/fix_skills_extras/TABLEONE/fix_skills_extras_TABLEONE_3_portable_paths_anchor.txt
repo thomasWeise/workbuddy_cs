@@ -1,0 +1,7 @@
+import argparse, json, os, subprocess, sys, time
+
+SCHOLAR_ROOT = r"C:\Users\asus\monad_scholarkit"
+MCP = os.path.join(SCHOLAR_ROOT, "mcp", "scholar_mcp.py")
+VENV_PY = os.path.join(SCHOLAR_ROOT, ".venv", "Scripts", "python.exe")
+DATA_DIR = r"C:\Users\asus\monad_scholarkit\data"
+OUT_DIR = r"C:\Users\asus\.workbuddy\workspace\scholar"

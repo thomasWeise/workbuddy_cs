@@ -1,0 +1,5 @@
+    # Sort by length (descending) to avoid partial replacements
+    for char in sorted(special_chars.keys(), key=len, reverse=True):
+        text = text.replace(char, special_chars[char])
+    
+    return text

@@ -1,0 +1,3 @@
+            code = "\n".join(code_lines)
+            result = solve_z3_python(code)
+            return _restore_numeric_comparisons(result)  # fix_z3smt_mcp.sh: render Not(a<=b) as a>b

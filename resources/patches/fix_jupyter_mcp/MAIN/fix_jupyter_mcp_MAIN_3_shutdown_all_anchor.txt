@@ -1,0 +1,4 @@
+    async def shutdown_all(now: bool = False) -> None:
+        """Shutdown all managed kernels and release bound clients."""
+        await session_manager.aclose()
+        await mkm.shutdown_all(now=now)

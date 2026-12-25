@@ -1,0 +1,3 @@
+    def interrupt_kernel(kernel_id: str) -> None:
+        """Interrupt a managed kernel."""
+        mkm.interrupt_kernel(kernel_id)

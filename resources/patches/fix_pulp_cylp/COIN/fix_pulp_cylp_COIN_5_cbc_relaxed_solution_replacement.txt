@@ -1,0 +1,13 @@
+                solver_status = cbc.status
+                # WORKBUDDY_CYLP_CBC_V2: trust finite CBC primal solutions.
+                text_status = str(solver_status).lower()
+                column_values = cbc.primalColumnSolution
+                has_solution = solver_status == "solution" or (
+                    str(solver_status).startswith("stopped") and cbc.solutionCount > 0
+                )
+                if "infeasible" in text_status and len(column_values) > 0:
+                    import math
+
+                    objective_value = float(cbc.objectiveValue)
+                    if math.isfinite(objective_value) and objective_value < 1e300:
+                        has_solution = True

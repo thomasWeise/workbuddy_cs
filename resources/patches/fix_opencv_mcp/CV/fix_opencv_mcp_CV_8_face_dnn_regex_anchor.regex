@@ -1,0 +1,1 @@
+        elif method\.lower\(\) == 'dnn':\n.*?(?=        else:\n            raise ValueError\(f\"Unsupported face detection method)

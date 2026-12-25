@@ -1,0 +1,22 @@
+    def resolve(self, path: Path | str) -> Path:
+        # fix_jupyter_mcp.sh: absolute paths are accepted only inside workspace root.
+        raw = str(path)
+        candidate = Path(path)
+        if candidate.is_absolute():
+            resolved = candidate.resolve()
+            if not resolved.is_relative_to(self.root):
+                raise ValueError(f"Notebook path must be within workspace root: {path}")
+            return resolved
+        portable_parts = raw.replace("\\", "/").split("/")
+        windows_path = PureWindowsPath(raw)
+        if (
+            "\0" in raw
+            or windows_path.drive
+            or windows_path.root
+            or ".." in portable_parts
+        ):
+            raise ValueError(f"Notebook path must be within workspace root: {path}")
+        resolved = (self.root / candidate).resolve()
+        if not resolved.is_relative_to(self.root):
+            raise ValueError(f"Notebook path must be within workspace root: {path}")
+        return resolved

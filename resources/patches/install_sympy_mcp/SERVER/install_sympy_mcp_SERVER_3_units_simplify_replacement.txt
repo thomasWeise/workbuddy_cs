@@ -1,0 +1,2 @@
+        from sympy.physics.units.util import quantity_simplify
+        result = quantity_simplify(expr, across_dimensions=True, unit_system="SI")

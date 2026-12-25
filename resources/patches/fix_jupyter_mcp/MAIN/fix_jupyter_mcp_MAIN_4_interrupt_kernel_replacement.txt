@@ -1,0 +1,4 @@
+    def interrupt_kernel(kernel_id: str) -> dict[str, str]:
+        """Interrupt a managed kernel."""
+        mkm.interrupt_kernel(kernel_id)
+        return {"kernel_id": kernel_id, "action": "interrupted"}  # fix_jupyter_mcp.sh: lifecycle tools return a confirmation dict

@@ -1,0 +1,14 @@
+        elif name == "session_reset":
+            session_id = arguments.get("session_id", "default")
+            clear_session(session_id)
+            return f"Reset session '{session_id}'"
+
+        elif name == "delete_session":
+            session_id = arguments.get("session_id")
+            if not session_id:
+                return "Error: 'session_id' is required for delete_session; the default session is never deleted implicitly"
+            if delete_session(session_id):
+                return f"Deleted session '{session_id}'"
+            return f"Error: session '{session_id}' does not exist"
+
+        elif name == "list_sessions":

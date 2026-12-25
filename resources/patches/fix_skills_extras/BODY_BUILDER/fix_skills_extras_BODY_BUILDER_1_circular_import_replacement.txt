@@ -1,0 +1,17 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Dict, List, Optional
+
+from template_manager import Template
+
+
+def escape_latex(text: str) -> str:
+    """Escape LaTeX special characters through the shared generator helper.
+
+    The import is deferred to call time so importing body_builder from
+    latex_generator cannot create a circular import.
+    """
+    from latex_generator import escape_latex as escape_latex_impl
+
+    return escape_latex_impl(text)

@@ -1,0 +1,1 @@
+        return "[QED] Compilacao bem-sucedida. Nenhum erro. Prova completa."

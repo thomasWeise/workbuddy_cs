@@ -1,0 +1,7 @@
+@mcp.resource("resource://sagemath/docs/{scope}")
+async def documentation_resource(scope: str, ctx: Context | None = None) -> str:
+    del ctx
+    links = DOC_LINKS if scope == "all" else [
+        link for link in DOC_LINKS if link.slug == scope
+    ]
+    return "\n".join(link.model_dump_json() for link in links)

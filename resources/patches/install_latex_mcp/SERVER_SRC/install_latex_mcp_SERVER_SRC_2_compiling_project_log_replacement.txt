@@ -1,0 +1,1 @@
+logger.info(f"Compiling project {file_path} with {engine}...")

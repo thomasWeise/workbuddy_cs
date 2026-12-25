@@ -1,0 +1,2 @@
+"(lambda _v: int(_v) if (hasattr(_v, 'is_integer') and _v.is_integer()) "
+    "else (float(_v) if _v in RR else str(_v)))"

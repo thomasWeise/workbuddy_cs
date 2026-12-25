@@ -1,0 +1,7 @@
+    # fix_skills_extras.sh: single-pass escaping avoids corrupting
+    # backslashes inserted by earlier replacements.
+    return re.sub(
+        r"[&%$#_{}~^\\]",
+        lambda match: special_chars[match.group(0)],
+        text,
+    )

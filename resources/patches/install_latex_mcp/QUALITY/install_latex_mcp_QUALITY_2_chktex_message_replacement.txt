@@ -1,0 +1,5 @@
+message=(
+            "chktex completed"
+            if returncode in (0, 2)
+            else f"chktex exited with code {returncode}"
+        ),

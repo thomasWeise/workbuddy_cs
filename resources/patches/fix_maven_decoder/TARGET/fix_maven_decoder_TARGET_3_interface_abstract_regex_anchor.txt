@@ -1,0 +1,7 @@
+        # WORKBUDDY_MAVEN_DECODER_FIX: accept multiple modifiers and balance braces from signature.
+        method_re = re.compile(
+            r"^\s*((?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\s+)*)"
+            r"(?:<[^>]+>\s+)?"
+            r"([A-Za-z_]\w*(?:<[^>]*>)?(?:\[\])?)\s+"
+            r"([A-Za-z_]\w*)\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\{"
+        )

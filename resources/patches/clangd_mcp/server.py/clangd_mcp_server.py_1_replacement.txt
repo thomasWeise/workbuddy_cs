@@ -1,0 +1,1 @@
+cmd = [clangd, f"--check={file_path}"]

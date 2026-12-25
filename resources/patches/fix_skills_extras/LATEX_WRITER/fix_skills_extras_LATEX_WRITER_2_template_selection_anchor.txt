@@ -1,0 +1,2 @@
+            # 1. Select template
+            template = self.select_template(user_input, document_type)

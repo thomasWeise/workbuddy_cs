@@ -1,0 +1,5 @@
+    if output_path:
+        _dest = pathlib.Path(output_path).expanduser()
+        _dest.parent.mkdir(parents=True, exist_ok=True)
+        _dest.write_bytes(data)
+    return Image(data=data, format=_MIME_SUFFIX[image_format])  # fix_sagemath_mcp.sh: output_path

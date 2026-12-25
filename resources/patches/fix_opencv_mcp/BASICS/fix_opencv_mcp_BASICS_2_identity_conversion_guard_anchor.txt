@@ -1,0 +1,1 @@
+    converted = cv2.cvtColor(img, conversion_code)

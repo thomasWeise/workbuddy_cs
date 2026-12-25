@@ -1,0 +1,8 @@
+    async def restart(self, env_path: str | None) -> bool:
+        """Kill the session for `env_path`, returning True if one was found."""
+        key = self._key(env_path)
+        if key in self._sessions:
+            await self._sessions[key].kill()
+            del self._sessions[key]
+            return True
+        return False

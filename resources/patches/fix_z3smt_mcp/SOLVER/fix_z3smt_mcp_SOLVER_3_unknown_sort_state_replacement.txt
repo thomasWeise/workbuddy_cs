@@ -1,0 +1,2 @@
+        self.declared_functions: OrderedDict = OrderedDict()
+        self.declared_unknown_sorts: List[str] = []

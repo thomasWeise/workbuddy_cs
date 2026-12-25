@@ -1,0 +1,1 @@
+Pandoc is available as `pandoc` on `PATH`; PDF output uses the installed TeX Live engines.

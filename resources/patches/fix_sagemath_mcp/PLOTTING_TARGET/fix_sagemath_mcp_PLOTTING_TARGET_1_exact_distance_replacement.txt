@@ -1,0 +1,4 @@
+            f"(lambda _d: int(_d) if _d.is_integer() else float(_d))("
+            f"sqrt(sum((a-b)**2 for a, b in "
+            f"zip({encode_literal(points[0])}, "
+            f"{encode_literal(points[1])}))))"

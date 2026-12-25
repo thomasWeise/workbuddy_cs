@@ -1,0 +1,6 @@
+        result = writer.create_document(
+            user_input=content.get("description", ""),
+            content=content,
+            document_type=content.get("type"),
+            template_id=args.template
+        )

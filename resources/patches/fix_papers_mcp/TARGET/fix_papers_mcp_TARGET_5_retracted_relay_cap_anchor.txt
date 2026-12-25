@@ -1,0 +1,1 @@
+            return _result_with_user_relay(result, RETRACTED_RELAY)

@@ -1,0 +1,1 @@
+[latexindent, "-s", path.name]

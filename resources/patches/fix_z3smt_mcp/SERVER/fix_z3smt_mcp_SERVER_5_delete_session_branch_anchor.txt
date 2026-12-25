@@ -1,0 +1,6 @@
+        elif name == "session_reset":
+            session_id = arguments.get("session_id", "default")
+            clear_session(session_id)
+            return f"Reset session '{session_id}'"
+
+        elif name == "list_sessions":

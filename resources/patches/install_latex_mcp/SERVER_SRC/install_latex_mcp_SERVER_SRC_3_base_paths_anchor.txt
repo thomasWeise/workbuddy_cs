@@ -1,0 +1,2 @@
+BASE_PATH = Path(os.environ.get("LATEX_SERVER_BASE_PATH") or ".").expanduser().resolve()
+TEMPLATES_DIR = _find_templates_dir()

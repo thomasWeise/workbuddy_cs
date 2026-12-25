@@ -1,0 +1,10 @@
+        _plt = plot(_expr, (_var, {range_min}, {range_max}))
+        # Graphics.save() needs a filesystem path and rejects a BytesIO with
+        # "expected str, bytes or os.PathLike object". Going through the
+        # matplotlib figure renders to memory, which the sandbox allows.
+        _fig = _plt.matplotlib()
+        """
+        )
+        + _savefig_snippet(_SAVE_FORMAT[image_format])
+    )
+    return await _render_image(session, code, image_format)

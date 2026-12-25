@@ -1,0 +1,13 @@
+        # fix_sagemath_mcp.sh: integral Sage values must stay Python ints.
+        if hasattr(_expr, 'is_integer') and _expr.is_integer():
+            _numeric = int(_expr)
+        elif hasattr(_expr, 'n'):
+            try:
+                _numeric = float(_expr.n())
+            except (TypeError, ValueError):
+                _numeric = None
+        else:
+            try:
+                _numeric = float(_expr)
+            except (TypeError, ValueError):
+                _numeric = None

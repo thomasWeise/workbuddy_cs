@@ -1,0 +1,3 @@
+    async def restart_kernel(kernel_id: str, now: bool = False) -> None:
+        """Restart a managed kernel."""
+        await mkm.restart_kernel(kernel_id, now=now)

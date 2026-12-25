@@ -1,0 +1,1 @@
+        if model_path is None:\n            model_path = os\.path\.join\(model_dir, "yolov3\.weights"\)\n[ \t]*\n        if config_path is None:\n            config_path = os\.path\.join\(model_dir, "yolov3\.cfg"\)\n[ \t]*\n

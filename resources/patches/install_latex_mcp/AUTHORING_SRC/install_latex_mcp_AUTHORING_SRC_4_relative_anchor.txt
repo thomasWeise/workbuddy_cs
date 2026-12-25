@@ -1,0 +1,6 @@
+def _relative(path: Path) -> str:
+    server = _server()
+    try:
+        return str(path.relative_to(server.BASE_PATH))
+    except ValueError:
+        return str(path)

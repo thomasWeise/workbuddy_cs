@@ -1,0 +1,3 @@
+        if model_path is None:
+            model_path = yolo_onnx_path()  # cv5_dnn_compat: ONNX model
+

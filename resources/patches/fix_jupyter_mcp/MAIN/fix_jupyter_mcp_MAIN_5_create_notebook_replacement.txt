@@ -1,0 +1,8 @@
+    async def create_notebook(path: Path, kernel_name: str = "python3") -> dict[str, str]:
+        """Create a new notebook.
+
+        Args:
+            path: Relative path to notebook file
+        """
+        await notebook_store.create(path, _notebook_for_kernel(mkm, kernel_name))
+        return {"path": str(path), "action": "created"}  # fix_jupyter_mcp.sh: create_notebook returns confirmation

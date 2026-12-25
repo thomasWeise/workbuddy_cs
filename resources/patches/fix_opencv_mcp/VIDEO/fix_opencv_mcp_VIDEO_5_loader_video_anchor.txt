@@ -1,0 +1,1 @@
+net = cv2.dnn.readNetFromDarknet(config_path, model_path)

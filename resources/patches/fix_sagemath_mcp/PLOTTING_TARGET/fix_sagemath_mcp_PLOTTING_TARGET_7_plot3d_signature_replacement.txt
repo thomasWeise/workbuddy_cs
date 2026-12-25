@@ -1,0 +1,15 @@
+async def plot3d_expression(
+    expression: Annotated[
+        str, Field(description="Expression of two variables (e.g. 'sin(x)*cos(y)')")
+    ],
+    x_variable: Annotated[str, Field(description="First variable")] = "x",
+    y_variable: Annotated[str, Field(description="Second variable")] = "y",
+    x_range_min: Annotated[float, Field(description="X lower bound")] = -5.0,
+    x_range_max: Annotated[float, Field(description="X upper bound")] = 5.0,
+    y_range_min: Annotated[float, Field(description="Y lower bound")] = -5.0,
+    y_range_max: Annotated[float, Field(description="Y upper bound")] = 5.0,
+    output_path: Annotated[
+        str | None,
+        Field(description="Optional filesystem path to also persist the rendered image"),
+    ] = None,
+    image_format: Annotated[_ImageFormat, Field(description=_IMAGE_FORMAT_DESC)] = "png",

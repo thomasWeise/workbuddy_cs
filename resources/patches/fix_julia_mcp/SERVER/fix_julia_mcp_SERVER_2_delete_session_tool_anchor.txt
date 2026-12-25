@@ -1,0 +1,2 @@
+@mcp.tool()
+async def julia_list_sessions() -> str:

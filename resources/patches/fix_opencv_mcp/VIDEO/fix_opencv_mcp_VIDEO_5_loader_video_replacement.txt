@@ -1,0 +1,1 @@
+net = load_yolo_onnx(model_path)

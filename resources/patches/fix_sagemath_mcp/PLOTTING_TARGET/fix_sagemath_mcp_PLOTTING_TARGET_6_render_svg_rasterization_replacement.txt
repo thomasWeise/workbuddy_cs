@@ -1,0 +1,20 @@
+    if image_format == "svg":
+        # fix_sagemath_mcp.sh: MCP clients render PNG/JPEG image blocks, not SVG.
+        # Rasterize the SVG so the client displays the plot; keep SVG on disk.
+        _png = subprocess.run(
+            ["rsvg-convert", "-f", "png"],
+            input=data,
+            capture_output=True,
+            check=True,
+            timeout=30,
+        ).stdout
+        if output_path:
+            _dest = pathlib.Path(output_path).expanduser()
+            _dest.parent.mkdir(parents=True, exist_ok=True)
+            _dest.write_bytes(data if _dest.suffix.lower() == ".svg" else _png)
+        return Image(data=_png, format="png")
+    if output_path:
+        _dest = pathlib.Path(output_path).expanduser()
+        _dest.parent.mkdir(parents=True, exist_ok=True)
+        _dest.write_bytes(data)
+    return Image(data=data, format=_MIME_SUFFIX[image_format])  # fix_sagemath_mcp.sh: PNG output

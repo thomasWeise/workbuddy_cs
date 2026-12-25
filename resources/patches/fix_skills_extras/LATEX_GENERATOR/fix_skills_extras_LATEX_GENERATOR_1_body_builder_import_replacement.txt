@@ -1,0 +1,7 @@
+from dataclasses import dataclass, field
+
+from body_builder import BodyBuilder
+from template_manager import Template
+
+
+@dataclass

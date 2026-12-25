@@ -1,0 +1,1 @@
+idx = i if isinstance(i, int) else i[0]

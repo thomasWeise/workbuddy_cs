@@ -1,0 +1,11 @@
+        # Declare custom sorts used by functions but not declared elsewhere.
+        for name in self.declared_unknown_sorts:
+            declaration_lines.append(
+                CodeTranslator.StdCodeLine(
+                    f"{name}_sort = DeclareSort('{name}')",
+                    CodeTranslator.LineType.DECL,
+                )
+            )
+
+        # Translate functions
+        for name, args in self.declared_functions.items():

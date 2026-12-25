@@ -1,0 +1,5 @@
+    # WORKBUDDY_CLANGD_LIST_FUNCTIONS_FIX: allow same-line bodies and declarations.
+    func_pattern = re.compile(
+        r"^(?!\s*(?:return|if|while|for|switch|case|sizeof|else|do|goto|break|continue|throw|delete|new|co_return|co_yield|co_await|static_assert|using|typedef)\b)"
+        r"[\w:*&<>\s]+\s+(\w[\w:]*)\s*\([^)]*\)\s*(const)?\s*(?:\{.*|;.*)?$"
+    )

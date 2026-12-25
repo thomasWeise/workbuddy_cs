@@ -1,0 +1,13 @@
+    async def execute(
+        code: str,
+        path: Path = Path(":memory:"),
+        type: Literal["ipynb", "py:percent"] = "ipynb",
+        kernel_id: str | None = None,
+        kernel_name: str | None = None,
+        silent: bool = False,
+        store_history: bool = True,
+        user_expressions: dict[str, Any] | None = None,
+        stop_on_error: bool = True,
+        timeout: float | None = None,
+        expected_revision: str | None = None,
+    ) -> Annotated[CallToolResult, ExecutionResult]:

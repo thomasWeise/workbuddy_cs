@@ -1,0 +1,12 @@
+        known_sorts = set(enum_sort_declarations) | set(int_sort_declarations)
+        known_sorts.update({"bool", "int", "real"})
+        unknown_sorts: List[str] = []
+        for function_args in function_declarations.values():
+            for arg in function_args:
+                if arg not in known_sorts and arg not in unknown_sorts:
+                    unknown_sorts.append(arg)
+        self.declared_unknown_sorts = unknown_sorts
+
+        self.declared_functions = function_declarations
+
+    def to_z3_code(self) -> str:

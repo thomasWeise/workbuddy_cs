@@ -1,0 +1,12 @@
+async def plot_multi_expression(
+    expressions: Annotated[
+        list[str], Field(description="List of expressions to plot (e.g. ['sin(x)', 'cos(x)'])")
+    ],
+    variable: Annotated[str, Field(description="Plot variable")] = "x",
+    range_min: Annotated[float, Field(description="Lower bound of plot range")] = -10.0,
+    range_max: Annotated[float, Field(description="Upper bound of plot range")] = 10.0,
+    output_path: Annotated[
+        str | None,
+        Field(description="Optional filesystem path to also persist the rendered image"),
+    ] = None,
+    image_format: Annotated[_ImageFormat, Field(description=_IMAGE_FORMAT_DESC)] = "png",

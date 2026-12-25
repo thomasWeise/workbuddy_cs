@@ -1,0 +1,4 @@
+        # Name
+        if document.authors:
+            name = document.authors[0].get("name", "")
+            lines.append(f"\\name{{{name}}}{{}}{{}}{{")

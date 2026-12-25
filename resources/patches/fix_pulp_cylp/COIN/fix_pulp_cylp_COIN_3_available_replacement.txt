@@ -1,0 +1,5 @@
+    def available(self):
+        """True if the solver is available"""
+        from cylp.cy import CyClpSimplex
+
+        return CyClpSimplex is not None

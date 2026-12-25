@@ -1,0 +1,1 @@
+Pandoc 3.6.3 installed at `~/.local/bin/pandoc`. Features: +server +lua.

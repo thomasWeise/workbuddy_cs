@@ -1,0 +1,11 @@
+@mcp.tool()
+async def julia_delete_session(env_path: str | None = None) -> str:
+    """Delete a Julia session entirely. Omit env_path for the temporary session."""
+    label = env_path if env_path is not None else "temporary"
+    if await manager.delete_session(env_path):
+        return f"Deleted Julia session (env_path={label})."
+    return f"No active Julia session for env_path={label} — nothing to delete."
+
+
+@mcp.tool()
+async def julia_list_sessions() -> str:

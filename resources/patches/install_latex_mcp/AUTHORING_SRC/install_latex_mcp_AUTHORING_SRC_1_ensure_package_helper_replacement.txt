@@ -1,0 +1,17 @@
+def _ensure_package(content: str, package: str) -> str:
+    """install_latex_mcp.sh: graphicx is added by insert_figure."""
+    server = _server()
+    loaded = [name.strip() for match in server._PACKAGE_RE.finditer(content)
+              for name in match.group(1).split(",")]
+    if package in loaded:
+        return content
+    match = server._DOCUMENTCLASS_RE.search(content)
+    line = "\\usepackage{" + package + "}"
+    if match:
+        return content[:match.end()] + "\n" + line + content[match.end():]
+    return line + "\n" + content
+
+
+def _write_generated(
+    file_path: str,
+    snippet: str,

@@ -1,0 +1,2 @@
+"(lambda _v: int(_v) if (_v in ZZ and abs(_v) > 9007199254740991) "
+    "else (float(_v) if _v in RR else str(_v)))"

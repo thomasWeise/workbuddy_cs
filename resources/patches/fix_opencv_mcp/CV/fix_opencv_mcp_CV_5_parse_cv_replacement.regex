@@ -1,0 +1,5 @@
+        # cv5_dnn_compat: ONNX YOLOv3 emits boxes/scores/indices.
+        boxes, confidences, class_ids = yolo_onnx_detections(
+            net, img, width, height, confidence_threshold, nms_threshold
+        )
+

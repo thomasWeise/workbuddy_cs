@@ -1,0 +1,11 @@
+    snapshot: bool,
+    message: str,
+    packages: tuple[str, ...] = (),
+) -> AuthoringResult:
+    server = _server()
+    path = server.get_safe_path(file_path)
+    server._require_file(path)
+    content = server._read_text_file(path)
+    for package in packages:
+        content = _ensure_package(content, package)
+    updated = _insert_snippet(content, snippet, section, section_level)

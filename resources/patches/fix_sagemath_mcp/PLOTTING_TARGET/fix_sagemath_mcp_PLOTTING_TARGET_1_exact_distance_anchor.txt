@@ -1,0 +1,3 @@
+            f"float(sqrt(sum((a-b)**2 for a, b in "
+            f"zip({encode_literal(points[0])}, "
+            f"{encode_literal(points[1])}))))"

@@ -1,0 +1,4 @@
+        if not document.abstract:
+            return ""
+        
+        abstract_text = escape_latex(document.abstract)

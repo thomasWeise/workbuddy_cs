@@ -1,0 +1,1 @@
+python3 ~/.openclaw/workspace/skills/nature-paper-hub/scripts/auto_figure.py \

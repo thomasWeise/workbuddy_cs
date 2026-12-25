@@ -1,0 +1,6 @@
+    def create_document(
+        self,
+        user_input: str,
+        content: Dict[str, Any],
+        document_type: Optional[str] = None
+    ) -> Dict[str, Any]:
