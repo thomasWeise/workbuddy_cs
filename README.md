@@ -1,6 +1,7 @@
 [![https://thomasweise.github.io](https://shields.io/badge/home-thomasweise.github.io-009000)](https://thomasweise.github.io)
 
-# A WorkBuddy Docker image for Computer Science work.
+
+# A [WorkBuddy](https://www.workbuddy.cn) [Docker](https://www.docker.com) image for Computer Science work.
 
 
 ## Table of Contents
@@ -15,12 +16,17 @@
 
 ## 1. Introduction
 This is a [Docker](https://www.docker.com) image of the [WorkBuddy](https://www.workbuddy.cn) agent configured as a reproducible computer-science research workstation.
-It bundles the agent, a desktop session with Firefox, and a large toolchain so that WorkBuddy can carry out complete research tasks:
-[check a theorem](#21-formal-methods-proofs-and-verification) with Lean, [search constraint solutions](#213-smt-solving) with SMT solvers, [analyze a randomized protocol](#212-probabilistic-and-quantitative-model-checking-prism-storm) with PRISM/Storm, run experiments in [Python](#221-python) or [Julia](#225-julia), [digitize a figure](#25-figure-mining-and-natural-language-analysis) from a paper, and [compile the final report](#24-documents-graphics-and-text-recognition) with LaTeX.
+It bundles the agent, a desktop session with [Firefox](https://www.mozilla.org/firefox), and a large toolchain so that WorkBuddy can carry out complete research tasks:
+[check a theorem](#21-formal-methods-proofs-and-verification) with [Lean](https://lean-lang.org),
+[search constraint solutions](#213-smt-solving) with [SMT](https://smtlib.cs.uiowa.edu) solvers,
+[analyze a randomized protocol](#212-probabilistic-and-quantitative-model-checking-prism-storm) with [PRISM](https://prismmodelchecker.org)/[Storm](https://www.stormchecker.org),
+run experiments in [Python](https://www.python.org) or [Julia](https://julialang.org),
+[digitize a figure](#25-figure-mining-and-natural-language-analysis) from a paper, and
+[compile the final report](#24-documents-graphics-and-text-recognition) with [LaTeX](https://www.latex-project.org).
 *[Jump to "quick start"](#3-run-the-image).*
 
 The image is intended as an end-to-end pipeline for AI-assisted computer science research rather than as a mere collection of packages.
-The tools are pre-installed, connected to a Python virtual environment, and, where useful, exposed as MCP servers so that the agent can invoke them directly in a conversation.
+The tools are pre-installed, connected to a Python virtual environment, and, where useful, exposed as [Model Context Protocol](https://modelcontextprotocol.io) servers so that the agent can invoke them directly in a conversation.
 Several [agent skills](#26-workbuddy-skills-and-plugins) for research work are pre-installed as well.
 This makes it practical to ask WorkBuddy to implement an algorithm, verify a property, run an experiment, inspect the output, and write up the result without switching environments or manually installing dependencies.
 
@@ -41,22 +47,37 @@ We did have to weaken the normal WorkBuddy sandboxing to make this work, though,
 
 **Before you start:**
 You need an Ubuntu Linux host with working [rootless Docker](https://thomasweise.github.io/posts/2026-11-17-installing-rootless-docker-on-ubuntu-in-china) and an X11 desktop session.
-You need a WeChat account for the WorkBuddy login.
+You need a [WeChat](https://www.wechat.com/en) account for the WorkBuddy login.
 You need enough disk space for this image and its toolchain, which is several gigabytes large.
 You also need network access for the first download and for any package installation during a local build.
 Do not use this image in a rootful Docker environment.
 
 **Typical use cases:**
-- Carry out an end-to-end computer-science research task inside one reproducible container.
+- Carry out an end-to-end computer-science research task inside one reproducible container, from planning and literature search to a compiled paper.
 - Let WorkBuddy read and write a [selected host folder through `/w`](#33-sharing-files-with-workbuddy) while its own configuration and sessions stay in separate volumes.
-- Prove an invariant in Lean, search for counterexamples with Z3 or cvc5, and check quantitative models with PRISM and Storm.
-- Implement and benchmark algorithms in Python, C++, Julia, or Rust, then analyze the results with the Python data stack.
-- Digitize figures from papers, run OCR, and compile the result into a LaTeX report with Biber.
-- Use the pre-configured MCP servers so that WorkBuddy can invoke proof, solver, algebra, notebook, LaTeX, Git, and literature tools directly during a conversation.
+- Prove an invariant in [Lean](https://lean-lang.org), search for bounded counterexamples with [Z3](https://github.com/Z3Prover/z3) or [cvc5](https://cvc5.github.io), and check quantitative models with [PRISM](https://prismmodelchecker.org), [Storm](https://www.stormchecker.org), and `stormpy`.
+- Derive exact symbolic bounds with [SymPy](https://www.sympy.org), [SageMath](https://www.sagemath.org), and [QEPCAD B](https://github.com/chriswestbrown/qepcad), or solve linear, integer, and constraint programs with [HiGHS](https://highs.dev), [PuLP](https://coin-or.github.io/pulp), [OR-Tools](https://developers.google.com/optimization), and [PySCIPOpt](https://pyscipopt.readthedocs.io).
+- Implement and benchmark algorithms in [Python](https://www.python.org), C/C++, [Julia](https://julialang.org), [Rust](https://www.rust-lang.org), [Java](https://openjdk.org), [GNU Octave](https://www.octave.org), or [JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript), then test, profile, and compare the implementations.
+- Sweep parameters with [Hydra](https://hydra.cc) and [GNU parallel](https://www.gnu.org/software/parallel), tune them with [Optuna](https://optuna.org), aggregate runs with [DuckDB](https://duckdb.org) and [pandas](https://pandas.pydata.org), and test hypotheses with [statsmodels](https://www.statsmodels.org) or [scikit-learn](https://scikit-learn.org).
+- Find related literature through [find-research-papers-mcp](https://pypi.org/project/find-research-papers-mcp) and the [Scholar MCP](https://github.com/daisyluvr42/monad_scholarkit), read PDFs with `workbuddy-pdf`, run [OCR](https://ocrmypdf.readthedocs.io), and digitize curves with [OpenCV](https://opencv.org).
+- Compile a LaTeX paper with [TeX Live](https://tug.org/texlive) and [Biber](https://ctan.org/pkg/biber), or convert and layout reports, slides, spreadsheets, and mind maps with [Pandoc](https://pandoc.org), [LibreOffice](https://www.libreoffice.org), `workbuddy-pptx`, `workbuddy-sheetagent`, and `tencent-xmind`.
+- Orchestrate research with [`scholar-workflow`](https://skillhub.cn/skills/user_ca8f867e/scholar-workflow) or [`research-workflow-orchestrator`](https://clawhub.ai/oceandeepgavin/skills/research-workflow-orchestrator), follow TDD with [`superpowers`](https://clawhub.ai/wlshlad85/skills/superpowers) and [`unit-test-master`](https://skillhub.cn/skills/user_cee4a0e2/unit-test-master), and produce Nature-style figures with [`nature-figure`](https://clawhub.ai/yang1bai/skills/nature-figure) or LaTeX documents with [`latex-writer`](https://clawhub.ai/alicepub/skills/latex-writer); see [Section&nbsp;2.6](#26-workbuddy-skills-and-plugins).
+- Use the thirteen pre-configured [MCP servers](#27-pre-configured-mcp-servers) so that WorkBuddy can invoke proof, solver, algebra, notebook, LaTeX, [Git](https://git-scm.com), Java/Maven, C/C++, image-processing, and literature tools directly during a conversation.
+- Inspect the exact installed versions and verify the toolchain with the generated report and verification scripts described in [Section&nbsp;2.8](#28-version-report-and-functionality-check), and hand off history to a new container as explained in [Section&nbsp;5](#5-exporting-and-importing-historical-data).
 - Do not treat this image as a strong sandbox for untrusted code or as a multi-user isolation boundary.
 
 
 ## 2. Tools Provided by this Image
+[Section&nbsp;2.0](#20-a-typical-research-workflow)&nbsp;sketches the end-to-end research workflow that the image is designed to support.
+[Section&nbsp;2.1](#21-formal-methods-proofs-and-verification)&nbsp;covers proof assistants, model checkers, solvers, computer algebra, and optimization.
+[Section&nbsp;2.2](#22-programming-languages-and-software-engineering)&nbsp;covers programming languages, build systems, version control, and system utilities.
+[Section&nbsp;2.3](#23-python-for-data-experimentation-and-machine-learning)&nbsp;presents the scientific Python, statistics, and machine-learning stack.
+[Section&nbsp;2.4](#24-documents-graphics-and-text-recognition)&nbsp;describes the document, graphics, and text-recognition tools for producing reports.
+[Section&nbsp;2.5](#25-figure-mining-and-natural-language-analysis)&nbsp;introduces figure digitization and natural-language analysis.
+[Section&nbsp;2.6](#26-workbuddy-skills-and-plugins)&nbsp;documents the pre-installed WorkBuddy skills, their documentation, and how to use them.
+[Section&nbsp;2.7](#27-pre-configured-mcp-servers)&nbsp;lists the pre-configured MCP servers and their container-internal fixes.
+Finally, [Section&nbsp;2.8](#28-version-report-and-functionality-check)&nbsp;explains the generated version report and the build-time and post-build verification steps.
+
 This image builds on [`workbuddy_plain`](https://thomasweise.github.io/workbuddy_plain) and adds a large, reproducible toolchain for computer-science research.
 Where possible, the build uses Chinese domestic mirrors so that both building and running the image work well in China.
 The tools are grouped below by the task they support.
@@ -74,7 +95,7 @@ The tools in this image are chosen to support that whole chain inside one sessio
 For example, WorkBuddy can implement the algorithm in [Python](#221-python) and [C++](#222-c-and-c),
 prove a basic invariant in Lean and search for counterexamples to bounded claims with [Z3](#21-formal-methods-proofs-and-verification),
 build a [PRISM/Storm](#212-probabilistic-and-quantitative-model-checking-prism-storm) model of the randomized variant to compute failure probabilities and expected runtimes,
-run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-and-machine-learning) and [GNU parallel](#229-system-and-build-utilities),
+run a parameter sweep with [Hydra/Optuna](#23-python-for-data-experimentation-and-machine-learning) and [GNU parallel](https://www.gnu.org/software/parallel),
 test a research hypothesis with [statsmodels and scikit-learn](#23-python-for-data-experimentation-and-machine-learning),
 digitize plots from related papers with [OpenCV/OCRmyPDF](#25-figure-mining-and-natural-language-analysis),
 and compile the proof, tables, figures, and discussion into a [LaTeX PDF](#24-documents-graphics-and-text-recognition).
@@ -82,13 +103,16 @@ The [MCP servers](#27-pre-configured-mcp-servers) let the agent invoke many of t
 
 
 ### 2.1. Formal Methods, Proofs, and Verification
+[Section&nbsp;2.1.1](#211-lean-and-mathlib)&nbsp;introduces the [Lean](https://lean-lang.org) proof assistant with a prebuilt [mathlib4](https://github.com/leanprover-community/mathlib4).
+[Section&nbsp;2.1.2](#212-probabilistic-and-quantitative-model-checking-prism-storm)&nbsp;covers quantitative model checking with [PRISM](https://prismmodelchecker.org), [Storm](https://www.stormchecker.org), and [stormpy](https://stormchecker.github.io/stormpy).
+[Section&nbsp;2.1.3](#213-smt-solving)&nbsp;explains constraint solving and bounded counterexample search with [Z3](https://github.com/Z3Prover/z3) and [cvc5](https://cvc5.github.io).
+[Section&nbsp;2.1.4](#214-computer-algebra-quantifier-elimination-and-rigorous-bounds)&nbsp;presents exact computer algebra, rigorous intervals, and quantifier elimination.
+Finally, [Section&nbsp;2.1.5](#215-optimization-and-mathematical-programming)&nbsp;lists linear, integer, constraint, and mixed-integer optimization tools.
+
 **Typical scenarios.**
 Use this group when correctness matters:
 construct a proof, find a counterexample, verify a finite-state or probabilistic model, derive exact bounds, or choose optimal parameters under constraints.
-A researcher developing a new algorithm can ask WorkBuddy to prove an invariant in Lean and, if the full proof is too hard, ask Z3/cvc5 for a bounded counterexample and report the smallest input size that fails.
-
-**Tools in this group.**
-The subsections below describe the proof assistants, model checkers, solvers, computer-algebra systems, and optimization tools that support these tasks.
+A researcher developing a new algorithm can ask WorkBuddy to prove an invariant in [Lean](https://lean-lang.org) and, if the full proof is too hard, ask [Z3](https://github.com/Z3Prover/z3)/[cvc5](https://cvc5.github.io) for a bounded counterexample and report the smallest input size that fails.
 
 
 #### 2.1.1. Lean and Mathlib
@@ -105,7 +129,7 @@ the probability of failure, expected time or cost, long-run reward, or whether a
 [PRISM](https://prismmodelchecker.org) and [Storm](https://www.stormchecker.org) analyze discrete-time Markov chains, Markov decision processes, continuous-time Markov chains, and related quantitative models.
 [PRISM](https://prismmodelchecker.org) is the right choice for writing a model in the PRISM language and checking temporal-logic properties such as reachability, expected cost, or long-run reward.
 [Storm](https://www.stormchecker.org) is a fast alternative for the same model families, with support for several advanced engines and formats.
-The [stormpy](https://stormchecker.github.io/stormpy) Python binding lets you build models programmatically, run model checking from Python experiments, and inspect results together with NumPy, pandas, and plotting tools.
+The [stormpy](https://stormchecker.github.io/stormpy) Python binding lets you build models programmatically, run model checking from Python experiments, and inspect results together with [NumPy](https://numpy.org), [pandas](https://pandas.pydata.org), and plotting tools.
 
 **Ask WorkBuddy:**
 "Model the randomized variant of my algorithm as a DTMC in PRISM with failure probability `p`; query the probability of failure within 10 steps and the expected number of steps, then cross-check the numbers with Storm and `stormpy`."
@@ -163,13 +187,20 @@ The PySCIPOpt wheel includes the SCIP library needed by its Python interface, so
 
 
 ### 2.2. Programming Languages and Software Engineering
+[Section&nbsp;2.2.1](#221-python)&nbsp;covers the [Python](https://www.python.org) interpreter and its development, testing, and packaging tools.
+[Section&nbsp;2.2.2](#222-c-and-c)&nbsp;describes C and C++ compilers, build tools, code quality utilities, and [Boost](https://www.boost.org).
+[Section&nbsp;2.2.3](#223-rust)&nbsp;introduces [Rust](https://www.rust-lang.org) and [Cargo](https://doc.rust-lang.org/cargo) with a domestic mirror.
+[Section&nbsp;2.2.4](#224-java)&nbsp;covers [OpenJDK](https://openjdk.org) and [Apache Maven](https://maven.apache.org).
+[Section&nbsp;2.2.5](#225-julia)&nbsp;describes the [Julia](https://julialang.org) installation and its pre-installed packages.
+[Section&nbsp;2.2.6](#226-javascript-and-nodejs)&nbsp;explains [Node.js](https://nodejs.org), [npm](https://www.npmjs.com), and [JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript) usage.
+[Section&nbsp;2.2.7](#227-gnu-octave)&nbsp;introduces [GNU Octave](https://www.octave.org) for MATLAB-compatible numerical scripts.
+[Section&nbsp;2.2.8](#228-version-control-and-web-loading)&nbsp;covers [Git](https://git-scm.com), [curl](https://curl.se), and [wget](https://www.gnu.org/software/wget).
+Finally, [Section&nbsp;2.2.9](#229-system-and-build-utilities)&nbsp;lists search, benchmarking, profiling, and source-build utilities.
+
 **Typical scenarios.**
 Use these language toolchains when the research artifact itself is software:
 an implementation, a compiler, a simulator, a build system, or a reproducible experiment runner.
-For example, a researcher can ask WorkBuddy to implement the same algorithm in Python and C++ in `./impl` inside its working directory, run both on the instances in `./data`, verify that the outputs agree, and benchmark them with `hyperfine`.
-
-**Tools in this group.**
-The subsections below cover Python, C/C++, Rust, Java, Julia, GNU Octave, JavaScript/Node.js, version control, and system/build utilities.
+For example, a researcher can ask WorkBuddy to implement the same algorithm in Python and C++ in `./impl` inside its working directory, run both on the instances in `./data`, verify that the outputs agree, and benchmark them with [hyperfine](https://github.com/sharkdp/hyperfine).
 
 
 #### 2.2.1. Python
@@ -203,7 +234,7 @@ A Maven settings file pointing to a domestic mirror is pre-installed; the Java/M
 
 
 #### 2.2.5. Julia
-[Julia](https://julialang.org) is installed locally for `user` through [juliaup](https://github.com/JuliaLang/juliaup) under `/home/user/.juliaup`, with its package depot in `/home/user/.julia`.
+[Julia](https://julialang.org) is installed through [juliaup](https://github.com/JuliaLang/juliaup) under `/home/user/.juliaup`, with its package depot in `/home/user/.julia`.
 The environment includes [IntervalArithmetic.jl](https://github.com/JuliaIntervals/IntervalArithmetic.jl), [Nemo.jl](https://github.com/Nemocas/Nemo.jl), [JuMP.jl](https://jump.dev/JuMP.jl/dev), [Revise.jl](https://github.com/timholy/Revise.jl), and [TestEnv.jl](https://github.com/JuliaTesting/TestEnv.jl).
 Julia is useful for high-performance numerical experiments, interval arithmetic, exact arithmetic, and optimization models.
 
@@ -248,12 +279,12 @@ Use [GNU tar](https://www.gnu.org/software/tar), `tar`, `xz`, `gzip`, `7z`, `7za
 ### 2.3. Python for Data, Experimentation, and Machine Learning
 **Typical scenarios.**
 Use this stack for data analysis, statistics, optimization, machine learning, and reproducible experiment configuration.
-A researcher can ask WorkBuddy to use Hydra to sweep parameters, Optuna to tune them, DuckDB/pandas to collect results, statsmodels to test a hypothesis, and seaborn to plot confidence intervals.
+A researcher can ask WorkBuddy to use [Hydra](https://hydra.cc) to sweep parameters, [Optuna](https://optuna.org) to tune them, [DuckDB](https://duckdb.org)/[pandas](https://pandas.pydata.org) to collect results, [statsmodels](https://www.statsmodels.org) to test a hypothesis, and [seaborn](https://seaborn.pydata.org) to plot confidence intervals.
 
 The `/home/user/venv` environment contains a broad scientific Python stack.
 Use [NumPy](https://numpy.org) for array-based numerical computation, [Numba](https://numba.pydata.org) to accelerate numerical loops with JIT compilation, [mpmath](https://mpmath.org) for arbitrary-precision floating point, and [SciPy](https://scipy.org) for optimization, linear algebra, integration, signal processing, and statistics.
 Use [statsmodels](https://www.statsmodels.org) for statistical modeling, regression, time-series analysis, and hypothesis tests.
-Use [CVXPY](https://www.cvxpy.org) with Clarabel, OSQP, and SCS for convex optimization and with [CBC](https://github.com/coin-or/Cbc) through [CyLP](https://github.com/coin-or/CyLP) for mixed-integer linear optimization, [PySAT](https://pysathq.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
+Use [CVXPY](https://www.cvxpy.org) with [Clarabel](https://clarabel.org), [OSQP](https://osqp.org), and [SCS](https://github.com/cvxgrp/scs) for convex optimization and with [CBC](https://github.com/coin-or/Cbc) through [CyLP](https://github.com/coin-or/CyLP) for mixed-integer linear optimization, [PySAT](https://pysathq.github.io) and [PySMT](https://pysmt.readthedocs.io) for SAT solving and unified [SMT](#213-smt-solving) access, [python-igraph](https://python.igraph.org) for efficient graph algorithms, and the [Graphviz](https://graphviz.org) Python binding for programmatic diagram generation; the `dot` binary is already installed.
 Use [NetworkX](https://networkx.org) alongside python-igraph for graph creation, traversal, centrality, shortest paths, matching, components, and community-detection algorithms.
 Use [scikit-learn](https://scikit-learn.org) for classical machine learning and preprocessing, [XGBoost](https://xgboost.readthedocs.io) for gradient-boosted trees, [cmaes](https://pypi.org/project/cmaes) for derivative-free continuous optimization, and [TensorFlow CPU](https://www.tensorflow.org) for CPU-based neural-network experiments.
 
@@ -292,7 +323,7 @@ Use the [minify_html](https://pypi.org/project/minify_html) Python package when 
 **Typical scenarios.**
 Use figure mining and NLP when the input is not yet structured data:
 a plot in a paper, a screenshot, a scanned page, or technical prose.
-Ask WorkBuddy to find related papers with `find-research-papers-mcp`, OCR the scanned figures, use OpenCV to digitize the curves, and save the extracted data as CSV.
+Ask WorkBuddy to find related papers with [find-research-papers-mcp](https://pypi.org/project/find-research-papers-mcp), OCR the scanned figures, use [OpenCV](https://opencv.org) to digitize the curves, and save the extracted data as CSV.
 
 Use [OpenCV](https://opencv.org) with contrib modules, installed both as C++ headers and as a Python package, to read figures, detect axes and curves, segment plotted lines, digitize plotted data, and process screenshots.
 Use [gnuplot](http://www.gnuplot.info) for quick script-driven 2D and 3D plots, especially when a plot should be generated from a shell or C/C++ workflow.
@@ -302,54 +333,114 @@ Use [NLTK](https://www.nltk.org) with its pre-downloaded corpora and models for 
 Use [sense2vec](https://github.com/explosion/sense2vec) for word-sense and phrase-level similarity work, which is helpful when mining ambiguity in technical text.
 Additional document processing and OCR tools are listed in [Section&nbsp;2.4](#24-documents-graphics-and-text-recognition).
 
-`stanza`, `transformers`, `sentencepiece`, and `coreferee` are intentionally not installed.
-Stanza would pull in a CUDA-linked PyTorch plus several GB of NVIDIA libraries, which exhausted the disk space of the GitHub runner; `coreferee` has no Python&nbsp;3.14-compatible release that also supports a modern spaCy stack.
+[Stanza](https://stanfordnlp.github.io/stanza), [Transformers](https://huggingface.co/docs/transformers), [sentencepiece](https://github.com/google/sentencepiece), and [coreferee](https://github.com/richardpaulhudson/coreferee) are intentionally not installed.
+[Stanza](https://stanfordnlp.github.io/stanza) would pull in a CUDA-linked [PyTorch](https://pytorch.org) plus several GB of NVIDIA libraries, which exhausted the disk space of the GitHub runner; [coreferee](https://github.com/richardpaulhudson/coreferee) has no Python&nbsp;3.14-compatible release that also supports a modern [spaCy](https://spacy.io) stack.
 Use a separate Python environment if those specialized NLP stacks are needed.
 
 
 ### 2.6. WorkBuddy Skills and Plugins
-This image pre-seeds WorkBuddy skills into the user skills directory.
-A fresh empty configuration volume receives these files on first run.
+[Section&nbsp;2.6.1](#261-built-in-workbuddy-skills)&nbsp;catalogs the skills supplied by the WorkBuddy runtime and shows how to invoke them.
+[Section&nbsp;2.6.2](#262-scholar-and-papers-mcp-skills)&nbsp;describes the fourteen Scholar research skills and the two offline Papers MCP skills.
+[Section&nbsp;2.6.3](#263-additional-skills-installed-by-the-build)&nbsp;documents the eleven skills downloaded from public skill registries with links to their documentation.
+Finally, [Section&nbsp;2.6.4](#264-invoking-skills-and-build-time-repairs)&nbsp;explains skill selection and summarizes the upstream defects repaired during the build.
 
-Built-in skills are supplied by the WorkBuddy runtime and need no extra installation.
-The document suites are supplied as built-in plugins and their accompanying skills.
-Use `workbuddy-pdf` to read, summarize, search, and visually check PDFs.
-Use `workbuddy-docx` to create and format Word reports and theses.
-Use `tdoc-orchestrator` to convert documents into formatted DOCX deliverables.
-Use `workbuddy-local-office-edit` to edit local Office and WPS files through the editor SDK.
-Use `workbuddy-pptx` to create slide decks from outlines and data.
-Use `workbuddy-sheetagent` to read, analyze, and write spreadsheets.
-Use `tencent-xmind` to create and edit mind maps.
-Use `library` to organize notes, documents, tables, and saved pages in WorkBuddy spaces.
-Use `skill-creator` to author new skills.
-Use `marketplace-skill-installer` to search for and install skills from the marketplace.
-Use `recommend-connectors` to find external services when a task needs one.
-Use `recommend-experts` to find specialist roles when a task needs them.
-Use `buddy-image-processing` to clean up and transform existing images.
-Use `buddy-multimodal-generation` to route image, video, and 3D generation requests.
-The `papers` MCP skills are installed into the Python environment by the papers MCP setup.
+This image pre-seeds user skills into `/home/user/.workbuddy/skills`, so a fresh empty configuration volume receives them on first run.
+The generated report `/home/user/workbuddy_cs_versions.md` records the installed skills, their versions, and their installation sources; see [Section&nbsp;2.8](#28-version-report-and-functionality-check).
 
-Eleven additional skills are downloaded from their original public sources.
-Use `data-analysis-zh` for Chinese-language data analysis and visualization workflows.
-Use `pandoc-convert` for document-format conversion with the Pandoc CLI already installed in the image.
-Use `academic-paper-writing` for an eight-stage academic paper, thesis, literature-review, or proposal workflow.
-Use `scholar-workflow` for the full research pipeline from topic selection through literature, design, analysis, figures, writing, and submission, including local report scripts.
-Its search-strategy and IMA-workflow references are installed as part of the Scholar MCP setup.
-Use `research-workflow-orchestrator` to route and decompose research work across local agents and tools.
-Use `ai-paper-pipeline` to scaffold NeurIPS/ICML/ICLR-style paper projects and manage the literature-to-experiment-to-writing loop.
-Use `superpowers` to guide brainstorming, planning, TDD, debugging, and review for coding tasks.
-Use `unit-test-master` to generate, repair, and inspect unit tests with Spec-First TDD and a mutation gate.
-Use `statistical-analysis-advisor` to select statistical tests, check assumptions, and plan power or sample size.
-Use `nature-figure` to produce Nature-style multi-panel figures with accessible palettes and publication settings.
-Its Step&nbsp;0 `auto_figure.py` helper converts CSV, XLSX, or JSON data into PDF and PNG figures.
-Use `latex-writer` to generate IEEE/ACM/CTeX/CV LaTeX documents and compile them with the image's `xelatex`.
-The build repairs this skill's missing `BodyBuilder` import, its circular import, and its ignored `--template` flag.
+
+#### 2.6.1. Built-in WorkBuddy Skills
+These skills are supplied by the [WorkBuddy](https://www.workbuddy.cn) runtime and need no extra installation.
+They have no separate public documentation website; their authoritative documentation is the bundled `SKILL.md` file of each skill, and the [WorkBuddy documentation](https://www.workbuddy.ai/docs/workbuddy/Overview) explains the general skill mechanism.
+WorkBuddy selects a skill automatically from its description, or you can name it explicitly in a prompt such as "Use `workbuddy-pdf` to summarize `/w/paper.pdf`".
+
+| Skill | Purpose | Example request |
+|---|---|---|
+| `workbuddy-office-routing` | Routes local PDF, Word, PowerPoint, mind-map, and thesis tasks to the right handler. | "Read this `.docx` and describe its sections." |
+| `workbuddy-pdf` | Reads, summarizes, searches, and visually checks PDFs through the `workbuddy-pdf` drop-in. | "Extract the table from `/w/paper.pdf`." |
+| `workbuddy-docx` | Creates and formats professional Word documents and theses. | "Write a lab report as `/w/report.docx`." |
+| `tdoc-orchestrator` | Orchestrates document creation and formatting into a DOCX deliverable. | "Turn these notes into a formatted DOCX." |
+| `workbuddy-local-office-edit` | Edits local Office and WPS files live through the editor SDK. | "Open `/w/sheet.xlsx` and add a totals row." |
+| `workbuddy-pptx` | Creates and edits PowerPoint slide decks from outlines or data. | "Make a 10-slide talk from `/w/results.csv`." |
+| `workbuddy-sheetagent` | Reads, queries, edits, analyzes, and creates spreadsheets. | "Summarize `/w/results.csv` and plot the mean." |
+| `workbuddy-smartsheet` | Manages WorkBuddy smart sheets, views, records, and dashboards. | "Create a tracking smart sheet for my tasks." |
+| `workbuddy-sheet-generation` | Generates a new Excel workbook from a text description or reference files. | "Create a blank experiment log workbook." |
+| `tencent-xmind` | Creates and edits mind maps in XMind format. | "Draw a mind map of the proof structure." |
+| `paper` | Applies thesis and paper templates and formatting rules to Word manuscripts. | "Format my thesis chapter with this template." |
+| `library` | Organizes notes, documents, tables, and saved pages in WorkBuddy spaces. | "File this PDF into my reading space." |
+| `skill-creator` | Authors new WorkBuddy skills. | "Create a skill for checking Lean proofs." |
+| `marketplace-skill-installer` | Searches for and installs skills from the marketplace. | "Install a skill for BibTeX formatting." |
+| `recommend-connectors` | Finds external services and connectors when a task needs them. | "Find a connector for my Zotero library." |
+| `recommend-experts` | Finds specialist expert roles or expert teams. | "Recommend an expert for statistical review." |
+| `expert-manager` | Converts, edits, checks, and updates expert packages. | "Check this expert package for compliance." |
+| `buddy-image-processing` | Removes text or watermarks, enhances, restores, or cuts out existing images. | "Remove the watermark from `/w/scan.png`." |
+| `buddy-multimodal-generation` | Routes image, video, and 3D generation requests to the right generator. | "Generate a diagram of this architecture." |
+| `cloud-service` | Sets up managed databases, storage, authentication, and LLM access for apps. | "Add a database and login to this web app." |
+| `mini-program-development` | Builds, previews, and publishes WeChat mini programs. | "Create a mini program to show my results." |
+| `sites` | Publishes a local web project as a shareable online link. | "Publish this HTML report as a link." |
+| `geo-map-compliance-guard` | Enforces China map-data compliance for maps, routing, and location services. | "Generate a map of the field sites." |
+| `workbuddy-finance-skill` | Handles finance, investment, market, and valuation questions. | "Summarize this quarterly filing." |
+| `wecom-media-upload` | Uploads local media before sending it through a WeCom chat agent. | "Send `/w/plot.png` to the WeCom chat." |
+| `wecom-wedrive-reference` | Fetches WeCom WeDrive files attached as references. | "Read the WeDrive file attached above." |
+| `wecom-forwarded-chat-resources` | Fetches online resources listed in a WeCom forwarded-chat archive. | "Open the links in this forwarded chat." |
+
+Several lower-level helper skills, such as `format-extract`, `doc-typeset`, `html-to-doc`, and `html-review`, are invoked internally by the document pipelines and are not normally requested directly.
+
+
+#### 2.6.2. Scholar and Papers MCP Skills
+The [Scholar MCP](https://github.com/daisyluvr42/monad_scholarkit) setup installs fourteen `sci-*` research skills into `/home/user/.workbuddy/skills` as unmanaged skills.
+Each skill restricts itself to one stage of the research workflow and routes to the next one.
+`sci-menu` is the entry point when you are unsure which skill fits.
+
+| Skill | Purpose | Example request |
+|---|---|---|
+| [`sci-menu`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-menu) | Shows the Scholar capability menu and routes to the right research skill. | "Which research skills can help me publish this study?" |
+| [`sci-topic`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-topic) | Develops research questions, gaps, and proposal frames from evidence. | "Identify a research gap in randomized local search." |
+| [`sci-literature`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-literature) | Runs literature searches, deduplicates records, and exports citations. | "Build a deduplicated BibTeX set on DTMC model checking." |
+| [`sci-reading`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-reading) | Reads full papers and builds evidence matrices and literature reviews. | "Compare the methods in these three PDFs." |
+| [`sci-design`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-design) | Plans experiments, controls, randomization, and sample size. | "Design a power analysis for a 10% runtime improvement." |
+| [`sci-stats`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-stats) | Selects and runs statistical tests on supplied tabular data. | "Compute the Table One and test for group differences." |
+| [`sci-figure`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-figure) | Generates deterministic publication figures from real data. | "Plot confidence intervals from `/w/results.csv`." |
+| [`sci-meta`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-meta) | Performs systematic-review meta-analysis with effect sizes and forest plots. | "Pool these effect sizes with a random-effects model." |
+| [`sci-clinical`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-clinical) | Structures clinical research protocols and reporting checklists. | "Draft a CARE checklist for this case report." |
+| [`sci-network`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-network) | Builds and plots reproducible node-edge networks. | "Draw the co-citation network of these papers." |
+| [`sci-writing`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-writing) | Drafts IMRaD manuscripts from existing evidence. | "Draft the methods section from `/w/notes.md`." |
+| [`sci-polish`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-polish) | Polishes and translates academic text without altering findings. | "Polish the English of this abstract." |
+| [`sci-submit`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-submit) | Prepares journal selection, cover letters, and reviewer responses. | "Draft a point-by-point reply to the reviewers." |
+| [`sci-assist`](https://github.com/daisyluvr42/monad_scholarkit/tree/main/skills/sci-assist) | Handles short research chores such as glossaries, minutes, and citations. | "Format these references in GB/T 7714." |
+
+Two skills referenced by `sci-menu` and `sci-assist`, namely `scientific-visual-prompt` and `poster-director`, are documented as separately installed external skills and are not part of this image.
+The [find-research-papers-mcp](https://pypi.org/project/find-research-papers-mcp) setup additionally ships its two advertised skills, `setup` and `interpreting-errors`, locally inside the Python environment so that its `skill_read` tool works offline.
+
+
+#### 2.6.3. Additional Skills Installed by the Build
+Eleven further skills are downloaded from their original public sources by [`resources/skills/install_workbuddy_skills.sh`](https://thomasweise.github.io/workbuddy_cs/resources/skills/install_workbuddy_skills.sh) according to [`resources/skills/manifest.tsv`](https://thomasweise.github.io/workbuddy_cs/resources/skills/manifest.tsv).
+
+| Skill | Documentation | Purpose and example request |
+|---|---|---|
+| `data-analysis-zh` | [SkillHub](https://skillhub.cn/skills/user_7871dce1/data-analysis-zh) | Chinese-language data analysis and visualization; ask "帮我分析 `/w/data.csv` 的趋势并生成报告". |
+| `pandoc-convert` | [ClawHub](https://clawhub.ai/tridefender/skills/pandoc-convert) | Converts document formats with the pre-installed [Pandoc](https://pandoc.org) CLI; ask "Convert `/w/report.md` to DOCX". |
+| `academic-paper-writing` | [SkillHub](https://skillhub.cn/skills/user_3c76cdd7/academic-paper-writing) | Guides an eight-stage academic paper, thesis, review, or proposal workflow; ask "Help me structure a paper on my results". |
+| `scholar-workflow` | [SkillHub](https://skillhub.cn/skills/user_ca8f867e/scholar-workflow) | Runs the end-to-end research pipeline with local report helpers; its search-strategy and IMA-workflow references come with the Scholar MCP setup. |
+| `research-workflow-orchestrator` | [ClawHub](https://clawhub.ai/oceandeepgavin/skills/research-workflow-orchestrator) | Routes and decomposes research work across local agents and tools; ask "Coordinate the literature, experiment, and writing steps". |
+| `ai-paper-pipeline` | [ClawHub](https://clawhub.ai/hayashishungenn/skills/ai-paper-pipeline) | Scaffolds NeurIPS/ICML/ICLR-style paper projects and their literature-to-writing loop. |
+| `superpowers` | [ClawHub](https://clawhub.ai/wlshlad85/skills/superpowers), [upstream repository](https://github.com/obra/superpowers) | Guides brainstorming, planning, test-driven development, debugging, and review for coding tasks. |
+| `unit-test-master` | [SkillHub](https://skillhub.cn/skills/user_cee4a0e2/unit-test-master) | Generates, repairs, and inspects unit tests with Spec-First TDD and a mutation gate. |
+| `statistical-analysis-advisor` | [ClawHub](https://clawhub.ai/aipoch-ai/skills/statistical-analysis-advisor) | Recommends statistical tests, checks assumptions, and plans power or sample size. |
+| `nature-figure` | [ClawHub](https://clawhub.ai/yang1bai/skills/nature-figure) | Produces Nature-style multi-panel figures with accessible palettes; its Step&nbsp;0 `auto_figure.py` helper converts CSV, XLSX, or JSON data into PDF and PNG figures. |
+| `latex-writer` | [ClawHub](https://clawhub.ai/alicepub/skills/latex-writer) | Generates IEEE/ACM/CTeX/CV LaTeX documents and compiles them with the image's [`xelatex`](https://tug.org/texlive). |
+
+
+#### 2.6.4. Invoking Skills and Build-Time Repairs
+To invoke a skill, describe the task in terms matching the skill's description or name the skill explicitly in your prompt.
+On the first start of a fresh configuration volume, trust and enable the skills as described in&nbsp;[Section&nbsp;3](#3-run-the-image).
+
+[`resources/fix_skills_extras.sh`](https://thomasweise.github.io/workbuddy_cs/resources/fix_skills_extras.sh) repairs defects in several upstream skills.
+The build repairs `latex-writer`'s missing `BodyBuilder` import, its circular import, and its ignored `--template` flag.
 It also fixes ModernCV output, which otherwise emits `\name` in the body, an `abstract` environment, and `\appendix` that the `moderncv` class does not provide.
 Special-character escaping now runs in a single pass, so a percent sign is no longer turned into a comment by a second replacement.
 The `scholar-workflow` helper scripts use environment-driven Linux paths instead of hard-coded Windows paths.
-The `pandoc-convert` documentation points at `pandoc` on `PATH`, and its wrapper joins option arguments without shellcheck warnings.
-A transitive skill-reference check covers every skill reachable from the added skills, parses all of their Python and Bash files, and records the optional external skills below.
-Two skills named in `sci-menu` and `sci-assist`, `scientific-visual-prompt` and `poster-director`, are documented as separately installed external skills and are not part of this image.
+The `pandoc-convert` documentation points at `pandoc` on `PATH`, and its wrapper joins option arguments without [ShellCheck](https://www.shellcheck.net) warnings.
+[`resources/skills/verify_workbuddy_skills.sh`](https://thomasweise.github.io/workbuddy_cs/resources/skills/verify_workbuddy_skills.sh) structurally validates every skill, runs its dependency checks, generates documents from every `latex-writer` template, executes the `scholar-workflow` report helpers, and verifies the transitive skill-reference graph.
 
 
 ### 2.7. Pre-Configured MCP Servers
@@ -422,8 +513,10 @@ This is especially useful because most Python packages are intentionally not ver
 
 
 ## 3. Run the Image
-You can either run this image via the [provided script](#31-run-it-via-provided-script) or [manually](#32-run-it-by-hand-from-the-shell).
-The former has several advantages.
+[Section&nbsp;3.1](#31-run-it-via-provided-script)&nbsp;explains the provided launch script with persistent volumes and mirror fallback.
+[Section&nbsp;3.2](#32-run-it-by-hand-from-the-shell)&nbsp;gives a manual `docker run` command for starting the container directly.
+Finally, [Section&nbsp;3.3](#33-sharing-files-with-workbuddy)&nbsp;describes how host files are shared through `/workspace` and `/w` and how permissions are handled.
+The script-based launch has several advantages over the manual command.
 Either way, after starting the container, you can log in as described in [Section&nbsp;4.1](#41-logging-in).
 After that, you can use WorkBuddy as discussed in [Section&nbsp;4.2](#42-using-workbuddy).
 
@@ -477,6 +570,7 @@ This script will take three optional parameters:
 
 This script will also create two named docker volumes&nbsp;(`workbuddy_cs_config` and `workbuddy_cs_workspace`) where the persistent configuration and session data of WorkBuddy will be stored.
 This should allow us in theory to migrate to new versions of the image without data loss.
+To remove the project's containers, volumes, and image tags later, use [`workbuddy_cs_uninstall.sh`](https://thomasweise.github.io/workbuddy_cs/workbuddy_cs_uninstall.sh), which is non-interactive and never runs a global `docker system prune`.
 
 
 ### 3.2. Run it by Hand from the Shell
@@ -540,6 +634,10 @@ Changing the mode of a hard-linked file inside `/workspace` also changes the sam
 
 ## 4. Usage
 After you have started the container as described above, a WorkBuddy window will pop up.
+[Section&nbsp;4.1](#41-logging-in)&nbsp;walks through signing in with [WeChat](https://www.wechat.com/en).
+[Section&nbsp;4.2](#42-using-workbuddy)&nbsp;shows a first, simple request in the WorkBuddy window.
+[Section&nbsp;4.3](#43-using-the-computer-science-tool-chain)&nbsp;presents a verified [Lean](https://lean-lang.org) proof, [Python](https://www.python.org) plot, and [LaTeX](https://www.latex-project.org) report example.
+[Section&nbsp;4.4](#44-illustrative-algorithm-research-example)&nbsp;lists a sequence of prompts spanning implementation, verification, simulation, statistics, and literature mining.
 
 
 ### 4.1. Logging In
@@ -619,12 +717,22 @@ We will ask it to put all the proof, description, maths, artifacts, and plots in
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_01.png" style="width:80%;border:2px solid black;border-radius:8px" alt="We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container. Then we give it the task to do the proof. For this, we advise it to use Lean, which is pre-installed in the image." />
-<figcaption>We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container. Then we give it the task to do the proof. For this, we advise it to use <a href='https://lean-lang.org'>Lean</a>, which is pre-installed in the image.</figcaption>
+<figcaption>
+We tell WorkBuddy to store all the artifacts into the folder that we mounted into its container.
+Then we give it the task to do the proof.
+For this, we advise it to use <a href='https://lean-lang.org'>Lean</a>, which is pre-installed in the image.
+Notice that the file permission setting is no longer needed, it was only needed in an earlier version of our container.
+Also, as working directory base path, we can now use `/w`, which is much shorter.
+</figcaption>
 </figure>
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_02.png" style="width:80%;border:2px solid black;border-radius:8px" alt="WorkBuddy does this quickly. The text on the right-hand side is the Lean output, telling us that everything is OK." />
-<figcaption>WorkBuddy does this quickly. The text on the right-hand side is the Lean output, telling us that everything is OK. The Lean proof is in file <a href="https://thomasweise.github.io/workbuddy_cs/images/proof.lean">proof.lean</a>.</figcaption>
+<figcaption>
+WorkBuddy does this quickly.
+The text on the right-hand side is the Lean output, telling us that everything is OK.
+The Lean proof is in file <a href="https://thomasweise.github.io/workbuddy_cs/images/proof.lean">proof.lean</a>.
+</figcaption>
 </figure>
 
 <figure>
@@ -639,7 +747,7 @@ We will ask it to put all the proof, description, maths, artifacts, and plots in
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_05.png" style="width:80%;border:2px solid black;border-radius:8px" alt="This is the content of the Lean file." />
-<figcaption>This is the content of the Lean proof in file <a href="https://thomasweise.github.io/workbuddy_cs/images/proof.lean">proof.lean</a>..</figcaption>
+<figcaption>This is the content of the Lean proof in file <a href="https://thomasweise.github.io/workbuddy_cs/images/proof.lean">proof.lean</a>.</figcaption>
 </figure>
 
 <figure>
@@ -649,7 +757,10 @@ We will ask it to put all the proof, description, maths, artifacts, and plots in
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_07.png" style="width:80%;border:2px solid black;border-radius:8px" alt="Now I instruct WorkBuddy to create a Python program plotting the two functions into one diagram. The diagram is to be stored as PDF file." />
-<figcaption>Now I instruct WorkBuddy to create a Python program plotting the two functions into one diagram. The diagram is to be stored as PDF file.</figcaption>
+<figcaption>
+Now I instruct WorkBuddy to create a Python program plotting the two functions into one diagram.
+The diagram is to be stored as PDF file.
+</figcaption>
 </figure>
 
 <figure>
@@ -669,7 +780,10 @@ We will ask it to put all the proof, description, maths, artifacts, and plots in
 
 <figure>
 <img src="https://thomasweise.github.io/workbuddy_cs/images/workbuddy_cs_example_11.png" style="width:80%;border:2px solid black;border-radius:8px" alt="Now I ask WorkBuddy to write a summary document in LaTeX. I instruct it to include and explain everything that was done and to compile the LaTeX to PDF." />
-<figcaption>Now I ask WorkBuddy to write a summary document in LaTeX. I instruct it to include and explain everything that was done and to compile the LaTeX to PDF.</figcaption>
+<figcaption>
+Now I ask WorkBuddy to write a summary document in LaTeX.
+I instruct it to include and explain everything that was done and to compile the LaTeX to PDF.
+</figcaption>
 </figure>
 
 <figure>
@@ -733,8 +847,7 @@ Assume that a researcher has designed a new randomized algorithm and wants to st
 A typical sequence of requests could be:
 
 1. "Use `/workspace/myalgo` as working directory.
-   Create it if it does not exist.
-   Set all permissions and access rights of all files and subdirectories that you will create in it to `777` and treat all further paths as relative to this directory."
+   Create it if it does not exist."
 2. "Create `./alg` and implement algorithm `X` in both Python and C++.
    Run both implementations on the instances in `./instances`, check that their outputs agree, and store a comparison table in `results.csv`."
 3. "Write a Lean specification of the deterministic core and prove the invariant `P`.
@@ -755,7 +868,9 @@ the agent can move between implementation, formal verification, simulation, stat
 
 
 ## 5. Exporting and Importing Historical Data
-In some cases, you may want to [export](#51-exporting-historical-data) WorkBuddy's memory and your work history and then [import](#52-importing-historical-data) it into a new container.
+[Section&nbsp;5.1](#51-exporting-historical-data) explains how to create a zip archive of WorkBuddy's memory and session history in `/workspace`.
+[Section&nbsp;5.2](#52-importing-historical-data) explains how to merge that archive into a new container without overwriting existing history.
+In some cases, you may want to export WorkBuddy's memory and your work history and then import it into a new container.
 Maybe you want to resume your work on a different computer.
 Maybe you want to switch to a different type of WorkBuddy image, or a new image version adds and removes tools such that passing the information via the shared volumes would not work.
 Here you can find the implements for this.
